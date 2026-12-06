@@ -90,6 +90,10 @@ python3 tools/camel_inventory.py --repo . --strict --out .camel-migration/invent
 
 ### 阶段 1.5 · 行为基线（Golden Trace）
 
+**前置自检**（`references/parity-prerequisites.md`）：服务能起、能从固定端口打通一个真实端点、
+重启两次同一请求的响应一致。过不了这三关先别录 —— 录出来的基线不可信，
+后面所有比对都是白做。绝大多数项目只需改配置（profile / 内嵌依赖 / 关鉴权），**不要为了让测试好写去改语义**。
+
 盘点完就知道有哪些入口了。**趁代码还没动**，把「现在的真实行为」录下来。
 这一步不改任何代码，只新增 `parity/` 目录。
 

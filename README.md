@@ -36,6 +36,7 @@ references/camel-mvc-mapping.md                映射表（人读，327 条，�
 references/camel-mvc-mapping.html              同一份表的可搜索网页版（输入关键词 / 按 A·B·C 过滤）
 references/camel-mvc-mapping.json              同一份表的机读版（inventory 用）
 references/behavior-parity.md                  行为一致性方法论（录制/回放/三档判定/高频差异）
+references/parity-prerequisites.md              前置条件与改造清单（哪些要改、哪些绝不能改）
 tools/build_mapping_ref.py                     表的单一数据源 + 生成器（改表只改这里的 DATA）
 tools/camel_inventory.py                       工程盘点 + 覆盖率门禁
 tools/camel_diff_report.py                     三列报告生成器
@@ -221,6 +222,7 @@ python3 tools/camel_parity.py diff   --baseline parity/baseline/camel.trace.json
 报告把它摊开而不是抹平：哪些差异被接受、为什么接受、影响多少条用例，都在报告里。
 
 方法论与坑位清单见 [`references/behavior-parity.md`](references/behavior-parity.md)，
+改造前置条件（含「绝对不能改」清单）见 [`references/parity-prerequisites.md`](references/parity-prerequisites.md)，
 本项目的覆盖/未覆盖清单见 [`parity/README.md`](parity/README.md)。
 
 > 关键约束：两侧必须**从同一个干净状态**、用**同一份用例**、**同一顺序**跑。
