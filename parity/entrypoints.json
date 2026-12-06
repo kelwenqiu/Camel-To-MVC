@@ -1,0 +1,532 @@
+{
+  "meta": {
+    "project": "samples/camel-omnibus",
+    "scannedAt": "2026-12-06T19:42:17+08:00",
+    "entrypoints": 62,
+    "external": 10,
+    "internal": 52,
+    "drivable": 6,
+    "byDriver": {
+      "jms": 3,
+      "file": 2,
+      "http": 1
+    },
+    "notDrivable": [
+      {
+        "uri": "kafka:{{omnibus.kafka.topic.orders}}?brokers={{omnibus.kafka.brokers}}&groupId=omnibus&autoOffsetReset=earliest",
+        "reason": "autoStartup=false，默认不启动"
+      },
+      {
+        "uri": "timer:heartbeat?period=60000&delay=45000",
+        "reason": "driver=clock，需时钟推进或外部中间件"
+      },
+      {
+        "uri": "quartz:nightlySettlement?cron=0+0+2+*+*+?",
+        "reason": "driver=clock，需时钟推进或外部中间件"
+      },
+      {
+        "uri": "timer:orderStats?period=60000&delay=40000",
+        "reason": "driver=clock，需时钟推进或外部中间件"
+      }
+    ]
+  },
+  "entrypoints": [
+    {
+      "uri": "direct:traceLog",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+      "line": 18,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:auditOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+      "line": 21,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:manualReview",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+      "line": 25,
+      "autoStartup": true
+    },
+    {
+      "uri": "jms:queue:ORDER_DLQ",
+      "kind": "external",
+      "driver": "jms",
+      "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+      "line": 31,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:xmlOrderImport",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+      "line": 25,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:jsonOrderImport",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+      "line": 35,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:resolveCustomer",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+      "line": 43,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:evaluateSpel",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+      "line": 49,
+      "autoStartup": true
+    },
+    {
+      "uri": "file:{{omnibus.ingest.dir}}?move=.done&moveFailed=.error&readLock=changed",
+      "kind": "external",
+      "driver": "file",
+      "file": "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+      "line": 23,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:lineAggregate",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+      "line": 34,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:exportOrderXml",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+      "line": 21,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:compressPayload",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+      "line": 25,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:archivePayload",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+      "line": 30,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:readArchivedOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+      "line": 35,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:toPlainText",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+      "line": 42,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:fetchRates",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+      "line": 19,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:healthProbe",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+      "line": 24,
+      "autoStartup": true
+    },
+    {
+      "uri": "seda:lifecycle?concurrentConsumers=1",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+      "line": 17,
+      "autoStartup": false
+    },
+    {
+      "uri": "direct:startLifecycle",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+      "line": 24,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:stopLifecycle",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+      "line": 27,
+      "autoStartup": true
+    },
+    {
+      "uri": "jms:queue:ORDER_IN?concurrentConsumers=2",
+      "kind": "external",
+      "driver": "jms",
+      "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+      "line": 23,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:emitOrderEvent",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+      "line": 27,
+      "autoStartup": true
+    },
+    {
+      "uri": "jms:queue:PAYMENT_DLQ",
+      "kind": "external",
+      "driver": "jms",
+      "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+      "line": 32,
+      "autoStartup": true
+    },
+    {
+      "uri": "kafka:{{omnibus.kafka.topic.orders}}?brokers={{omnibus.kafka.brokers}}&groupId=omnibus&autoOffsetReset=earliest",
+      "kind": "external",
+      "driver": "kafka",
+      "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+      "line": 36,
+      "autoStartup": false
+    },
+    {
+      "uri": "direct:publishOrderEvent",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+      "line": 42,
+      "autoStartup": false
+    },
+    {
+      "uri": "seda:orderLines?concurrentConsumers=2",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+      "line": 48,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:validateOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 28,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:acceptOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 39,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:persistOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 50,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:notifyCreated",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 54,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:completionLog",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 60,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:channel-WEB",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 65,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:channel-APP",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 67,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:channel-VIP",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 69,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:fanout",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 73,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:reserveStock",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 78,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:createShipment",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 84,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:rejectOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 91,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:batchReplay",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 99,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:settle",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 110,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:orderAsJson",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+      "line": 115,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:paymentSweep",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 44,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:processPayment",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 49,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:paymentFallback",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 65,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:paymentAudit",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 75,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:captureBalanced",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 79,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:acquirerA",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 85,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:acquirerB",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 89,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:acquirerSink",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+      "line": 93,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:loadOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+      "line": 67,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:listOrders",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+      "line": 73,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:updateStatus",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+      "line": 83,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:deleteOrder",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+      "line": 89,
+      "autoStartup": true
+    },
+    {
+      "uri": "rest:/orders",
+      "kind": "external",
+      "driver": "http",
+      "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+      "line": 52,
+      "autoStartup": true,
+      "note": "REST DSL 块，具体路径见 cases"
+    },
+    {
+      "uri": "timer:heartbeat?period=60000&delay=45000",
+      "kind": "external",
+      "driver": "clock",
+      "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+      "line": 19,
+      "autoStartup": true
+    },
+    {
+      "uri": "quartz:nightlySettlement?cron=0+0+2+*+*+?",
+      "kind": "external",
+      "driver": "clock",
+      "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+      "line": 22,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:reloadRates",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+      "line": 26,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:applyRates",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+      "line": 36,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:resequenceEvents",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+      "line": 41,
+      "autoStartup": true
+    },
+    {
+      "uri": "timer:orderStats?period=60000&delay=40000",
+      "kind": "external",
+      "driver": "clock",
+      "file": "src/main/java/com/acme/omnibus/route/SqlRoute.java",
+      "line": 16,
+      "autoStartup": true
+    },
+    {
+      "uri": "direct:statRow",
+      "kind": "internal",
+      "driver": "none",
+      "file": "src/main/java/com/acme/omnibus/route/SqlRoute.java",
+      "line": 23,
+      "autoStartup": true
+    },
+    {
+      "uri": "file:{{omnibus.legacy.dir}}?noop=true&amp;delay=3000&amp;include=.*\\.xml",
+      "kind": "external",
+      "driver": "file",
+      "file": "src/main/resources/camel/legacy-routes.xml",
+      "line": 10,
+      "autoStartup": true
+    }
+  ]
+}

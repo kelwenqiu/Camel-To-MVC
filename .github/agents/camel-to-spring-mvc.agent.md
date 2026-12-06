@@ -29,7 +29,11 @@ tools: ["read", "edit", "search", "execute"]
 2. **映射先行且需确认**：改代码前必须产出 `docs/camel-migration-plan.md` +
    `.camel-migration/mapping.json`，把每条 route / 每个 endpoint 的「原位置 → 新位置」写清楚，等用户确认。
 3. **保持可比性**：转换后的代码要能让审查者「左边 Camel、右边 MVC」一对一地读。
-4. **有报告才算完成**：`tools/camel_diff_report.py` 跑通、覆盖率达标、报告与代码同一次提交。
+4. **先冻结行为基线，再改第一行代码**。用 `tools/camel_parity.py` 把现有 Camel 服务的
+   输入输出录成 trace，提交到 `parity/baseline/`。**没有基线就开始改代码，等于放弃了
+   「迁移后行为是否一致」这个问题唯一的客观答案**——后面只能靠人读代码猜。
+5. **有报告才算完成**：`tools/camel_diff_report.py` 跑通、覆盖率达标、报告与代码同一次提交；
+   并且 `tools/camel_parity.py diff` 的未解释差异为 0。两份报告缺一不算完成。
 
 ## 2. 边界
 
@@ -43,7 +47,7 @@ tools: ["read", "edit", "search", "execute"]
 - 不在迁移提交里升级依赖大版本。Spring Boot 版本跟随项目现状。
 - 发现 bug：**不改**，写进报告审查列，标 `severity: error|warn`。
 
-## 3. 流水线（六个阶段，前三个是硬门禁）
+## 3. 流水线（阶段 0–6，前三道是硬门禁）
 
 ### 阶段 0 · 基线与环境探测
 
@@ -83,6 +87,39 @@ python3 tools/camel_inventory.py --repo . --strict --out .camel-migration/invent
 ```
 
 `.camel-migration/inventory.json` 是**转换前**的快照，后面报告要用，不要覆盖、不要删。
+
+### 阶段 1.5 · 行为基线（Golden Trace）
+
+盘点完就知道有哪些入口了。**趁代码还没动**，把「现在的真实行为」录下来。
+这一步不改任何代码，只新增 `parity/` 目录。
+
+```bash
+# ① 哪些入口能被外部黑盒驱动？servlet/jms/file 可以，direct/seda 不行
+python3 tools/camel_parity.py scan --project . --out parity/entrypoints.json
+
+# ② 写用例集（从模板改，别从零编）
+cp templates/parity-cases.example.json parity/cases.json
+
+# ③ 用干净状态起原服务，录基线
+python3 tools/camel_parity.py record --cases parity/cases.json \
+  --base http://localhost:8080 --label "camel-baseline" \
+  --out parity/baseline/camel.trace.json
+```
+
+用例设计的三条硬要求：
+
+- **顺序即语义**：创建 → 查询 → 改 → 删 → 再查，按真实调用顺序串成一条链，
+  用 `capture` 把上一步的 ID 传给下一步。**不要**每个 case 都重新造数据，那样测不出状态机。
+- **错误路径与成功路径同权**：400 / 404 / 409 的**响应体文案**也是对外契约，必须录；
+  很多迁移事故就出在「异常分支的 message 变了」。
+- **一个 case 只验证一件事**：一个请求里同时断言状态码和业务字段，出差异时无法定位。
+
+录不了的（`direct:` / `seda:` / `timer:` / 事务回滚 / 内部 bean 调用）不要假装覆盖：
+在 `parity/README.md` 写「未覆盖清单 + 原因 + 替代手段」（契约测试 / 单测 / 人工核对）。
+这份清单会被阶段 5 的报告引用，也是审查者判断「这个迁移敢不敢上线」的依据。
+
+门禁：`parity/baseline/*.trace.json` 已提交，且能对同一服务重放得到相同结果
+（`record` → 再 `record` → `diff`，必须 0 差异。若有差异说明用例本身不稳定，先修用例）。
 
 ### 阶段 2 · 映射（唯一说明书，必须等确认）
 
@@ -158,11 +195,12 @@ python3 tools/camel_inventory.py --repo . --strict --out .camel-migration/invent
 commit 格式：`migrate(route:<routeId>): <原入口> -> <目标类>`。
 顺序：只读 GET → 写操作 → 定时/消息入口 → 保留项隔离。每步都能独立启动验证。
 
-### 阶段 5 · 审查意见 + 报告
+### 阶段 5 · 审查意见 + 两份报告
 
 审查意见写 `.camel-migration/review.json`（schema 见 §8），然后：
 
 ```bash
+# 报告一：代码级三列对照（原代码 / 新代码 / 审查意见）
 python3 tools/camel_diff_report.py \
   --repo . --base camel-baseline \
   --mapping .camel-migration/mapping.json \
@@ -170,10 +208,19 @@ python3 tools/camel_diff_report.py \
   --inventory .camel-migration/inventory.json \
   --out docs/migration-report.html \
   --fail-under 0.9 --strict-unmapped
+
+# 报告二：行为级一致性（基线 trace  vs  候选 trace）
+python3 tools/camel_parity.py diff \
+  --baseline parity/baseline/camel.trace.json \
+  --candidate parity/candidate/mvc.trace.json \
+  --out docs/parity-report.html
 ```
 
-报告四段：摘要卡 → 映射总览 → **Camel 特性覆盖**（来自 inventory，证明没漏元素）→ 逐文件三列对照。
+两份报告回答两个不同问题，不能互相替代：**代码报告看「改得对不对」，行为报告看「跑起来一不一样」**。
+代码写得再漂亮，一个 400 的文案变了也是线上事故；反过来，行为全绿也可能藏着没迁干净的分支，
+所以两份都要。
 
+报告一四段：摘要卡 → 映射总览 → **Camel 特性覆盖**（来自 inventory，证明没漏元素）→ 逐文件三列对照。
 `--fail-under` 低于阈值说明还有变更块没审过；`--strict-unmapped` 让漏登记的文件退出码 2。
 两个都不许用 `|| true` 绕过。
 
@@ -184,6 +231,15 @@ git diff --stat camel-baseline      # 改动范围与映射表一致，无意外
 mvn -q -DskipTests package          # 或 ./gradlew build
 mvn -q test
 python3 tools/camel_inventory.py --repo . --strict --out /tmp/after.json   # 转换后应为 0 元素
+
+# 候选侧回放：必须和基线用同一份 cases、同样的启动顺序
+python3 tools/camel_parity.py record --cases parity/cases.json \
+  --base http://localhost:8081 --label "mvc-candidate" \
+  --out parity/candidate/mvc.trace.json
+python3 tools/camel_parity.py diff \
+  --baseline parity/baseline/camel.trace.json \
+  --candidate parity/candidate/mvc.trace.json \
+  --out docs/parity-report.html --fail-on-diff
 ```
 
 > 转换后重跑 inventory，扫到的 Camel 元素应该只剩「保留项」里的那些。**不为 0 说明有残留，
@@ -196,6 +252,8 @@ python3 tools/camel_inventory.py --repo . --strict --out /tmp/after.json   # 转
 - [ ] `--strict-unmapped` 退出码 0，审查覆盖率 ≥ 0.9
 - [ ] 报告三列都有内容；C 类元素每条都有审查意见
 - [ ] 契约对照表每行都有 MockMvc 测试（覆盖 200/400/404/500 的相关分支）
+- [ ] **行为比对：未解释差异为 0**；每条 KNOWN 都写清了原因和影响面，而不是「大概不影响」
+- [ ] `parity/README.md` 列出无法黑盒观测的入口，以及各自的替代验证方式
 
 ## 4. 怎么查表
 
@@ -342,3 +400,7 @@ python3 tools/camel_inventory.py --repo . --strict   # 确认 unmapped 归零
 - 报告单文件自包含（无 CDN、无外链），可直接进 PR 或归档。
 - 不得为达标写 `ok` 凑数；脚本会统计 `ok` 占比，异常时在 summary 里说明。
 - `--repo-label` 控制页眉仓库名，不要暴露绝对路径。
+- **行为报告**：每条 `KNOWN` 必须写「原因 + 影响面」（命中多少用例、谁会受影响），
+  不许写「应该没影响」。`parity/baseline/*.trace.json` 入库，不要 gitignore。
+- **不许为了让 `--fail-on-diff` 变绿**去放宽 `normalize` 或新增 `known`。
+  先判断差异性质：表示差异才归一化，已知偏差才登记，行为差异一律改代码。

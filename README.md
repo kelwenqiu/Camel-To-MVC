@@ -1,18 +1,21 @@
 # Camel → Spring Boot MVC 迁移 Agent
 
 一个 GitHub Copilot 自定义 Agent，把**任意** Apache Camel 工程逐路由等价迁移成 Spring Boot MVC 的
-Controller / Service，并交付 `git diff` 驱动的三列审查报告。
+Controller / Service，并交付两份可核对的证据：`git diff` 驱动的三列审查报告，
+以及迁移前后**逐用例比对**的行为一致性报告。
 
 它不是「让模型重写一遍代码」，而是把迁移变成**可审计的机械动作**：
-先用 327 条映射表把工程里每个 Camel 元素查一遍，再定契约，再一对一翻译，最后逐块出审查意见。
+先用 327 条映射表把工程里每个 Camel 元素查一遍，再定契约，再一对一翻译，
+迁完用同一份黑盒用例打两遍服务，逐字段比对，最后出审查意见。
 
-## 三条原则落在哪
+## 四条原则落在哪
 
 | 原则 | 实现方式 | 位置 |
 |---|---|---|
 | **1. 先列映射关系** | 全量映射表 **327 条**（端点 158 / EIP 93 / 数据格式 22 / 表达式 19 / 配置 27 / 测试 8），每条带落点、转换规则、可比性锚点、A/B/C 风险等级；agent 先跑盘点脚本把项目用到的元素逐个查出落点，再产出 `docs/camel-migration-plan.md` + `mapping.json`，等用户确认 | `references/camel-mvc-mapping.md`、agent §3 阶段 1–2 |
 | **2. 尽量保留可比性** | 一个 route ↔ 一个 Controller（+ Service），类名前缀不变，方法体顺序 = DSL 顺序，原语句以 `// [camel]` 原位留痕，routeId 用 `@RouteRef` 追溯 | agent §5 |
 | **3. git diff 三列报告** | 左列 `git show <base>:<camel>`、中列工作区文件、右列 AI 审查意见；另有「Camel 特性覆盖」一节列出工程用到的每个元素及风险 | `tools/camel_diff_report.py` |
+| **4. 迁完行为一致** | 改代码前把现有服务的输入输出录成 trace（Golden Master），迁完用同一份用例回放，逐字段比对；差异分「表示差异 / 已知偏差 / 行为差异」三档，未解释差异为 0 才算完成 | `tools/camel_parity.py`、`references/behavior-parity.md` |
 
 ## 为什么是「通用」的
 
@@ -28,16 +31,21 @@ Controller / Service，并交付 `git diff` 驱动的三列审查报告。
 ## 目录
 
 ```
-.github/agents/camel-to-spring-mvc.agent.md    Agent 本体（六阶段流水线 + 查表方法 + 可比性规约）
+.github/agents/camel-to-spring-mvc.agent.md    Agent 本体（阶段 0–6 流水线 + 查表方法 + 可比性规约）
 references/camel-mvc-mapping.md                映射表（人读，327 条，按 14 个类别分节）
 references/camel-mvc-mapping.html              同一份表的可搜索网页版（输入关键词 / 按 A·B·C 过滤）
 references/camel-mvc-mapping.json              同一份表的机读版（inventory 用）
+references/behavior-parity.md                  行为一致性方法论（录制/回放/三档判定/高频差异）
 tools/build_mapping_ref.py                     表的单一数据源 + 生成器（改表只改这里的 DATA）
 tools/camel_inventory.py                       工程盘点 + 覆盖率门禁
 tools/camel_diff_report.py                     三列报告生成器
+tools/camel_parity.py                          行为基线：scan / record / diff
 templates/mapping.example.json                 映射契约模板
 templates/review.example.json                  审查意见模板
+templates/parity-cases.example.json            黑盒用例模板（含 capture / normalize / known）
 samples/camel-omnibus/                         全量特性示例工程（66 route / 85 元素 / 映射覆盖 100%）
+samples/mvc-parity-slice/                      REST 切片的 MVC 对照实现（用于回放比对）
+parity/                                        用例集 + 基线 trace + 比对报告（实跑产物）
 examples/camel-to-mvc-report.example.html      三列审查报告实跑样例
 ```
 
@@ -67,7 +75,7 @@ python3 ../../tools/camel_inventory.py --repo . --out .camel-migration/inventory
 覆盖明细见 [`samples/camel-omnibus/COVERAGE.md`](samples/camel-omnibus/COVERAGE.md)，
 设计约定与「故意没放进来」的元素见 [`samples/camel-omnibus/README.md`](samples/camel-omnibus/README.md)。
 
-## 安装（4 步）
+## 安装（5 步）
 
 ```bash
 # 1. agent
@@ -78,10 +86,15 @@ cp -r tools references                          <repo>/
 cd <repo> && git tag camel-baseline
 # 4. 盘点
 python3 tools/camel_inventory.py --repo . --out .camel-migration/inventory.json
+# 5. 行为基线（先把现有服务起起来，改代码之前做完）
+python3 tools/camel_parity.py scan --project . --out parity/entrypoints.json
+cp templates/parity-cases.example.json parity/cases.json      # 按项目改用例
+python3 tools/camel_parity.py record --cases parity/cases.json \
+  --base http://localhost:8080 --label camel --out parity/baseline/camel.trace.json
 ```
 
 组织级 agent 放 `.github-private/agents/`，个人级放 `~/.copilot/agents/`。
-脚本纯标准库，Python 3.9+，不需要装依赖。
+映射/盘点/报告脚本纯标准库，Python 3.9+；`camel_parity.py` 额外需要 `requests`。
 
 ## 触发
 
@@ -96,16 +109,17 @@ python3 tools/camel_inventory.py --repo . --out .camel-migration/inventory.json
 先盘点、出映射表和迁移计划，等我确认后再改代码。最后生成三列审查报告。
 ```
 
-## 工作流（六阶段，三道门禁）
+## 工作流（阶段 0–6，四道门禁）
 
 ```
-阶段0 基线     git status 干净 + camel-baseline + 探测 Camel/Boot/Java 版本
-阶段1 盘点     camel_inventory.py → route 清单 + 元素清单 + unmapped   ← 门禁：unmapped 必须为 0
-阶段2 映射     plan.md（路由/元素/契约/保留/风险五张表）+ mapping.json ← 门禁：用户确认后才动代码
-阶段3 骨架     starter-web，包结构 .web/.service，camel.* 配置逐项对照
-阶段4 转换     一个 route 一个 commit，先 GET 后写，最后定时/消息入口
-阶段5 审查+报告 review.json → 报告（含特性覆盖）                       ← 门禁：覆盖率 ≥ 0.9
-阶段6 自检     重跑 inventory，元素应只剩保留项；mvn test
+阶段0   基线     git status 干净 + camel-baseline + 探测 Camel/Boot/Java 版本
+阶段1   盘点     camel_inventory.py → route 清单 + 元素清单 + unmapped   ← 门禁：unmapped 为 0
+阶段1.5 行为基线 camel_parity.py scan/record → parity/baseline/*.trace.json ← 门禁：重放自比对 0 差异
+阶段2   映射     plan.md（路由/元素/契约/保留/风险五张表）+ mapping.json ← 门禁：用户确认后才动代码
+阶段3   骨架     starter-web，包结构 .web/.service，camel.* 配置逐项对照
+阶段4   转换     一个 route 一个 commit，先 GET 后写，最后定时/消息入口
+阶段5   审查+报告 review.json → 三列报告 + 行为比对报告               ← 门禁：覆盖率 ≥ 0.9 且未解释差异 0
+阶段6   自检     重跑 inventory，元素应只剩保留项；mvn test；候选侧回放比对
 ```
 
 阶段 1 的盘点结果是**转换前快照**，报告要用它证明「没有悄悄漏掉某条路由的某个步骤」。
@@ -168,6 +182,49 @@ python3 tools/camel_diff_report.py \
 | `--ignore` | 配置/文档/构建文件 | 追加忽略的 glob |
 | `--markdown` | 空 | 额外输出 Markdown 覆盖报告（如 `COVERAGE.md`），可直接提交进仓库 |
 | `--include-tests` | 关 | 连 `src/test` 一起盘点；默认只扫主代码，避免断言方法干扰 |
+
+## 行为一致性验证（录制 → 回放 → 比对）
+
+三列报告回答「改得对不对」，这一节回答「跑起来一不一样」。两份都要。
+
+```bash
+# 迁移前：盘点入口 + 录基线（服务从干净状态起）
+python3 tools/camel_parity.py scan   --project . --out parity/entrypoints.json
+python3 tools/camel_parity.py record --cases parity/cases.json --base http://localhost:8080 \
+                                     --label camel --out parity/baseline/camel.trace.json
+# 迁移后：同一份用例、同一顺序，打候选服务
+python3 tools/camel_parity.py record --cases parity/cases.json --base http://localhost:8081 \
+                                     --label mvc --out parity/candidate/mvc.trace.json
+python3 tools/camel_parity.py diff   --baseline parity/baseline/camel.trace.json \
+                                     --candidate parity/candidate/mvc.trace.json \
+                                     --out docs/parity-report.html --fail-on-diff
+```
+
+差异分三档，处理方式完全不同：
+
+| 档 | 含义 | 处理 |
+|---|---|---|
+| 表示差异 | `39.80`/`39.8`、`[ ]`/`[]`、字段顺序 | 写**窄**归一化规则吸收 |
+| 已知偏差 `KNOWN` | 你**决定接受**的实现差异，如 Camel 把 exchange header 写进响应 | 逐条登记原因 + 影响面，不计失败 |
+| 行为差异 `DIFF` | 状态码、业务字段、错误文案 | **必须改代码**，`--fail-on-diff` 让 CI 红 |
+
+实跑结果（`parity/`，16 条用例，Camel 4.4.1 vs MVC 切片）：
+
+| 维度 | 一致/总数 | 说明 |
+|---|---|---|
+| 状态码 | 16/16 | 分支走向没变 |
+| 响应体语义 | 16/16 | JSON 语义比较，忽略字段顺序与数字表示 |
+| 响应体编码 | 9/16 | 7 条错误响应被 Camel 二次序列化成 JSON 字符串 |
+| 响应头契约 | 2/16 | 14 条因 Camel 泄漏 `invalid`/`orderTotal`/`customerTier` 等内部 header |
+
+严格一致率 12.5%、行为一致率 100%。**这个差距本身就是迁移要解决的问题**，
+报告把它摊开而不是抹平：哪些差异被接受、为什么接受、影响多少条用例，都在报告里。
+
+方法论与坑位清单见 [`references/behavior-parity.md`](references/behavior-parity.md)，
+本项目的覆盖/未覆盖清单见 [`parity/README.md`](parity/README.md)。
+
+> 关键约束：两侧必须**从同一个干净状态**、用**同一份用例**、**同一顺序**跑。
+> 内存库的 ID 序列跑第二轮就变了，基线立刻失真。
 
 ## 两个契约文件
 
