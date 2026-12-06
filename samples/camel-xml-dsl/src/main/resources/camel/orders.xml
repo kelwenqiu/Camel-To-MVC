@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  纯 XML DSL 的订单服务。真实项目里这类文件通常由集成团队维护，
+  和 Java 代码分开评审，所以迁移时必须逐 route 对照，不能只看 Java 侧。
+-->
+<routes xmlns="http://camel.apache.org/schema/spring">
+
+  <route id="list-orders">
+    <from uri="direct:listOrders"/>
+    <to uri="bean:orderStore?method=list"/>
+  </route>
+
+  <route id="get-order">
+    <from uri="direct:getOrder"/>
+    <!-- REST 的 {id} 落在 header 里，body 是空的，bean 方法要的是 body 参数 -->
+    <setBody>
+      <header>id</header>
+    </setBody>
+    <to uri="bean:orderStore?method=findById"/>
+    <choice>
+      <when>
+        <simple>${body} == null</simple>
+        <setHeader name="CamelHttpResponseCode">
+          <constant>404</constant>
+        </setHeader>
+        <setBody>
+          <simple>{"error":"order not found"}</simple>
+        </setBody>
+      </when>
+    </choice>
+  </route>
+
+  <route id="create-order">
+    <from uri="direct:createOrder"/>
+    <onException>
+      <exception>com.acme.xmlapp.support.ValidationException</exception>
+      <handled>
+        <constant>true</constant>
+      </handled>
+      <setHeader name="CamelHttpResponseCode">
+        <constant>400</constant>
+      </setHeader>
+      <setHeader name="Content-Type">
+        <constant>application/json</constant>
+      </setHeader>
+      <setBody>
+        <simple>{"error":"${exception.message}"}</simple>
+      </setBody>
+    </onException>
+    <process ref="validateProcessor"/>
+    <to uri="direct:priceOrder"/>
+    <wireTap uri="direct:audit"/>
+    <to uri="bean:orderStore?method=save"/>
+    <setHeader name="CamelHttpResponseCode">
+      <constant>201</constant>
+    </setHeader>
+    <log message="[order] created ${body.id} total=${body.total}"/>
+  </route>
+
+  <route id="price-order">
+    <from uri="direct:priceOrder"/>
+    <to uri="bean:pricing?method=applyTotal"/>
+    <setHeader name="orderTotal">
+      <simple>${body.total}</simple>
+    </setHeader>
+    <choice>
+      <when>
+        <simple>${body.total} &gt; {{app.manual-threshold}}</simple>
+        <setHeader name="manualReview">
+          <constant>true</constant>
+        </setHeader>
+        <to uri="direct:manualReview"/>
+      </when>
+      <otherwise>
+        <log message="[price] auto approved ${body.id}"/>
+      </otherwise>
+    </choice>
+  </route>
+
+  <!-- 超过阈值的大额单：只做标记，不改变响应 -->
+  <route id="manual-review">
+    <from uri="direct:manualReview"/>
+    <log message="[review] queued for manual review: ${body.id}"/>
+    <to uri="seda:reviewQueue"/>
+  </route>
+
+  <route id="review-sink" autoStartup="false">
+    <from uri="seda:reviewQueue"/>
+    <log message="[review] sink drained: ${body.id}"/>
+  </route>
+
+  <route id="audit-order">
+    <from uri="direct:audit"/>
+    <split>
+      <simple>${body.lines}</simple>
+      <log message="[audit] line ${body.sku} x ${body.qty}"/>
+    </split>
+    <!--
+      aggregate 在 xml-io 里需要显式绑定 AggregationStrategy 的 bean，写法与 Java DSL 不同；
+      这里只保留 split，聚合示例放在 Java DSL 的 omnibus 工程里，避免把语法问题混进迁移演示。
+    -->
+  </route>
+
+  <route id="update-status">
+    <from uri="direct:updateStatus"/>
+    <process ref="statusBinder"/>
+    <to uri="bean:orderStore?method=setStatus"/>
+    <choice>
+      <when>
+        <simple>${body} == null</simple>
+        <setHeader name="CamelHttpResponseCode">
+          <constant>404</constant>
+        </setHeader>
+        <setBody>
+          <simple>{"error":"order not found"}</simple>
+        </setBody>
+      </when>
+    </choice>
+  </route>
+
+  <route id="delete-order">
+    <from uri="direct:deleteOrder"/>
+    <setBody>
+      <header>id</header>
+    </setBody>
+    <to uri="bean:orderStore?method=delete"/>
+    <choice>
+      <when>
+        <simple>${body} == true</simple>
+        <setHeader name="CamelHttpResponseCode">
+          <constant>204</constant>
+        </setHeader>
+        <setBody>
+          <constant></constant>
+        </setBody>
+      </when>
+      <otherwise>
+        <setHeader name="CamelHttpResponseCode">
+          <constant>404</constant>
+        </setHeader>
+        <setBody>
+          <simple>{"error":"order not found"}</simple>
+        </setBody>
+      </otherwise>
+    </choice>
+  </route>
+
+  <route id="export-order">
+    <from uri="direct:exportOrder"/>
+    <setBody>
+      <header>id</header>
+    </setBody>
+    <to uri="bean:orderStore?method=findById"/>
+    <choice>
+      <when>
+        <simple>${body} == null</simple>
+        <setHeader name="CamelHttpResponseCode">
+          <constant>404</constant>
+        </setHeader>
+        <setBody>
+          <simple>{"error":"order not found"}</simple>
+        </setBody>
+      </when>
+      <otherwise>
+        <marshal>
+          <json/>
+        </marshal>
+        <convertBodyTo type="java.lang.String"/>
+        <setHeader name="Content-Type">
+          <constant>text/plain</constant>
+        </setHeader>
+      </otherwise>
+    </choice>
+  </route>
+
+</routes>

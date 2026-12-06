@@ -11,7 +11,7 @@
   "eip": 93,
   "dataformat": 22,
   "expression": 19,
-  "config": 27,
+  "config": 33,
   "test": 8
  },
  "entries": [
@@ -3939,6 +3939,78 @@
    "risk": "A",
    "kind": "test",
    "category": "十四、测试"
+  },
+  {
+   "camel": "<camelContext>",
+   "tokens": [
+    "camelContext"
+   ],
+   "spring": "@SpringBootApplication + 删除 routes-include-pattern",
+   "rule": "XML 的 camelContext 由 Spring 容器接管；camel.main.routes-include-pattern 迁完后必须删除，否则启动重复加载",
+   "anchor": "启动类与 XML 文件一一对应，删除项写进计划",
+   "risk": "A",
+   "kind": "config",
+   "category": "十五、XML DSL 结构"
+  },
+  {
+   "camel": "<routeContext id=\"x\">",
+   "tokens": [
+    "routeContext"
+   ],
+   "spring": "@Configuration 内按组注册 RouteBuilder / 分组 Service",
+   "rule": "同一 routeContext 的路由在 MVC 里保持同组，不拆散",
+   "anchor": "组名作为 @RouteRef 前缀，便于回溯",
+   "risk": "A",
+   "kind": "config",
+   "category": "十五、XML DSL 结构"
+  },
+  {
+   "camel": "<routeContextRef ref=\"x\"/>",
+   "tokens": [
+    "routeContextRef"
+   ],
+   "spring": "@Import / 组件扫描",
+   "rule": "引用关系转成 Spring 装配关系",
+   "anchor": "分组边界不能丢，否则报告里路由会被打散",
+   "risk": "A",
+   "kind": "config",
+   "category": "十五、XML DSL 结构"
+  },
+  {
+   "camel": "<endpoint id=\"x\" uri=\"...\"/>",
+   "tokens": [
+    "endpoint"
+   ],
+   "spring": "@Bean 具名端点 / 常量",
+   "rule": "具名端点在多处引用时用 Bean 或常量替代",
+   "anchor": "端点 id 保持原名",
+   "risk": "A",
+   "kind": "config",
+   "category": "十五、XML DSL 结构"
+  },
+  {
+   "camel": "<dataFormats><json id=\"j\"/></dataFormats>",
+   "tokens": [
+    "dataFormats"
+   ],
+   "spring": "ObjectMapper Bean",
+   "rule": "命名 data format 在 MVC 里用 ObjectMapper Bean 表达",
+   "anchor": "id 与用途写进迁移计划",
+   "risk": "A",
+   "kind": "config",
+   "category": "十五、XML DSL 结构"
+  },
+  {
+   "camel": "<routes> 与 <route id=\"x\">",
+   "tokens": [
+    "xmlRoute"
+   ],
+   "spring": "Controller 方法 / Service 方法",
+   "rule": "每个 XML route 一个方法；route 只做编排，逻辑抽 Service",
+   "anchor": "@RouteRef 用 XML 的 id；报告「原代码」列直接给 XML 片段",
+   "risk": "A",
+   "kind": "config",
+   "category": "十五、XML DSL 结构"
   }
  ]
 }

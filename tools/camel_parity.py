@@ -838,7 +838,9 @@ _INTERNAL = {"direct", "seda", "vm", "mock", "stub", "dataset", "bean", "class"}
 _FROM_JAVA = re.compile(r'from(?:F)?\(\s*"([^"]+)"')
 _FROM_XML = re.compile(r'<from\s+uri="([^"]+)"')
 _REST_JAVA = re.compile(r'\brest\(\s*"([^"]*)"')
+_REST_XML = re.compile(r'<rest\s+[^>]*?path="([^"]*)"', re.S)
 _AUTOSTART_OFF = re.compile(r'autoStartup\(\s*false\s*\)')
+_XML_AUTOSTART_OFF = re.compile(r'autoStartup="false"')
 
 
 def _classify(uri: str) -> str:
@@ -867,9 +869,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
             line_no = text[: m.start()].count("\n") + 1
             # 只看本条 from(...) 语句链，避免把后面 route 的 autoStartup(false) 算进来
             tail = text[m.end():]
-            nxt = tail.find("from(")
+            nxt = tail.find("from(") if not is_xml else tail.find("<from")
             window = tail[:nxt] if nxt >= 0 else tail
-            disabled = bool(_AUTOSTART_OFF.search(window))
+            disabled = bool((_XML_AUTOSTART_OFF if is_xml else _AUTOSTART_OFF).search(window))
             kind = _classify(uri)
             entries.append({
                 "uri": uri,
@@ -879,7 +881,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 "line": line_no,
                 "autoStartup": not disabled,
             })
-        for m in _REST_JAVA.finditer(text):
+        for m in (_REST_XML if is_xml else _REST_JAVA).finditer(text):
             entries.append({
                 "uri": f"rest:{m.group(1) or '/'}",
                 "kind": "external",

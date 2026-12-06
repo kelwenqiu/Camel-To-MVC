@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  routeContext 是 XML DSL 常见的拆分方式：一组路由单独成文件，由 camelContext 引用。
+  迁移时它的 route 容易被漏掉，因为在 Java 侧根本找不到对应的类。
+-->
+<routeContext id="pricing-context" xmlns="http://camel.apache.org/schema/spring">
+
+  <route id="ctx-nightly-reprice" autoStartup="false">
+    <from uri="timer:reprice?period=60000"/>
+    <to uri="bean:orderStore?method=list"/>
+    <split>
+      <simple>${body}</simple>
+      <to uri="bean:pricing?method=applyTotal"/>
+      <log message="[reprice] ${body.id} => ${body.total}"/>
+    </split>
+  </route>
+
+  <route id="ctx-export-feed">
+    <from uri="timer:exportFeed?period=120000"/>
+    <to uri="bean:orderStore?method=list"/>
+    <marshal>
+      <json/>
+    </marshal>
+    <to uri="file:target/feed?fileName=orders-${date:now:yyyyMMdd}.json"/>
+  </route>
+
+</routeContext>

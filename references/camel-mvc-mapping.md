@@ -2,7 +2,7 @@
 
 > 本文件由 `tools/build_mapping_ref.py` 生成，不要手改；改表请改脚本里的 `DATA`。
 
-共 **327** 条映射：端点 158 · EIP 93 · 数据格式 22 · 表达式 19 · 配置 27 · 测试 8。
+共 **333** 条映射：端点 158 · EIP 93 · 数据格式 22 · 表达式 19 · 配置 33 · 测试 8。
 
 **风险等级**（决定这条映射怎么用）：
 
@@ -45,7 +45,7 @@
 - **EIP（企业集成模式）**：七、路由与分发（EIP） · 八、异常与可靠性 · 九、并发与线程 · 十、拦截与横切
 - **数据格式（Data Format）**：十一、数据格式
 - **表达式（Expression）**：十二、表达式语言
-- **配置与生命周期**：十三、配置与生命周期
+- **配置与生命周期**：十三、配置与生命周期 · 十五、XML DSL 结构
 - **测试**：十四、测试
 
 ## 一、HTTP 入口
@@ -472,6 +472,19 @@
 | `camel-test-spring-junit5` | @SpringBootTest + MockMvc | 测试基类替换 | 同上 | A |
 | `@MockEndpoints` | @MockBean | 同上 | 同上 | A |
 | `assertMockEndpointsSatisfied()` | MockMvc 断言 + verify() | 同上 | 同上 | A |
+
+## 十五、XML DSL 结构
+
+*配置与生命周期 · 6 条*
+
+| Camel | Spring Boot MVC | 转换规则 | 可比性锚点 | 风险 |
+|---|---|---|---|---|
+| `<camelContext>` | @SpringBootApplication + 删除 routes-include-pattern | XML 的 camelContext 由 Spring 容器接管；camel.main.routes-include-pattern 迁完后必须删除，否则启动重复加载 | 启动类与 XML 文件一一对应，删除项写进计划 | A |
+| `<routeContext id="x">` | @Configuration 内按组注册 RouteBuilder / 分组 Service | 同一 routeContext 的路由在 MVC 里保持同组，不拆散 | 组名作为 @RouteRef 前缀，便于回溯 | A |
+| `<routeContextRef ref="x"/>` | @Import / 组件扫描 | 引用关系转成 Spring 装配关系 | 分组边界不能丢，否则报告里路由会被打散 | A |
+| `<endpoint id="x" uri="..."/>` | @Bean 具名端点 / 常量 | 具名端点在多处引用时用 Bean 或常量替代 | 端点 id 保持原名 | A |
+| `<dataFormats><json id="j"/></dataFormats>` | ObjectMapper Bean | 命名 data format 在 MVC 里用 ObjectMapper Bean 表达 | id 与用途写进迁移计划 | A |
+| `<routes> 与 <route id="x">` | Controller 方法 / Service 方法 | 每个 XML route 一个方法；route 只做编排，逻辑抽 Service | @RouteRef 用 XML 的 id；报告「原代码」列直接给 XML 片段 | A |
 
 ## 未列名的 component 怎么处理
 

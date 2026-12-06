@@ -1,0 +1,24 @@
+server:
+  port: 8090
+
+camel:
+  servlet:
+    mapping:
+      context-path: /api/*
+  main:
+    routes-include-pattern: classpath:camel/*.xml
+
+spring:
+  application:
+    name: camel-xml-dsl
+  main:
+    banner-mode: off
+
+app:
+  manual-threshold: 10000
+  audit-topic: audit.orders
+
+logging:
+  level:
+    root: WARN
+    com.acme: INFO

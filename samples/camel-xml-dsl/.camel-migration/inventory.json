@@ -1,0 +1,488 @@
+{
+ "version": 1,
+ "repo": "camel-xml-dsl",
+ "scanned": {
+  "files": 15,
+  "java": 9,
+  "xml": 5,
+  "yaml": 1
+ },
+ "routes": [
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 9,
+   "from": "direct:listOrders",
+   "component": "direct",
+   "routeId": "list-orders",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 14,
+   "from": "direct:getOrder",
+   "component": "direct",
+   "routeId": "get-order",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 34,
+   "from": "direct:createOrder",
+   "component": "direct",
+   "routeId": "create-order",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 61,
+   "from": "direct:priceOrder",
+   "component": "direct",
+   "routeId": "price-order",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 82,
+   "from": "direct:manualReview",
+   "component": "direct",
+   "routeId": "manual-review",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 88,
+   "from": "seda:reviewQueue",
+   "component": "seda",
+   "routeId": "review-sink",
+   "autoStartup": false
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 93,
+   "from": "direct:audit",
+   "component": "direct",
+   "routeId": "audit-order",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 105,
+   "from": "direct:updateStatus",
+   "component": "direct",
+   "routeId": "update-status",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 122,
+   "from": "direct:deleteOrder",
+   "component": "direct",
+   "routeId": "delete-order",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/orders.xml",
+   "line": 149,
+   "from": "direct:exportOrder",
+   "component": "direct",
+   "routeId": "export-order",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/rests.xml",
+   "line": 5,
+   "from": "GET /orders",
+   "component": "rest",
+   "routeId": "rest-order-list",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/rests.xml",
+   "line": 9,
+   "from": "GET /orders/{id}",
+   "component": "rest",
+   "routeId": "rest-order-get",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/rests.xml",
+   "line": 13,
+   "from": "POST /orders",
+   "component": "rest",
+   "routeId": "rest-order-create",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/rests.xml",
+   "line": 17,
+   "from": "PUT /orders/{id}/status",
+   "component": "rest",
+   "routeId": "rest-order-update",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/rests.xml",
+   "line": 21,
+   "from": "DELETE /orders/{id}",
+   "component": "rest",
+   "routeId": "rest-order-delete",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/rests.xml",
+   "line": 25,
+   "from": "GET /orders/{id}/export",
+   "component": "rest",
+   "routeId": "rest-order-export",
+   "autoStartup": true
+  },
+  {
+   "file": "src/main/resources/camel/route-context.xml",
+   "line": 9,
+   "from": "timer:reprice?period=60000",
+   "component": "timer",
+   "routeId": "ctx-nightly-reprice",
+   "autoStartup": false
+  },
+  {
+   "file": "src/main/resources/camel/route-context.xml",
+   "line": 19,
+   "from": "timer:exportFeed?period=120000",
+   "component": "timer",
+   "routeId": "ctx-export-feed",
+   "autoStartup": true
+  }
+ ],
+ "usages": [
+  {
+   "kind": "endpoint",
+   "token": "direct",
+   "count": 17,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/rests.xml"
+   ],
+   "risk": "A",
+   "spring": "同类私有方法 / 注入 Service 直接调用",
+   "rule": "direct 是同步进程内调用，语义等价于方法调用",
+   "camel": ".to(\"direct:validate\")",
+   "category": "四、进程内通道"
+  },
+  {
+   "kind": "expression",
+   "token": "simple",
+   "count": 13,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "A",
+   "spring": "方法参数 / 局部变量",
+   "rule": "${header.x}→参数，${body}→入参，${exchangeProperty.x}→局部变量",
+   "camel": "simple(\"${header.id}\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "eip",
+   "token": "setHeader",
+   "count": 12,
+   "files": [
+    "src/main/java/com/acme/xmlapp/processor/ValidateProcessor.java",
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "局部变量 / DTO 字段",
+   "rule": "不要用 request.setAttribute 模拟 Header",
+   "camel": ".setHeader(\"k\", constant(\"v\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "endpoint",
+   "token": "bean",
+   "count": 11,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/rests.xml",
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "A",
+   "spring": "注入后直接调用",
+   "rule": "method 名保持，参数按类型匹配",
+   "camel": ".to(\"bean:orderService?method=create\")",
+   "category": "五、调用外部系统的出站端点"
+  },
+  {
+   "kind": "eip",
+   "token": "setBody",
+   "count": 10,
+   "files": [
+    "src/main/java/com/acme/xmlapp/processor/StatusBinder.java",
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "return \"ok\" / 赋值",
+   "rule": "常量、表达式、方法引用三种形态分别处理",
+   "camel": ".setBody(constant(\"ok\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "log",
+   "count": 6,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "A",
+   "spring": "log.info(\"received {}\", body)",
+   "rule": "保留原消息措辞与关键字段；level 映射到日志级别",
+   "camel": ".log(\"received ${body}\")",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "choice",
+   "count": 5,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "if / else if / switch",
+   "rule": "分支顺序、条件表达式逐条对应，不合并条件、不调整顺序",
+   "camel": ".choice()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "when",
+   "count": 5,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "if (条件)",
+   "rule": "simple/xpath 表达式要能直译成 Java 布尔表达式",
+   "camel": ".when(simple(\"${header.type} == 'A'\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "otherwise",
+   "count": 3,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "else",
+   "rule": "Camel 的 otherwise 覆盖其余全部情况，MVC 要保证没有遗漏分支",
+   "camel": ".otherwise()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "config",
+   "token": "getBody",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/xmlapp/processor/StatusBinder.java",
+    "src/main/java/com/acme/xmlapp/processor/ValidateProcessor.java"
+   ],
+   "risk": "A",
+   "spring": "方法入参",
+   "rule": "同上",
+   "camel": "getIn().getBody()",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "dataformat",
+   "token": "json",
+   "count": 2,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "A",
+   "spring": "Jackson ObjectMapper",
+   "rule": "命名策略、日期格式、null 处理、未知字段策略",
+   "camel": ".json()",
+   "category": "十一、数据格式"
+  },
+  {
+   "kind": "eip",
+   "token": "marshal",
+   "count": 2,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "A",
+   "spring": "@ResponseBody + Jackson",
+   "rule": "ObjectMapper 配置（命名策略、日期格式）要与原 dataFormat 一致",
+   "camel": ".marshal().json()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "split",
+   "count": 2,
+   "files": [
+    "src/main/resources/camel/orders.xml",
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "B",
+   "spring": "for / Stream.flatMap",
+   "rule": "并行度、streaming、聚合策略必须显式",
+   "camel": ".split(body())",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "endpoint",
+   "token": "process",
+   "count": 2,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "@Service 方法",
+   "rule": "无状态 Processor → Service 方法；有成员变量 → 独立 Bean，状态改显式参数",
+   "camel": ".process(new OrderProcessor())",
+   "category": "五、调用外部系统的出站端点"
+  },
+  {
+   "kind": "endpoint",
+   "token": "seda",
+   "count": 2,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "B",
+   "spring": "@Async + ThreadPoolTaskExecutor / ApplicationEventPublisher",
+   "rule": "seda 是异步队列：线程、队列容量、拒绝策略必须显式声明",
+   "camel": ".to(\"seda:x\")",
+   "category": "四、进程内通道"
+  },
+  {
+   "kind": "endpoint",
+   "token": "timer",
+   "count": 2,
+   "files": [
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled(fixedRate=5000)",
+   "rule": "period→fixedRate；delay→initialDelay；fixedRate 与 fixedDelay 语义不同，按原意选",
+   "camel": "from(\"timer:foo?period=5000\")",
+   "category": "二、消息与事件入口"
+  },
+  {
+   "kind": "config",
+   "token": "getHeader",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/xmlapp/processor/StatusBinder.java"
+   ],
+   "risk": "A",
+   "spring": "@RequestHeader / 参数",
+   "rule": "同上",
+   "camel": "getIn().getHeader(\"x\")",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "config",
+   "token": "placeholder",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "${placeholder}",
+   "rule": "Camel 用 {{}}，Spring 用 ${}，批量替换要防误伤",
+   "camel": "{{placeholder}}",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "config",
+   "token": "routeContext",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "A",
+   "spring": "@Configuration 内按组注册 RouteBuilder / 分组 Service",
+   "rule": "同一 routeContext 的路由在 MVC 里保持同组，不拆散",
+   "camel": "<routeContext id=\"x\">",
+   "category": "十五、XML DSL 结构"
+  },
+  {
+   "kind": "eip",
+   "token": "convertBodyTo",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "类型化方法参数 / ObjectMapper.convertValue",
+   "rule": "隐式转换显式化，转换失败异常类型要对齐",
+   "camel": ".convertBodyTo(Order.class)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "onException",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/orders.xml"
+   ],
+   "risk": "A",
+   "spring": "@ExceptionHandler（@RestControllerAdvice）",
+   "rule": "仅当异常在 HTTP 边界处理；Service 内部消化用 try/catch + 领域异常",
+   "camel": "onException(IllegalArgumentException.class)",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "endpoint",
+   "token": "file",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/route-context.xml"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled 轮询 + Files.move",
+   "rule": "幂等（idempotentRepository）、move/预移动、readLock 必须还原；否则会重复处理或读到半截文件",
+   "camel": "from(\"file:inbox?move=.done\")",
+   "category": "三、文件与批处理入口"
+  },
+  {
+   "kind": "endpoint",
+   "token": "rest",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/rests.xml"
+   ],
+   "risk": "A",
+   "spring": "@RestController + @RequestMapping(\"/orders\")",
+   "rule": "一个 rest() 配置段 → 一个 Controller；子资源用嵌套 @RequestMapping",
+   "camel": "rest(\"/orders\")",
+   "category": "一、HTTP 入口"
+  },
+  {
+   "kind": "endpoint",
+   "token": "restConfiguration",
+   "count": 1,
+   "files": [
+    "src/main/resources/camel/rest-config.xml"
+   ],
+   "risk": "B",
+   "spring": "server.* / spring.jackson.* / server.servlet.context-path",
+   "rule": "port→server.port；bindingMode(json)→Jackson；component(servlet|jetty|undertow|netty-http)→对应 starter；contextPath→context-path",
+   "camel": "restConfiguration()",
+   "category": "一、HTTP 入口"
+  }
+ ],
+ "byRisk": {
+  "A": 19,
+  "B": 5,
+  "C": 0
+ },
+ "unmapped": [],
+ "coverage": 1.0
+}

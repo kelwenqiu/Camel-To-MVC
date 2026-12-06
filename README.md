@@ -5,14 +5,14 @@ Controller / Service，并交付两份可核对的证据：`git diff` 驱动的�
 以及迁移前后**逐用例比对**的行为一致性报告。
 
 它不是「让模型重写一遍代码」，而是把迁移变成**可审计的机械动作**：
-先用 327 条映射表把工程里每个 Camel 元素查一遍，再定契约，再一对一翻译，
+先用 333 条映射表把工程里每个 Camel 元素查一遍，再定契约，再一对一翻译，
 迁完用同一份黑盒用例打两遍服务，逐字段比对，最后出审查意见。
 
 ## 四条原则落在哪
 
 | 原则 | 实现方式 | 位置 |
 |---|---|---|
-| **1. 先列映射关系** | 全量映射表 **327 条**（端点 158 / EIP 93 / 数据格式 22 / 表达式 19 / 配置 27 / 测试 8），每条带落点、转换规则、可比性锚点、A/B/C 风险等级；agent 先跑盘点脚本把项目用到的元素逐个查出落点，再产出 `docs/camel-migration-plan.md` + `mapping.json`，等用户确认 | `references/camel-mvc-mapping.md`、agent §3 阶段 1–2 |
+| **1. 先列映射关系** | 全量映射表 **333 条**（端点 158 / EIP 93 / 数据格式 22 / 表达式 19 / 配置 33 / 测试 8），每条带落点、转换规则、可比性锚点、A/B/C 风险等级；agent 先跑盘点脚本把项目用到的元素逐个查出落点，再产出 `docs/camel-migration-plan.md` + `mapping.json`，等用户确认 | `references/camel-mvc-mapping.md`、agent §3 阶段 1–2 |
 | **2. 尽量保留可比性** | 一个 route ↔ 一个 Controller（+ Service），类名前缀不变，方法体顺序 = DSL 顺序，原语句以 `// [camel]` 原位留痕，routeId 用 `@RouteRef` 追溯 | agent §5 |
 | **3. git diff 三列报告** | 左列 `git show <base>:<camel>`、中列工作区文件、右列 AI 审查意见；另有「Camel 特性覆盖」一节列出工程用到的每个元素及风险 | `tools/camel_diff_report.py` |
 | **4. 迁完行为一致** | 改代码前把现有服务的输入输出录成 trace（Golden Master），迁完用同一份用例回放，逐字段比对；差异分「表示差异 / 已知偏差 / 行为差异」三档，未解释差异为 0 才算完成 | `tools/camel_parity.py`、`references/behavior-parity.md` |
@@ -32,7 +32,7 @@ Controller / Service，并交付两份可核对的证据：`git diff` 驱动的�
 
 ```
 .github/agents/camel-to-spring-mvc.agent.md    Agent 本体（阶段 0–6 流水线 + 查表方法 + 可比性规约）
-references/camel-mvc-mapping.md                映射表（人读，327 条，按 14 个类别分节）
+references/camel-mvc-mapping.md                映射表（人读，333 条，按 15 个类别分节）
 references/camel-mvc-mapping.html              同一份表的可搜索网页版（输入关键词 / 按 A·B·C 过滤）
 references/camel-mvc-mapping.json              同一份表的机读版（inventory 用）
 references/behavior-parity.md                  行为一致性方法论（录制/回放/三档判定/高频差异）
@@ -46,6 +46,7 @@ templates/mapping.example.json                 映射契约模板
 templates/review.example.json                  审查意见模板
 templates/parity-cases.example.json            黑盒用例模板（含 capture / normalize / known）
 samples/camel-omnibus/                         全量特性示例工程（66 route / 85 元素 / 映射覆盖 100%）
+samples/camel-xml-dsl/                         纯 XML DSL 示例（18 route / 24 元素 / 6 个 REST verb + routeContext）
 samples/mvc-parity-slice/                      REST 切片的 MVC 对照实现（用于回放比对）
 parity/                                        用例集 + 基线 trace + 比对报告（实跑产物）
 examples/camel-to-mvc-report.example.html      三列审查报告实跑样例
@@ -76,6 +77,33 @@ python3 ../../tools/camel_inventory.py --repo . --out .camel-migration/inventory
 
 覆盖明细见 [`samples/camel-omnibus/COVERAGE.md`](samples/camel-omnibus/COVERAGE.md)，
 设计约定与「故意没放进来」的元素见 [`samples/camel-omnibus/README.md`](samples/camel-omnibus/README.md)。
+
+## XML DSL 工程：`samples/camel-xml-dsl`
+
+Camel 工程用 XML DSL 写（`<routes>` / `<rests>` / `<routeContext>`），走的是**同一张映射表**，
+差别在于工程里没有 Java 类可对照，route 清单必须从 XML 结构里读出来。
+
+| 指标 | 数值 |
+|---|---|
+| route | 18（10 个 `<route>` + 6 个 REST verb + 2 个 routeContext 内的 timer） |
+| Camel 元素 | 24 种：端点 8 · EIP 10 · 数据格式 1 · 表达式 1 · 配置 4 |
+| 映射表覆盖率 | **100%**，无未登记元素 |
+| 风险分布 | A 19 · B 5 · C 0 |
+
+盘点脚本按 XML 结构解析（expat，不是正则），能识别 `<rest>` 每个 verb、`<routeContext>` 根文件、
+route 级 `onException`、`<endpoint id>`、`<dataFormats>` 与 `{{placeholder}}`。
+旧版正则扫描在这份工程上只认出 10 条 route、所有 `from` 都是空的，却仍报「覆盖率 100%」——
+这类**假绿**正是结构化解析要解决的问题。
+
+```bash
+cd samples/camel-xml-dsl
+mvn -DskipTests package && java -jar target/camel-xml-dsl-1.0.0.jar     # :8090
+python3 ../../tools/camel_inventory.py --repo . \
+  --out .camel-migration/inventory.json --markdown COVERAGE.md --strict
+```
+
+XML 特有的语法约束（verb 里只能挂 `<to>`、`{id}` 在 header 不在 body、`onException` 只能写在 route 内、
+必须带 `camel-xml-io-dsl` 依赖）见 agent 的 §5.1。
 
 ## 安装（5 步）
 
@@ -130,7 +158,7 @@ python3 tools/camel_parity.py record --cases parity/cases.json \
 
 ## 映射表长什么样
 
-`references/camel-mvc-mapping.md` 开头是截图式的速查卡，后面按 14 类展开，每条四要素：
+`references/camel-mvc-mapping.md` 开头是截图式的速查卡，后面按 15 类展开，每条四要素：
 
 | Camel | Spring Boot MVC | 转换规则 | 可比性锚点 | 风险 |
 |---|---|---|---|---|

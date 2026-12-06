@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<restConfiguration xmlns="http://camel.apache.org/schema/spring" component="servlet" bindingMode="json"/>

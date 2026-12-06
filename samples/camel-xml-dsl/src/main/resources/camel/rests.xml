@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- REST DSL 在 XML 里是独立根元素，不能放进 <routes> -->
+<rests xmlns="http://camel.apache.org/schema/spring">
+  <rest path="/orders" bindingMode="json" consumes="application/json" produces="application/json">
+    <get id="rest-order-list">
+      <to uri="bean:orderStore?method=list"/>
+    </get>
+
+    <get id="rest-order-get" path="/{id}">
+      <to uri="direct:getOrder"/>
+    </get>
+
+    <post id="rest-order-create" type="com.acme.xmlapp.model.Order">
+      <to uri="direct:createOrder"/>
+    </post>
+
+    <put id="rest-order-update" path="/{id}/status" type="com.acme.xmlapp.model.StatusUpdate">
+      <to uri="direct:updateStatus"/>
+    </put>
+
+    <delete id="rest-order-delete" path="/{id}">
+      <to uri="direct:deleteOrder"/>
+    </delete>
+
+    <get id="rest-order-export" path="/{id}/export">
+      <to uri="direct:exportOrder"/>
+    </get>
+  </rest>
+</rests>

@@ -289,19 +289,132 @@ def scan_routes(inv: Inventory, text: str, rel: str) -> None:
                            "component": uri.split(":", 1)[0], "routeId": ""})
 
 
+XML_EIP_TAGS = {
+    "choice", "when", "otherwise", "filter", "split", "aggregate", "multicast", "recipientList",
+    "routingSlip", "dynamicRouter", "loadBalance", "throttle", "delay", "loop", "wireTap",
+    "enrich", "pollEnrich", "idempotentConsumer", "resequence", "transacted", "doTry", "doCatch",
+    "doFinally", "onException", "onCompletion", "errorHandler", "deadLetterChannel", "marshal",
+    "unmarshal", "convertBodyTo", "setHeader", "setBody", "setProperty", "removeHeader",
+    "removeHeaders", "log", "bean", "process", "validate", "sample", "threads", "threadPool",
+    "policy", "circuitBreaker", "claimCheck", "transform", "setExchangePattern",
+}
+XML_EXPR_TAGS = {"simple", "xpath", "jsonpath", "spel", "groovy", "jexl", "mvel", "ognl"}
+XML_DATAFORMAT_TAGS = {"json", "jaxb", "xml", "csv", "protobuf", "avro", "soap", "gzipDeflater",
+                       "string", "base64", "zip"}
+XML_CONFIG_TAGS = {"camelContext", "routeContext", "routeContextRef", "restConfiguration",
+                   "endpoint", "dataFormats", "routeTemplate"}
+REST_VERBS = {"get", "post", "put", "delete", "patch", "head", "options"}
+URI_TAGS = {"from", "to", "toD", "wireTap", "enrich", "pollEnrich", "inOnly", "inOut", "bean"}
+
+
+def _local(name: str) -> str:
+    """expat 的 namespace_separator=" " 会给出 "{uri} local" 或 "uri local"。"""
+    return name.rsplit(" ", 1)[-1].rsplit("}", 1)[-1]
+
+
+def _scan_xml_structure(inv: Inventory, text: str, rel: str) -> None:
+    import xml.parsers.expat as expat
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    stack: List[Dict[str, Any]] = []
+
+    def nearest(tag: str) -> Optional[Dict[str, Any]]:
+        for node in reversed(stack):
+            if node["tag"] == tag:
+                return node
+        return None
+
+    def start(name: str, attrs: Dict[str, str]) -> None:
+        tag = _local(name)
+        node = {"tag": tag, "attrs": attrs, "line": parser.CurrentLineNumber}
+        stack.append(node)
+        try:
+            _handle_start(inv, node, stack, nearest, rel)
+        finally:
+            pass
+
+    def end(_name: str) -> None:
+        if stack:
+            stack.pop()
+
+    def chars(data: str) -> None:
+        # XML 里的占位符用 {{...}}，和 Java DSL 完全一样
+        for _ in re.finditer(r"\{\{[^}]+\}\}", data):
+            inv.hit("config", "placeholder", rel, parser.CurrentLineNumber)
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = chars
+    parser.Parse(text.encode("utf-8"), True)
+
+
+def _handle_start(inv: Inventory, node: Dict[str, Any], stack: List[Dict[str, Any]],
+                  nearest, rel: str) -> None:
+    tag, attrs, line = node["tag"], node["attrs"], node["line"]
+    parent = stack[-2]["tag"] if len(stack) > 1 else ""
+
+    if tag in URI_TAGS and attrs.get("uri"):
+        uri = attrs["uri"]
+        if uri.startswith("{{"):
+            inv.hit("config", "placeholder", rel, line)
+        else:
+            inv.hit("endpoint", uri.split(":", 1)[0], rel, line)
+        if tag == "from":
+            owner = nearest("route")
+            inv.routes.append({
+                "file": rel, "line": line, "from": uri,
+                "component": uri.split(":", 1)[0],
+                "routeId": (owner["attrs"].get("id", "") if owner else ""),
+                "autoStartup": (owner["attrs"].get("autoStartup", "true").lower() != "false"
+                                if owner else True),
+            })
+
+    if tag in XML_EIP_TAGS and not (tag in URI_TAGS and attrs.get("uri")):
+        inv.hit("eip", tag, rel, line)
+
+    if tag in XML_EXPR_TAGS:
+        inv.hit("expression", tag, rel, line)
+
+    if tag in XML_DATAFORMAT_TAGS and parent in ("marshal", "unmarshal", "dataFormats"):
+        inv.hit("dataformat", tag, rel, line)
+
+    if tag in XML_CONFIG_TAGS:
+        inv.hit("config", tag, rel, line)
+        if tag == "endpoint" and attrs.get("uri"):
+            inv.hit("endpoint", attrs["uri"].split(":", 1)[0], rel, line)
+
+    if tag == "rest":
+        inv.hit("endpoint", "rest", rel, line)
+
+    if tag in REST_VERBS and parent == "rest":
+        rest = stack[-2]
+        base = (rest["attrs"].get("path") or "").rstrip("/")
+        sub = attrs.get("path") or ""
+        route_id = attrs.get("id") or f"rest-{tag}-{(base + sub).strip('/') or 'root'}"
+        inv.routes.append({
+            "file": rel, "line": line,
+            "from": f"{tag.upper()} {base}{sub}",
+            "component": "rest", "routeId": route_id,
+            "autoStartup": True,
+        })
+
+
 def scan_xml(inv: Inventory, path: Path, rel: str) -> None:
     text = path.read_text(encoding="utf-8", errors="replace")
-    if "<routes" not in text and "<camelContext" not in text and "camel/" not in text:
+    if not re.search(r"<(?:\w+:)?(routes|camelContext|routeContext|rests|restConfiguration|routeTemplate)\b",
+                     text):
         return
-    for m in XML_URI_RE.finditer(text):
-        inv.hit("endpoint", m.group(1), rel, line_of(text, m.start()))
-    for m in XML_EIP_RE.finditer(text):
-        inv.hit("eip", m.group(1), rel, line_of(text, m.start()))
-    for m in re.finditer(r"<(?:\w+:)?(json|jaxb|xml|csv|protobuf|avro|soap)\s*/>", text):
-        inv.hit("dataformat", m.group(1), rel, line_of(text, m.start()))
-    for m in XML_ROUTE_ID_RE.finditer(text):
-        inv.routes.append({"file": rel, "line": line_of(text, m.start()),
-                           "from": "", "component": "xml", "routeId": m.group(1)})
+    try:
+        _scan_xml_structure(inv, text, rel)
+    except Exception:
+        # XML 不合法（或含 expat 不支持的结构）时退回正则，宁可少识别也不要中断盘点
+        for m in XML_URI_RE.finditer(text):
+            inv.hit("endpoint", m.group(1), rel, line_of(text, m.start()))
+        for m in XML_EIP_RE.finditer(text):
+            inv.hit("eip", m.group(1), rel, line_of(text, m.start()))
+        for m in XML_ROUTE_ID_RE.finditer(text):
+            inv.routes.append({"file": rel, "line": line_of(text, m.start()),
+                               "from": "", "component": "xml", "routeId": m.group(1)})
 
 
 def scan_yaml(inv: Inventory, path: Path, rel: str) -> None:

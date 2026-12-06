@@ -1,6 +1,6 @@
 ---
 name: camel-to-spring-mvc
-description: 通用 Apache Camel → Spring Boot MVC 迁移器。对任意 Camel 工程：先盘点用到的全部 Camel 元素并查 327 条映射表，产出逐 route 的转换计划与映射契约，再逐条等价迁移以保持代码可比性，最后用 git diff 生成三列（原代码 / 新代码 / AI 审查意见）HTML 报告。适用「camel 转 springboot」「camel 路由迁移」「集成层去 Camel 化」「Camel 存量系统改造」。
+description: 通用 Apache Camel → Spring Boot MVC 迁移器。对任意 Camel 工程：先盘点用到的全部 Camel 元素并查 333 条映射表，产出逐 route 的转换计划与映射契约，再逐条等价迁移以保持代码可比性，最后用 git diff 生成三列（原代码 / 新代码 / AI 审查意见）HTML 报告。适用「camel 转 springboot」「camel 路由迁移」「集成层去 Camel 化」「Camel 存量系统改造」。
 tools: ["read", "edit", "search", "execute"]
 ---
 
@@ -20,7 +20,7 @@ tools: ["read", "edit", "search", "execute"]
 三个文件都在本仓库根目录，随 agent 一起分发。目标仓库里没有就先把它们复制进去（`tools/`、
 `references/`），不要用记忆里的映射规则代替查表。
 
-映射表是**唯一事实来源**：327 条覆盖 endpoint / EIP / data format / expression / config / test
+映射表是**唯一事实来源**：333 条覆盖 endpoint / EIP / data format / expression / config / test
 六类，每条带 A/B/C 风险等级。表里没有的元素，先补表再转换（§6）。
 
 ## 1. 四条铁律
@@ -329,6 +329,37 @@ public ResponseEntity<Order> create(@Valid @RequestBody Order order) {
     return ResponseEntity.status(CREATED).body(saved);
 }
 ```
+
+## 5.1 XML DSL 工程：查表口径与语法陷阱
+
+XML 工程不是「另一套映射」，查的还是同一张表；差异在**怎么读出工程里用了什么**，
+以及**XML 的语法约束**。盘点脚本已经按结构解析 XML（不是正则），口径如下：
+
+| XML 结构 | 计入什么 | 易漏点 |
+|---|---|---|
+| `<rest path="/orders"><post id="...">` | route 清单一条，`from = POST /orders` | verb 在 Java 侧没有对应类，只看 Java 会整块漏掉 |
+| `<route id="x"><from uri="..."/>` | route 清单一条，带 routeId 与入口 | `id` 缺失时用文件名+行号兜底，不要跳过 |
+| `<routeContext id="x">` 根文件 | 组内 route 全部计入，组名保留 | 文件里没有 `<routes>`，正则扫描会直接跳过（曾经就是这么漏的） |
+| `<route autoStartup="false">` | route 计入，但标记不启动 | 默认不启动的路由要单列，别当成已覆盖 |
+| `<restConfiguration>` | 配置项（B 类） | 它是独立根元素，不在 `<routes>` 里 |
+| `<onException>` 在 `<route>` 内 | EIP，route 级 | XML 不支持在 `<routes>` 根上写全局 onException，不要照 Java DSL 硬搬 |
+| `{{placeholder}}` | 配置项，转 `${...}` | 出现在 `uri` 属性和 `<simple>` 文本两处，都要扫 |
+
+转换时的四条硬规则：
+
+1. **REST 的 verb 只能挂 `<to>`**：`<get>` 里写 `<choice>` 会直接启动失败。逻辑必须转到
+   `direct:` 路由，再翻成 Service 方法——这反而让 Controller 更薄，审计更容易。
+2. **路径变量在 header，不在 body**：`GET /orders/{id}` 进到 route 时 `body` 是空的，
+   `<to uri="bean:x?method=findById"/>` 拿到 null。迁移时对应 `@PathVariable`，别照抄「body 即入参」。
+3. **onException 是 route 级**：XML 里写在 `<route>` 内，迁 MVC 时对应
+   `@ExceptionHandler` 要限定到该 Controller，不要提升成全局 Advice。
+4. **工程必须带 `camel-xml-io-dsl` 依赖**：Camel 4 里缺它 `<routes>` 会被静默忽略，
+   盘点能扫到、跑起来却是空路由。录基线之前先确认 `mvn dependency:tree | grep xml-io`。
+5. **命名端点与 dataFormat 是隐式契约**：`<endpoint id>`、`<dataFormats><json id>` 被多处引用，
+   MVC 侧用 `@Bean` 同名注册，别图省事内联，否则引用关系在报告里断掉。
+
+XML 工程额外要求：`mapping.json` 的 `pairs` 里，**Camel 侧允许直接写 `camel/orders.xml:45-52`**，
+不需要造一个 Java 类去承载。报告的三列会把 XML 片段原样贴出来，这是 XML 迁移唯一可读的对照方式。
 
 ## 6. 表里没有的元素：先补表
 
