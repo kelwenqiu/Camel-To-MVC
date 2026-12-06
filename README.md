@@ -38,6 +38,7 @@ tools/camel_diff_report.py                     三列报告生成器
 templates/mapping.example.json                 映射契约模板
 templates/review.example.json                  审查意见模板
 samples/camel-omnibus/                         全量特性示例工程（66 route / 85 元素 / 映射覆盖 100%）
+examples/camel-to-mvc-report.example.html      三列审查报告实跑样例
 ```
 
 ## 示例工程：`samples/camel-omnibus`
