@@ -1,0 +1,52 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: camel-omnibus
+  datasource:
+    url: jdbc:h2:mem:omnibus;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+  artemis:
+    mode: embedded
+    embedded:
+      enabled: true
+      persistent: false
+  quartz:
+    job-store-type: memory
+
+camel:
+  springboot:
+    name: camel-omnibus
+    main-run-controller: true
+  servlet:
+    mapping:
+      context-path: /api/*
+  rest:
+    binding-mode: json
+  component:
+    kafka:
+      brokers: localhost:9092
+
+omnibus:
+  ingest:
+    dir: target/inbox
+  outbox:
+    dir: target/outbox
+  legacy:
+    dir: target/legacy
+  rates:
+    host: localhost:9090
+  kafka:
+    brokers: localhost:9092
+    topic:
+      orders: omnibus.orders
+      audit: omnibus.audit
+  sql:
+    stats: "select status, count(*) as cnt from orders_stat group by status"
+    insertStat: "insert into order_stats_snapshot(status, cnt) values (:#status, :#cnt)"

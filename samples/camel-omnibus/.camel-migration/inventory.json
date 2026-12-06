@@ -1,0 +1,1709 @@
+{
+ "version": 1,
+ "repo": "camel-omnibus",
+ "scanned": {
+  "files": 38,
+  "java": 35,
+  "xml": 2,
+  "yaml": 1
+ },
+ "routes": [
+  {
+   "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+   "line": 18,
+   "from": "direct:traceLog",
+   "component": "direct",
+   "routeId": "trace-log"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+   "line": 21,
+   "from": "direct:auditOrder",
+   "component": "direct",
+   "routeId": "order-audit"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+   "line": 25,
+   "from": "direct:manualReview",
+   "component": "direct",
+   "routeId": "manual-review"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+   "line": 31,
+   "from": "jms:queue:ORDER_DLQ",
+   "component": "jms",
+   "routeId": "order-dlq"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+   "line": 25,
+   "from": "direct:xmlOrderImport",
+   "component": "direct",
+   "routeId": "expr-xml-import"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+   "line": 35,
+   "from": "direct:jsonOrderImport",
+   "component": "direct",
+   "routeId": "expr-json-import"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+   "line": 43,
+   "from": "direct:resolveCustomer",
+   "component": "direct",
+   "routeId": "expr-method"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+   "line": 49,
+   "from": "direct:evaluateSpel",
+   "component": "direct",
+   "routeId": "expr-spel"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+   "line": 23,
+   "from": "file:{{omnibus.ingest.dir}}?move=.done&moveFailed=.error&readLock=changed",
+   "component": "file",
+   "routeId": "file-ingest"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+   "line": 34,
+   "from": "direct:lineAggregate",
+   "component": "direct",
+   "routeId": "line-aggregate"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+   "line": 21,
+   "from": "direct:exportOrderXml",
+   "component": "direct",
+   "routeId": "format-xml-export"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+   "line": 25,
+   "from": "direct:compressPayload",
+   "component": "direct",
+   "routeId": "format-gzip"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+   "line": 30,
+   "from": "direct:archivePayload",
+   "component": "direct",
+   "routeId": "format-archive"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+   "line": 35,
+   "from": "direct:readArchivedOrder",
+   "component": "direct",
+   "routeId": "format-read"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+   "line": 42,
+   "from": "direct:toPlainText",
+   "component": "direct",
+   "routeId": "format-string"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+   "line": 19,
+   "from": "direct:fetchRates",
+   "component": "direct",
+   "routeId": "http-rates"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+   "line": 24,
+   "from": "direct:healthProbe",
+   "component": "direct",
+   "routeId": "http-health"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+   "line": 17,
+   "from": "seda:lifecycle?concurrentConsumers=1",
+   "component": "seda",
+   "routeId": "lifecycle-route"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+   "line": 24,
+   "from": "direct:startLifecycle",
+   "component": "direct",
+   "routeId": "control-start"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+   "line": 27,
+   "from": "direct:stopLifecycle",
+   "component": "direct",
+   "routeId": "control-stop"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+   "line": 23,
+   "from": "jms:queue:ORDER_IN?concurrentConsumers=2",
+   "component": "jms",
+   "routeId": "jms-order-in"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+   "line": 27,
+   "from": "direct:emitOrderEvent",
+   "component": "direct",
+   "routeId": "order-event-jms"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+   "line": 32,
+   "from": "jms:queue:PAYMENT_DLQ",
+   "component": "jms",
+   "routeId": "jms-dlq-monitor"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+   "line": 36,
+   "from": "kafka:{{omnibus.kafka.topic.orders}}?brokers={{omnibus.kafka.brokers}}&groupId=omnibus&autoOffsetReset=earliest",
+   "component": "kafka",
+   "routeId": "kafka-order-in"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+   "line": 42,
+   "from": "direct:publishOrderEvent",
+   "component": "direct",
+   "routeId": "kafka-order-out"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+   "line": 48,
+   "from": "seda:orderLines?concurrentConsumers=2",
+   "component": "seda",
+   "routeId": "seda-line-queue"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 28,
+   "from": "direct:validateOrder",
+   "component": "direct",
+   "routeId": "order-validate"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 39,
+   "from": "direct:acceptOrder",
+   "component": "direct",
+   "routeId": "order-accept"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 50,
+   "from": "direct:persistOrder",
+   "component": "direct",
+   "routeId": "order-persist"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 54,
+   "from": "direct:notifyCreated",
+   "component": "direct",
+   "routeId": "order-notify"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 60,
+   "from": "direct:completionLog",
+   "component": "direct",
+   "routeId": "order-completion-log"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 65,
+   "from": "direct:channel-WEB",
+   "component": "direct",
+   "routeId": "channel-web"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 67,
+   "from": "direct:channel-APP",
+   "component": "direct",
+   "routeId": "channel-app"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 69,
+   "from": "direct:channel-VIP",
+   "component": "direct",
+   "routeId": "channel-vip"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 73,
+   "from": "direct:fanout",
+   "component": "direct",
+   "routeId": "order-fanout"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 78,
+   "from": "direct:reserveStock",
+   "component": "direct",
+   "routeId": "order-reserve"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 84,
+   "from": "direct:createShipment",
+   "component": "direct",
+   "routeId": "order-ship"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 91,
+   "from": "direct:rejectOrder",
+   "component": "direct",
+   "routeId": "order-reject"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 99,
+   "from": "direct:batchReplay",
+   "component": "direct",
+   "routeId": "batch-replay"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 110,
+   "from": "direct:settle",
+   "component": "direct",
+   "routeId": "order-settle"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+   "line": 115,
+   "from": "direct:orderAsJson",
+   "component": "direct",
+   "routeId": "order-as-json"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 44,
+   "from": "direct:paymentSweep",
+   "component": "direct",
+   "routeId": "payment-sweep"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 49,
+   "from": "direct:processPayment",
+   "component": "direct",
+   "routeId": "payment-process"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 65,
+   "from": "direct:paymentFallback",
+   "component": "direct",
+   "routeId": "payment-fallback"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 75,
+   "from": "direct:paymentAudit",
+   "component": "direct",
+   "routeId": "payment-audit"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 79,
+   "from": "direct:captureBalanced",
+   "component": "direct",
+   "routeId": "capture-balanced"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 85,
+   "from": "direct:acquirerA",
+   "component": "direct",
+   "routeId": "acquirer-a"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 89,
+   "from": "direct:acquirerB",
+   "component": "direct",
+   "routeId": "acquirer-b"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+   "line": 93,
+   "from": "direct:acquirerSink",
+   "component": "direct",
+   "routeId": "acquirer-sink"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 53,
+   "from": "rest:get:/orders/{id}",
+   "component": "rest",
+   "routeId": "rest-order-get",
+   "httpMethod": "get"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 55,
+   "from": "rest:get:/orders",
+   "component": "rest",
+   "routeId": "rest-order-list",
+   "httpMethod": "get"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 57,
+   "from": "rest:post:/orders",
+   "component": "rest",
+   "routeId": "rest-order-create",
+   "httpMethod": "post"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 60,
+   "from": "rest:put:/orders/{id}/status",
+   "component": "rest",
+   "routeId": "rest-order-status",
+   "httpMethod": "put"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 63,
+   "from": "rest:delete:/orders/{id}",
+   "component": "rest",
+   "routeId": "rest-order-delete",
+   "httpMethod": "delete"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 67,
+   "from": "direct:loadOrder",
+   "component": "direct",
+   "routeId": "order-load"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 73,
+   "from": "direct:listOrders",
+   "component": "direct",
+   "routeId": "order-list"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 83,
+   "from": "direct:updateStatus",
+   "component": "direct",
+   "routeId": "order-status"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+   "line": 89,
+   "from": "direct:deleteOrder",
+   "component": "direct",
+   "routeId": "order-delete"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+   "line": 19,
+   "from": "timer:heartbeat?period=60000&delay=45000",
+   "component": "timer",
+   "routeId": "timer-heartbeat"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+   "line": 22,
+   "from": "quartz:nightlySettlement?cron=0+0+2+*+*+?",
+   "component": "quartz",
+   "routeId": "quartz-settlement"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+   "line": 26,
+   "from": "direct:reloadRates",
+   "component": "direct",
+   "routeId": "rate-reload"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+   "line": 36,
+   "from": "direct:applyRates",
+   "component": "direct",
+   "routeId": "rate-apply"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+   "line": 41,
+   "from": "direct:resequenceEvents",
+   "component": "direct",
+   "routeId": "event-resequence"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SqlRoute.java",
+   "line": 16,
+   "from": "timer:orderStats?period=60000&delay=40000",
+   "component": "timer",
+   "routeId": "sql-order-stats"
+  },
+  {
+   "file": "src/main/java/com/acme/omnibus/route/SqlRoute.java",
+   "line": 23,
+   "from": "direct:statRow",
+   "component": "direct",
+   "routeId": "sql-stat-row"
+  },
+  {
+   "file": "src/main/resources/camel/legacy-routes.xml",
+   "line": 9,
+   "from": "",
+   "component": "xml",
+   "routeId": "xml-legacy-import"
+  }
+ ],
+ "usages": [
+  {
+   "kind": "endpoint",
+   "token": "direct",
+   "count": 91,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "同类私有方法 / 注入 Service 直接调用",
+   "rule": "direct 是同步进程内调用，语义等价于方法调用",
+   "camel": ".to(\"direct:validate\")",
+   "category": "四、进程内通道"
+  },
+  {
+   "kind": "config",
+   "token": "routeId",
+   "count": 65,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@RouteRef(\"order-create\") 注解",
+   "rule": "自定义注解，RUNTIME 保留，供审查与 blame 追溯",
+   "camel": "routeId(\"order-create\")",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "eip",
+   "token": "setHeader",
+   "count": 24,
+   "files": [
+    "src/main/java/com/acme/omnibus/processor/CsvLineProcessor.java",
+    "src/main/java/com/acme/omnibus/processor/OrderValidator.java",
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "局部变量 / DTO 字段",
+   "rule": "不要用 request.setAttribute 模拟 Header",
+   "camel": ".setHeader(\"k\", constant(\"v\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "log",
+   "count": 20,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "log.info(\"received {}\", body)",
+   "rule": "保留原消息措辞与关键字段；level 映射到日志级别",
+   "camel": ".log(\"received ${body}\")",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "end",
+   "count": 19,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/java/com/acme/omnibus/route/SqlRoute.java"
+   ],
+   "risk": "A",
+   "spring": "}",
+   "rule": "DSL 块结束，只影响缩进",
+   "camel": ".end()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "dataformat",
+   "token": "json",
+   "count": 18,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "A",
+   "spring": "Jackson ObjectMapper",
+   "rule": "命名策略、日期格式、null 处理、未知字段策略",
+   "camel": ".json()",
+   "category": "十一、数据格式"
+  },
+  {
+   "kind": "endpoint",
+   "token": "bean",
+   "count": 18,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "注入后直接调用",
+   "rule": "method 名保持，参数按类型匹配",
+   "camel": ".to(\"bean:orderService?method=create\")",
+   "category": "五、调用外部系统的出站端点"
+  },
+  {
+   "kind": "eip",
+   "token": "setBody",
+   "count": 15,
+   "files": [
+    "src/main/java/com/acme/omnibus/processor/CsvLineProcessor.java",
+    "src/main/java/com/acme/omnibus/processor/StatusIdBinder.java",
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "return \"ok\" / 赋值",
+   "rule": "常量、表达式、方法引用三种形态分别处理",
+   "camel": ".setBody(constant(\"ok\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "expression",
+   "token": "constant",
+   "count": 14,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "字面量",
+   "rule": "同上",
+   "camel": "constant(\"x\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "expression",
+   "token": "simple",
+   "count": 13,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "A",
+   "spring": "方法参数 / 局部变量",
+   "rule": "${header.x}→参数，${body}→入参，${exchangeProperty.x}→局部变量",
+   "camel": "simple(\"${header.id}\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "eip",
+   "token": "unmarshal",
+   "count": 11,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
+   ],
+   "risk": "A",
+   "spring": "@RequestBody / ObjectMapper.readValue",
+   "rule": "未知字段处理（FAIL_ON_UNKNOWN_PROPERTIES）要一致",
+   "camel": ".unmarshal().json(Order.class)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "expression",
+   "token": "header",
+   "count": 10,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@RequestHeader(\"x\") / 方法参数",
+   "rule": "Header 名大小写不敏感，值语义一致",
+   "camel": "header(\"x\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "expression",
+   "token": "body",
+   "count": 8,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/java/com/acme/omnibus/route/SqlRoute.java"
+   ],
+   "risk": "A",
+   "spring": "方法入参",
+   "rule": "同上",
+   "camel": "body()",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "eip",
+   "token": "choice",
+   "count": 7,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
+   ],
+   "risk": "A",
+   "spring": "if / else if / switch",
+   "rule": "分支顺序、条件表达式逐条对应，不合并条件、不调整顺序",
+   "camel": ".choice()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "marshal",
+   "count": 7,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@ResponseBody + Jackson",
+   "rule": "ObjectMapper 配置（命名策略、日期格式）要与原 dataFormat 一致",
+   "camel": ".marshal().json()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "when",
+   "count": 7,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
+   ],
+   "risk": "A",
+   "spring": "if (条件)",
+   "rule": "simple/xpath 表达式要能直译成 Java 布尔表达式",
+   "camel": ".when(simple(\"${header.type} == 'A'\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "dataformat",
+   "token": "jaxb",
+   "count": 6,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java"
+   ],
+   "risk": "B",
+   "spring": "JAXB / Jackson XML",
+   "rule": "注解（@XmlRootElement）保留",
+   "camel": ".jaxb()",
+   "category": "十一、数据格式"
+  },
+  {
+   "kind": "eip",
+   "token": "otherwise",
+   "count": 6,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
+   ],
+   "risk": "A",
+   "spring": "else",
+   "rule": "Camel 的 otherwise 覆盖其余全部情况，MVC 要保证没有遗漏分支",
+   "camel": ".otherwise()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "endpoint",
+   "token": "process",
+   "count": 6,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@Service 方法",
+   "rule": "无状态 Processor → Service 方法；有成员变量 → 独立 Bean，状态改显式参数",
+   "camel": ".process(new OrderProcessor())",
+   "category": "五、调用外部系统的出站端点"
+  },
+  {
+   "kind": "eip",
+   "token": "filter",
+   "count": 5,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "if (...) { ... } 或提前 return",
+   "rule": "被过滤时的行为要与原逻辑一致（通常是静默丢弃）",
+   "camel": ".filter(simple(\"${body} != null\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "endpoint",
+   "token": "file",
+   "count": 5,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled 轮询 + Files.move",
+   "rule": "幂等（idempotentRepository）、move/预移动、readLock 必须还原；否则会重复处理或读到半截文件",
+   "camel": "from(\"file:inbox?move=.done\")",
+   "category": "三、文件与批处理入口"
+  },
+  {
+   "kind": "endpoint",
+   "token": "jms",
+   "count": 5,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@JmsListener(destination=\"orders\")",
+   "rule": "保持在消息层，独立 Listener 类，不进 Controller；concurrentConsumers→concurrency",
+   "camel": "from(\"jms:queue:orders\")",
+   "category": "二、消息与事件入口"
+  },
+  {
+   "kind": "config",
+   "token": "getBody",
+   "count": 4,
+   "files": [
+    "src/main/java/com/acme/omnibus/processor/CsvLineProcessor.java",
+    "src/main/java/com/acme/omnibus/processor/OrderValidator.java",
+    "src/main/java/com/acme/omnibus/processor/StatusIdBinder.java",
+    "src/main/java/com/acme/omnibus/strategy/PriceAggregationStrategy.java"
+   ],
+   "risk": "A",
+   "spring": "方法入参",
+   "rule": "同上",
+   "camel": "getIn().getBody()",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "dataformat",
+   "token": "base64",
+   "count": 4,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java"
+   ],
+   "risk": "A",
+   "spring": "Base64.getEncoder()",
+   "rule": "换行、URL-safe 变体",
+   "camel": ".base64()",
+   "category": "十一、数据格式"
+  },
+  {
+   "kind": "dataformat",
+   "token": "gzipDeflater",
+   "count": 4,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java"
+   ],
+   "risk": "A",
+   "spring": "GZIPOutputStream",
+   "rule": "压缩级别与是否保留原 header 要一致",
+   "camel": ".marshal().gzipDeflater()",
+   "category": "十一、数据格式"
+  },
+  {
+   "kind": "expression",
+   "token": "spel",
+   "count": 4,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
+   ],
+   "risk": "A",
+   "spring": "SpEL 表达式",
+   "rule": "Spring 原生支持，可保留",
+   "camel": "spel(\"...\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "config",
+   "token": "autoStartup",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@ConditionalOnProperty",
+   "rule": "默认不启动的路由要保留开关",
+   "camel": ".autoStartup(false)",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "config",
+   "token": "getHeader",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/processor/CsvLineProcessor.java",
+    "src/main/java/com/acme/omnibus/processor/MissingOrderProcessor.java",
+    "src/main/java/com/acme/omnibus/processor/StatusIdBinder.java"
+   ],
+   "risk": "A",
+   "spring": "@RequestHeader / 参数",
+   "rule": "同上",
+   "camel": "getIn().getHeader(\"x\")",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "eip",
+   "token": "convertBodyTo",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "类型化方法参数 / ObjectMapper.convertValue",
+   "rule": "隐式转换显式化，转换失败异常类型要对齐",
+   "camel": ".convertBodyTo(Order.class)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "split",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/SqlRoute.java"
+   ],
+   "risk": "B",
+   "spring": "for / Stream.flatMap",
+   "rule": "并行度、streaming、聚合策略必须显式",
+   "camel": ".split(body())",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "streaming",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/SqlRoute.java"
+   ],
+   "risk": "B",
+   "spring": "Stream / Iterator 惰性遍历",
+   "rule": "streaming 降低内存，但聚合前不能排序",
+   "camel": ".split(body()).streaming()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "endpoint",
+   "token": "seda",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java",
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Async + ThreadPoolTaskExecutor / ApplicationEventPublisher",
+   "rule": "seda 是异步队列：线程、队列容量、拒绝策略必须显式声明",
+   "camel": ".to(\"seda:x\")",
+   "category": "四、进程内通道"
+  },
+  {
+   "kind": "expression",
+   "token": "exchangeProperty",
+   "count": 3,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "局部变量",
+   "rule": "property 不跨线程",
+   "camel": "exchangeProperty(\"p\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "dataformat",
+   "token": "csv",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
+   ],
+   "risk": "B",
+   "spring": "OpenCSV / Jackson CSV",
+   "rule": "分隔符、引号、表头、字符集",
+   "camel": ".csv()",
+   "category": "十一、数据格式"
+  },
+  {
+   "kind": "eip",
+   "token": "backOffMultiplier",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@Backoff(multiplier=2)",
+   "rule": "同上",
+   "camel": ".backOffMultiplier(2)",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "handled",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
+   ],
+   "risk": "A",
+   "spring": "catch 后不再抛出",
+   "rule": "handled(true) 表示异常被吞，MVC 里要显式转成响应而不是让 500",
+   "camel": ".handled(true)",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "maximumRedeliveries",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Retryable(maxAttempts=4)",
+   "rule": "Camel 的 N 次重投 = 首次 + N 次重试，Spring 的 maxAttempts 含首次，差 1",
+   "camel": ".maximumRedeliveries(3)",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "parallelProcessing",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "parallelStream() 或显式 Executor",
+   "rule": "Camel 默认线程池 10，commonPool 是 CPU-1；单条异常会中断整个批次",
+   "camel": ".split(body()).parallelProcessing()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "redeliveryDelay",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@Retryable(backoff=@Backoff(delay=2000))",
+   "rule": "固定延迟 vs 指数退避，要按原配置选",
+   "camel": ".redeliveryDelay(2000)",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "setProperty",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "局部变量",
+   "rule": "property 是 exchange 级，跨线程不传递，MVC 里就是方法内变量",
+   "camel": ".setProperty(\"p\", v)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "useExponentialBackOff",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "@Backoff(multiplier=2)",
+   "rule": "线性退避与指数退避必须区分，默认是固定延迟",
+   "camel": ".useExponentialBackOff()",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "wireTap",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "ApplicationEventPublisher.publishEvent + @Async 监听",
+   "rule": "必须真正异步，且监听方异常不外溢主流程；copy 语义（默认深拷贝）",
+   "camel": ".wireTap(\"direct:audit\")",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "endpoint",
+   "token": "controlbus",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java"
+   ],
+   "risk": "B",
+   "spring": "Actuator 端点",
+   "rule": "start/stop route → /actuator 或 @ConditionalOnProperty",
+   "camel": "from(\"controlbus:...\")",
+   "category": "四、进程内通道"
+  },
+  {
+   "kind": "endpoint",
+   "token": "http",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java"
+   ],
+   "risk": "B",
+   "spring": "RestClient / RestClient.Builder",
+   "rule": "超时、重试、连接池必须显式配置；Camel http 默认无超时",
+   "camel": ".to(\"http://host/path\")",
+   "category": "五、调用外部系统的出站端点"
+  },
+  {
+   "kind": "endpoint",
+   "token": "kafka",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@KafkaListener(topics=\"orders\", groupId=\"g1\")",
+   "rule": "消费组、offset 提交方式（autoCommit→AckMode）、分区策略照抄",
+   "camel": "from(\"kafka:orders?groupId=g1\")",
+   "category": "二、消息与事件入口"
+  },
+  {
+   "kind": "endpoint",
+   "token": "sql",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SqlRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled + Repository",
+   "rule": "onConsume（消费后更新状态）、useIterator、outputType 必须还原",
+   "camel": "from(\"sql:select * from t where status='NEW'\")",
+   "category": "三、文件与批处理入口"
+  },
+  {
+   "kind": "endpoint",
+   "token": "timer",
+   "count": 2,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/java/com/acme/omnibus/route/SqlRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled(fixedRate=5000)",
+   "rule": "period→fixedRate；delay→initialDelay；fixedRate 与 fixedDelay 语义不同，按原意选",
+   "camel": "from(\"timer:foo?period=5000\")",
+   "category": "二、消息与事件入口"
+  },
+  {
+   "kind": "config",
+   "token": "routeDescription",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java"
+   ],
+   "risk": "A",
+   "spring": "Javadoc",
+   "rule": "同上",
+   "camel": ".routeDescription(\"...\")",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "config",
+   "token": "routeGroup",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java"
+   ],
+   "risk": "A",
+   "spring": "类级注释 / 包划分",
+   "rule": "同上",
+   "camel": ".routeGroup(\"orders\")",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "config",
+   "token": "startupOrder",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/LifecycleRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@DependsOn / @Order",
+   "rule": "启动顺序影响依赖就绪",
+   "camel": ".startupOrder(1)",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "config",
+   "token": "streamCaching",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "无需（MVC 无流式 body）",
+   "rule": "Camel 的流缓存是为了多次读取 body",
+   "camel": "streamCaching()",
+   "category": "十三、配置与生命周期"
+  },
+  {
+   "kind": "eip",
+   "token": "aggregate",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
+   ],
+   "risk": "C",
+   "spring": "Collectors.groupingBy / 有状态 Service",
+   "rule": "完成条件（completionSize/Timeout/Predicate）、并发、超时必须显式",
+   "camel": ".aggregate(header(\"id\"), new MyAggregationStrategy())",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "batch",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "B",
+   "spring": "先缓冲再排序（不能流式）",
+   "rule": "batch 必须等齐或超时，转换后要有等价的缓冲实现",
+   "camel": ".resequence(...).batch()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "completionSize",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
+   ],
+   "risk": "A",
+   "spring": "分批 10 条",
+   "rule": "同上",
+   "camel": ".completionSize(10)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "completionTimeout",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
+   ],
+   "risk": "B",
+   "spring": "定时 flush / 超时兜底",
+   "rule": "超时后未满批次如何处理（丢弃 / 落库 / 补发）必须显式",
+   "camel": ".completionTimeout(2000)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "delay",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "ScheduledExecutorService / Thread.sleep（禁止）",
+   "rule": "阻塞 Web 线程是事故，必须异步延迟",
+   "camel": ".delay(1000)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "doCatch",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "catch (Exception e)",
+   "rule": "catch 的匹配顺序要与 DSL 一致",
+   "camel": ".doCatch(Exception.class)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "doFinally",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "finally",
+   "rule": "finally 里的清理动作不能丢",
+   "camel": ".doFinally()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "doTry",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "try {",
+   "rule": "Camel 的 doTry 是局部异常边界",
+   "camel": ".doTry()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "enrich",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "Service 组合调用（先取再合并）",
+   "rule": "超时、合并策略、原 body 保留规则",
+   "camel": ".enrich(\"http://x\", strategy)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "idempotentConsumer",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "B",
+   "spring": "唯一约束 + 幂等表 / Redis SETNX",
+   "rule": "key 构造规则必须一致；重复消息的处理（跳过 vs 报错）",
+   "camel": ".idempotentConsumer(header(\"id\"), repo)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "ignoreInvalidEndpoints",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "未匹配目标忽略并告警",
+   "rule": "原语义是「忽略」还是「失败」必须确认，不能默默改成抛异常",
+   "camel": ".recipientList(...).ignoreInvalidEndpoints()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "loadBalance",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "C",
+   "spring": "AtomicInteger 轮询 / Spring 的 @LoadBalanced",
+   "rule": "算法（roundRobin/random/sticky/failover/weighted）必须一致",
+   "camel": ".loadBalance().roundRobin()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "loop",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "for (int i=0;i<3;i++)",
+   "rule": "循环体内的消息副本语义",
+   "camel": ".loop(3)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "maxPoolSize",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "setMaxPoolSize(20)",
+   "rule": "同上",
+   "camel": ".threads(5).maxPoolSize(20)",
+   "category": "九、并发与线程"
+  },
+  {
+   "kind": "eip",
+   "token": "modeBeforeConsumer",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@AfterReturning（返回前执行）",
+   "rule": "before/after consumer 的时机不同，会影响响应体",
+   "camel": ".onCompletion().modeBeforeConsumer()",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "multicast",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "遍历 handler 列表（串行/并行）",
+   "rule": "parallelProcessing 与 stopOnException 必须还原",
+   "camel": ".multicast()",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "onCompletion",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "finally / @AfterReturning",
+   "rule": "完成回调（成功/失败两条路径）要分开实现",
+   "camel": ".onCompletion()",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "eip",
+   "token": "pollEnrich",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled 拉取 / 一次性查询",
+   "rule": "pollEnrich 无数据时的超时行为（默认立即返回 null）",
+   "camel": ".pollEnrich(\"file:inbox\")",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "recipientList",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "Map<String, Handler> 策略分发",
+   "rule": "动态 endpoint 名 → 策略 key，未知 key 的兜底行为要保留",
+   "camel": ".recipientList(header(\"targets\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "removeHeaders",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "A",
+   "spring": "删除",
+   "rule": "同上",
+   "camel": ".removeHeaders(\"*\")",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "resequence",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "C",
+   "spring": "DB 排序 / 有状态缓冲区",
+   "rule": "容量、超时、拒绝策略必须显式",
+   "camel": ".resequence(header(\"seq\"))",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "roundRobin",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "AtomicInteger 取模轮询",
+   "rule": "计数器要线程安全，起点与重置策略一致",
+   "camel": ".loadBalance().roundRobin().to(a, b)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "setExchangePattern",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/MessagingRoute.java"
+   ],
+   "risk": "B",
+   "spring": "void 方法 / 异步发送",
+   "rule": "InOnly 表示不等响应，MVC 里要显式异步",
+   "camel": ".setExchangePattern(InOnly)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "threads",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "ThreadPoolTaskExecutor(core=5)",
+   "rule": "池大小、队列、拒绝策略、keepAlive 必须显式",
+   "camel": ".threads(5)",
+   "category": "九、并发与线程"
+  },
+  {
+   "kind": "eip",
+   "token": "throttle",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "Resilience4j RateLimiter / Bucket4j",
+   "rule": "时间窗口、并发上限、拒绝策略照抄",
+   "camel": ".throttle(100)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "throwException",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "A",
+   "spring": "throw new OrderException()",
+   "rule": "异常类型与消息不变",
+   "camel": ".throwException(new OrderException())",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "timePeriodMillis",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
+   ],
+   "risk": "B",
+   "spring": "RateLimiter 的刷新周期",
+   "rule": "Camel 默认按固定周期补充许可，与令牌桶的平滑补充不同",
+   "camel": ".throttle(5).timePeriodMillis(1000)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "timeout",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "B",
+   "spring": "超时 flush 定时器",
+   "rule": "超时值必须一致，且要有兜底 flush",
+   "camel": ".resequence(...).timeout(1000)",
+   "category": "七、路由与分发（EIP）"
+  },
+  {
+   "kind": "eip",
+   "token": "transacted",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Transactional（Service public 方法）",
+   "rule": "事务边界不能变大也不能变小；Camel 的 transacted 默认 PROPAGATION_REQUIRED",
+   "camel": ".transacted()",
+   "category": "八、异常与可靠性"
+  },
+  {
+   "kind": "endpoint",
+   "token": "quartz",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+   ],
+   "risk": "B",
+   "spring": "@Scheduled(cron=\"...\") 或 Quartz JobDetail",
+   "rule": "有状态 job、集群、misfire 策略时不要退化成 @Scheduled",
+   "camel": "from(\"quartz:group/job?cron=...\")",
+   "category": "二、消息与事件入口"
+  },
+  {
+   "kind": "endpoint",
+   "token": "toD",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/HttpRoute.java"
+   ],
+   "risk": "B",
+   "spring": "RestClient + URI 模板",
+   "rule": "动态 URL → UriComponentsBuilder，注意编码差异",
+   "camel": ".toD(\"http://host/${header.id}\")",
+   "category": "五、调用外部系统的出站端点"
+  },
+  {
+   "kind": "expression",
+   "token": "jsonpath",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
+   ],
+   "risk": "B",
+   "spring": "Jackson JsonNode / JsonPath",
+   "rule": "路径表达式语法差异（Jayway vs Camel）",
+   "camel": "jsonpath(\"$.order.id\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "expression",
+   "token": "method",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
+   ],
+   "risk": "A",
+   "spring": "直接调用 Bean 方法",
+   "rule": "同上",
+   "camel": "method(\"bean\", \"m\")",
+   "category": "十二、表达式语言"
+  },
+  {
+   "kind": "expression",
+   "token": "xpath",
+   "count": 1,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
+   ],
+   "risk": "B",
+   "spring": "XPath / JAXB 取值",
+   "rule": "命名空间前缀必须一致",
+   "camel": "xpath(\"/order/id\")",
+   "category": "十二、表达式语言"
+  }
+ ],
+ "byRisk": {
+  "A": 44,
+  "B": 38,
+  "C": 3
+ },
+ "unmapped": [],
+ "coverage": 1.0
+}

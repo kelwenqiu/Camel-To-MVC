@@ -1,0 +1,13 @@
+# build
+target/
+build/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# local
+*.log
+.DS_Store

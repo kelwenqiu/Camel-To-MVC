@@ -1,0 +1,208 @@
+# Camel → Spring Boot MVC 迁移 Agent
+
+一个 GitHub Copilot 自定义 Agent，把**任意** Apache Camel 工程逐路由等价迁移成 Spring Boot MVC 的
+Controller / Service，并交付 `git diff` 驱动的三列审查报告。
+
+它不是「让模型重写一遍代码」，而是把迁移变成**可审计的机械动作**：
+先用 327 条映射表把工程里每个 Camel 元素查一遍，再定契约，再一对一翻译，最后逐块出审查意见。
+
+## 三条原则落在哪
+
+| 原则 | 实现方式 | 位置 |
+|---|---|---|
+| **1. 先列映射关系** | 全量映射表 **327 条**（端点 158 / EIP 93 / 数据格式 22 / 表达式 19 / 配置 27 / 测试 8），每条带落点、转换规则、可比性锚点、A/B/C 风险等级；agent 先跑盘点脚本把项目用到的元素逐个查出落点，再产出 `docs/camel-migration-plan.md` + `mapping.json`，等用户确认 | `references/camel-mvc-mapping.md`、agent §3 阶段 1–2 |
+| **2. 尽量保留可比性** | 一个 route ↔ 一个 Controller（+ Service），类名前缀不变，方法体顺序 = DSL 顺序，原语句以 `// [camel]` 原位留痕，routeId 用 `@RouteRef` 追溯 | agent §5 |
+| **3. git diff 三列报告** | 左列 `git show <base>:<camel>`、中列工作区文件、右列 AI 审查意见；另有「Camel 特性覆盖」一节列出工程用到的每个元素及风险 | `tools/camel_diff_report.py` |
+
+## 为什么是「通用」的
+
+不是靠提示词说「你要通用」，而是三件可验证的事：
+
+1. **映射表覆盖整个 DSL**：从 `rest()` 到 `kamelet`，从 `.choice()` 到 `.saga()`，从 `json` 到 `pgp`，
+   从 `timer` 到 `quickfix`。表里没有的 component 有统一的方向规则（`from` 是输入源，`to` 是输出目标）。
+2. **盘点脚本先扫一遍**：`camel_inventory.py` 抽 Java / XML / YAML 里的 component、EIP、data format、
+   表达式、routeId，逐个查表。**查不到就退出码 2**，逼你先补表再转换——这是「不漏」的机器保证。
+3. **不预设业务**：agent 里没有任何订单、支付、库存的假设；所有判断来自盘点结果和版本探测
+   （Camel 2/3/4、Boot 2/3、Java 8/17）。
+
+## 目录
+
+```
+.github/agents/camel-to-spring-mvc.agent.md    Agent 本体（六阶段流水线 + 查表方法 + 可比性规约）
+references/camel-mvc-mapping.md                映射表（人读，327 条，按 14 个类别分节）
+references/camel-mvc-mapping.html              同一份表的可搜索网页版（输入关键词 / 按 A·B·C 过滤）
+references/camel-mvc-mapping.json              同一份表的机读版（inventory 用）
+tools/build_mapping_ref.py                     表的单一数据源 + 生成器（改表只改这里的 DATA）
+tools/camel_inventory.py                       工程盘点 + 覆盖率门禁
+tools/camel_diff_report.py                     三列报告生成器
+templates/mapping.example.json                 映射契约模板
+templates/review.example.json                  审查意见模板
+samples/camel-omnibus/                         全量特性示例工程（66 route / 85 元素 / 映射覆盖 100%）
+```
+
+## 示例工程：`samples/camel-omnibus`
+
+一个**全量覆盖 Camel 功能面**的可运行工程，用来当转换器的输入样本，也用来验证映射表没有缺口。
+
+| 指标 | 数值 |
+|---|---|
+| route | 66（REST / direct / seda / timer / quartz / file / JMS / Kafka / SQL） |
+| Camel 元素 | 85 种：端点 13 · EIP 50 · 数据格式 5 · 表达式 9 · 配置 8 |
+| 映射表覆盖率 | **100%**，无未登记元素 |
+| 风险分布 | A 44 · B 38 · C 3 |
+| 测试 | 8 个，`mvn test` 全绿；Artemis / H2 内嵌，不依赖外部服务 |
+
+它刻意把「转换时最容易出事」的写法都放进来：`split().parallelProcessing()`、`onException` 重投 +
+DLQ、`transacted` + `idempotentConsumer`、`wireTap` 旁路、`onCompletion` 共享 Exchange、
+`recipientList` 动态目标、`aggregate` 的 size/timeout、`resequence` 的 batch/timeout、XML DSL 混用。
+
+```bash
+cd samples/camel-omnibus
+mvn test
+mvn spring-boot:run
+python3 ../../tools/camel_inventory.py --repo . --out .camel-migration/inventory.json --markdown COVERAGE.md --strict
+```
+
+覆盖明细见 [`samples/camel-omnibus/COVERAGE.md`](samples/camel-omnibus/COVERAGE.md)，
+设计约定与「故意没放进来」的元素见 [`samples/camel-omnibus/README.md`](samples/camel-omnibus/README.md)。
+
+## 安装（4 步）
+
+```bash
+# 1. agent
+cp .github/agents/camel-to-spring-mvc.agent.md  <repo>/.github/agents/
+# 2. 工具与映射表（agent 依赖它们，缺了会拒绝开工）
+cp -r tools references                          <repo>/
+# 3. 基线（打在未转换的代码上）
+cd <repo> && git tag camel-baseline
+# 4. 盘点
+python3 tools/camel_inventory.py --repo . --out .camel-migration/inventory.json
+```
+
+组织级 agent 放 `.github-private/agents/`，个人级放 `~/.copilot/agents/`。
+脚本纯标准库，Python 3.9+，不需要装依赖。
+
+## 触发
+
+- **Copilot CLI**：`copilot --agent camel-to-spring-mvc --prompt "把 src/main/java/.../route 下的路由迁到 Spring MVC"`
+- **VS Code / JetBrains**：Copilot Chat 的 agent 下拉里选它。
+- **GitHub 云端**：issues / agents 面板选该 agent 后下发任务。
+
+一句典型指令：
+
+```
+把 com.acme.order.route 下的 Camel 路由迁移成 Spring Boot MVC。
+先盘点、出映射表和迁移计划，等我确认后再改代码。最后生成三列审查报告。
+```
+
+## 工作流（六阶段，三道门禁）
+
+```
+阶段0 基线     git status 干净 + camel-baseline + 探测 Camel/Boot/Java 版本
+阶段1 盘点     camel_inventory.py → route 清单 + 元素清单 + unmapped   ← 门禁：unmapped 必须为 0
+阶段2 映射     plan.md（路由/元素/契约/保留/风险五张表）+ mapping.json ← 门禁：用户确认后才动代码
+阶段3 骨架     starter-web，包结构 .web/.service，camel.* 配置逐项对照
+阶段4 转换     一个 route 一个 commit，先 GET 后写，最后定时/消息入口
+阶段5 审查+报告 review.json → 报告（含特性覆盖）                       ← 门禁：覆盖率 ≥ 0.9
+阶段6 自检     重跑 inventory，元素应只剩保留项；mvn test
+```
+
+阶段 1 的盘点结果是**转换前快照**，报告要用它证明「没有悄悄漏掉某条路由的某个步骤」。
+阶段 6 重跑一次，扫到的 Camel 元素数应该归零（只剩保留清单里的）——这是唯一能自动验证
+「真的去干净了」的手段。
+
+## 映射表长什么样
+
+`references/camel-mvc-mapping.md` 开头是截图式的速查卡，后面按 14 类展开，每条四要素：
+
+| Camel | Spring Boot MVC | 转换规则 | 可比性锚点 | 风险 |
+|---|---|---|---|---|
+| `.split(body()).parallelProcessing()` | `parallelStream()` 或显式 Executor | Camel 默认线程池 10，commonPool 是 CPU-1；单条异常会中断整个批次 | 并发度与异常隔离必须显式，属 error 高发点 | B |
+| `.aggregate(...)` | `Collectors.groupingBy` / 有状态 Service | 完成条件（size/timeout/predicate）、并发、超时必须显式 | 聚合超时丢失会导致请求永久挂起 | C |
+| `from("file:inbox?move=.done")` | `@Scheduled` 轮询 + `Files.move` | 幂等、move、readLock 必须还原，否则重复处理或读到半截文件 | 处理完移走的逻辑要显式 | B |
+| `.to("kafka:topic?acks=all")` | `KafkaTemplate.send` | acks、key、分区器、事务照抄 | acks=all 与默认值差异要显式 | B |
+
+**风险等级决定审查精力分配**：A 直接生成、B 每条必须写意见、C 进保留清单不生成代码。
+
+改表：
+
+```bash
+# 编辑 tools/build_mapping_ref.py 里的 DATA，一行一条，六段用 || 分隔
+python3 tools/build_mapping_ref.py     # 重新生成 md + json + html
+```
+
+## 三列报告
+
+```bash
+python3 tools/camel_diff_report.py \
+  --repo . --base camel-baseline \
+  --mapping .camel-migration/mapping.json \
+  --review  .camel-migration/review.json \
+  --inventory .camel-migration/inventory.json \
+  --out docs/migration-report.html \
+  --fail-under 0.9 --strict-unmapped
+```
+
+产出四段：
+
+1. **摘要卡**：文件对 / 变更块 / 意见分级 / 覆盖率；
+2. **映射总览**：分组、源文件、目标文件、转换说明、每对的变更块与覆盖率；
+3. **Camel 特性覆盖**：工程用到的每个元素、风险徽标、Spring 落点、出现次数、route 清单与迁移目标；
+4. **逐文件三列对照**：原代码（行级红底）/ 新代码（行级绿底）/ 审查意见（error/warn/info/ok）。
+
+整页单文件、无 CDN、无外链，可直接贴进 PR。退出码：`0` 正常；`1` 覆盖率不足；`2` 有未登记文件；
+`3` 环境/基线错误，可直接接 CI。
+
+### 关键参数
+
+| 参数 | 默认 | 作用 |
+|---|---|---|
+| `--base` | `camel-baseline` | diff 基线 |
+| `--inventory` | `.camel-migration/inventory.json` | 阶段 1 的盘点结果，缺省则跳过特性覆盖一节 |
+| `--context` | `3` | 未变更上下文行数 |
+| `--merge-gap` | `2` | 变更块之间 ≤N 行相同内容会合并，避免 import 级碎片 |
+| `--max-block` | `60` | 单块最大跨度，保证「逐块」而不是「整文件一块」 |
+| `--fail-under` | `0` | 覆盖率下限 |
+| `--strict-unmapped` | 关 | 有未登记变更文件时退出码 2 |
+| `--ignore` | 配置/文档/构建文件 | 追加忽略的 glob |
+| `--markdown` | 空 | 额外输出 Markdown 覆盖报告（如 `COVERAGE.md`），可直接提交进仓库 |
+| `--include-tests` | 关 | 连 `src/test` 一起盘点；默认只扫主代码，避免断言方法干扰 |
+
+## 两个契约文件
+
+**mapping.json** — 文件级映射，`camel` 与 `mvc` 至少填一个：
+
+- 都填：正常转换对；
+- `camel` 空：新增文件（注解、异常、配置类），左列显示「—」；
+- `mvc` 空：被删除/被合并的类（如 `OrderValidator` 并进 `OrderService`），右列显示「—」。
+
+**review.json** — 审查意见，`side` 为 `old`/`new`，`from`/`to` 是 1-based 闭区间行号。
+每条写「事实 → 影响 → 建议」，核对通过也要写 `severity: ok` 说明依据——留空等于没审。
+
+## 示例报告里的真实结论
+
+`examples/camel-to-mvc-report.example.html` 是拿一个订单/支付模块实跑的：11 个文件对、14 个变更块、
+36 条意见、覆盖率 100%，「特性覆盖」里列出 28 个元素（A 20 / B 8 / C 0）。几条典型问题：
+
+- `split().parallelProcessing()` → `parallelStream()`：并发度从 Camel 线程池（10）变成 `commonPool`（CPU-1），
+  且单条异常会中断整个 sweep → 批量漏单（error）；
+- `onException(SQLException).maximumRedeliveries(3).to("jms:...DLQ")` 整段消失：不重试、不进死信（error）；
+- `direct:rejectOrder` 的 `sendRejected` 补偿没迁：状态码对了，业务副作用丢了（error）；
+- `rest().post()` 默认 200 → `ResponseEntity.status(CREATED)`：契约变更（warn，要求先确认）。
+
+## 边界
+
+- **不硬转**：C 类元素（`saga`、`resequence`、`claimCheck`、`dynamicRouter`、`cxf`/`grpc`/`netty` 等
+  协议组件、`quickfix`/`sap` 等企业系统）列入保留清单，先用端口接口隔离，后续绞杀。
+- **不顺手重构**：不改 URL/动词/状态码/字段名/Header，不换 ORM、不拆服务。发现问题写进报告。
+- **消息入口不进 Controller**：JMS/Kafka/timer/file 迁 `@JmsListener` / `@KafkaListener` / `@Scheduled`。
+
+## 已知限制
+
+- 映射表覆盖工程里 99% 会出现的 component，长尾靠「方向规则 + 补表」兜底；`--strict` 会把未知项
+  顶到你面前，不会静默放过。
+- inventory 用正则抽 DSL，动态构造的路由（循环里 `from()`、`routeTemplate`）识别不全，
+  这类本来就该进保留清单。
+- 报告按文件对做 diff，一个 Camel 文件对应多个目标文件时拆成多节，同一段代码会在多节重复出现——
+  这是映射关系的真实表达，不是渲染错误。
+- 覆盖率只统计「变更块是否有意见」，不判断意见质量；靠 review 纪律约束。
