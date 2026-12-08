@@ -27,7 +27,7 @@ import difflib
 import fnmatch
 import html
 import json
-import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -44,6 +44,43 @@ DEFAULT_IGNORE = [
     "*.yml", "*.yaml", "*.properties", "*.xml", "*.md", "*.json", "*.txt",
     ".camel-migration/*", "docs/*", ".github/*", ".gitignore", "*.html", "*.css", "*.js",
 ]
+
+# *.xml 默认忽略（logback.xml、jpa-persistence.xml 这类与路由无关），
+# 但**含 Camel 路由标记的 XML 一律要登记**：Camel XML DSL 的路由全在 .xml 里，
+# 整类忽略等于让 --strict-unmapped 对 XML 工程完全失效。判定见 is_reportable()。
+XML_CAMEL_MARKERS = (
+    "camel.apache.org/schema/spring", "<routes", "<camelContext", "<routeContext",
+    "<rests", "<restConfiguration", "<routeTemplate", "<route ", "<route\t", "<route\n",
+    "<route id=", "<from uri=",
+)
+
+
+def looks_like_camel_xml(text: Optional[str]) -> bool:
+    if not text:
+        return False
+    return any(m in text for m in XML_CAMEL_MARKERS)
+
+
+def split_path_spec(spec: str) -> Tuple[str, Optional[int], Optional[int]]:
+    """把 `camel/orders.xml:45-52` 拆成 (path, from, to)。
+
+    agent.md 允许在 mapping.json 里用行区间只对照一段 XML；没有这个解析，
+    git show base:camel/orders.xml:45-52 必然失败，左列会整列空白而门禁不报错。
+    """
+    m = re.match(r"^(?P<path>.+?):(?P<from>\d+)(?:-(?P<to>\d+))?$", spec.strip())
+    if not m:
+        return spec.strip(), None, None
+    start = int(m.group("from"))
+    end = int(m.group("to") or m.group("from"))
+    if end < start:
+        start, end = end, start
+    return m.group("path"), start, end
+
+
+def slice_lines(lines: List[str], start: Optional[int], end: Optional[int]) -> List[str]:
+    if start is None:
+        return lines
+    return lines[max(start - 1, 0):end]
 
 
 def run_git(repo: Path, args: Sequence[str], check: bool = True) -> subprocess.CompletedProcess:
@@ -412,7 +449,7 @@ def diff_stat(repo: Path, base: str) -> Tuple[int, int]:
     return added, deleted
 
 
-def untracked_line_count(repo: Path, patterns: Sequence[str]) -> int:
+def untracked_line_count(repo: Path, base: str, patterns: Sequence[str]) -> int:
     """git diff 不包含未跟踪文件，报告统计里补上它们的新增行。"""
     proc = run_git(repo, ["ls-files", "--others", "--exclude-standard"], check=False)
     if proc.returncode != 0:
@@ -420,7 +457,7 @@ def untracked_line_count(repo: Path, patterns: Sequence[str]) -> int:
     total = 0
     for line in proc.stdout.splitlines():
         path = line.strip()
-        if not path or is_ignored(path, patterns):
+        if not path or not is_reportable(repo, base, path, patterns):
             continue
         text = read_disk(repo / path)
         if text:
@@ -435,6 +472,19 @@ def is_ignored(path: str, patterns: Sequence[str]) -> bool:
         if pat.endswith("/*") and path.startswith(pat[:-1]):
             return True
     return False
+
+
+def is_reportable(repo: Path, base: str, path: str, patterns: Sequence[str]) -> bool:
+    """是否需要登记进 mapping.json。
+
+    XML 走内容判断：含 Camel 路由标记的 XML 一律要登记（哪怕命中忽略规则），
+    否则 XML DSL 工程的路由变更可以完全绕过 --strict-unmapped。
+    """
+    if path.lower().endswith(".xml"):
+        if looks_like_camel_xml(read_disk(repo / path)) or \
+                looks_like_camel_xml(git_show(repo, base, path)):
+            return True
+    return not is_ignored(path, patterns)
 
 
 # --------------------------------------------------------------------------- #
@@ -954,6 +1004,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             rev_by_pair[(c, m)] = entry
         if c:
             rev_by_camel.setdefault(c, []).append(entry)
+            # review 里可能只写文件路径（不带行区间），按裸路径再建一份索引
+            bare = split_path_spec(c)[0]
+            if bare != c:
+                rev_by_camel.setdefault(bare, []).append(entry)
 
     pairs: List[Pair] = []
     for raw in mapping.get("pairs", []):
@@ -965,17 +1019,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         pair = Pair(group=group_titles.get(grp, grp), camel=camel, mvc=mvc,
                     note=raw.get("note") or "", is_new=not camel)
 
-        old_text = git_show(repo, base, camel) if camel else None
-        new_text = read_disk(repo / mvc) if mvc else None
+        # camel 允许写成 `camel/orders.xml:45-52`：只对照原文件的一段
+        camel_path, c_from, c_to = split_path_spec(camel) if camel else ("", None, None)
+        mvc_path, m_from, m_to = split_path_spec(mvc) if mvc else ("", None, None)
+
+        old_text = git_show(repo, base, camel_path) if camel_path else None
+        new_text = read_disk(repo / mvc_path) if mvc_path else None
         pair.old_exists = pair.is_new or (old_text is not None)
-        pair.new_exists = (new_text is not None) if mvc else False
-        old_lines = split_lines(old_text)
-        new_lines = split_lines(new_text)
+        pair.new_exists = (new_text is not None) if mvc_path else False
+        old_lines = slice_lines(split_lines(old_text), c_from, c_to)
+        new_lines = slice_lines(split_lines(new_text), m_from, m_to)
+        if camel_path and c_from is not None and not old_lines:
+            sys.stderr.write(
+                f"[warn] {camel}：基线里取不到第 {c_from}-{c_to} 行（文件共 "
+                f"{len(split_lines(old_text))} 行），左列会是空的。检查行区间是否写错。\n")
+            # 行区间取不到内容等于这条配对没有可对照的原代码，按「取不到原文件」处理
+            pair.old_exists = False
+        if mvc_path and m_from is not None and not new_lines:
+            sys.stderr.write(
+                f"[warn] {mvc}：工作区取不到第 {m_from}-{m_to} 行"
+                f"（文件共 {len(split_lines(new_text))} 行）。\n")
 
         entry = rev_by_pair.get((camel, mvc))
         if entry is None:
             # 同一 Camel 文件对应多个目标文件时，允许按 camel 回退匹配、按 mvc 名再筛
-            candidates = rev_by_camel.get(camel, [])
+            candidates = rev_by_camel.get(camel, []) or rev_by_camel.get(camel_path, [])
             if len(candidates) == 1:
                 entry = candidates[0]
             else:
@@ -1004,16 +1072,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     # 未登记的变更文件
     ignore = list(DEFAULT_IGNORE) + list(args.ignore or [])
-    mapped_paths = {p.camel for p in pairs if p.camel} | {p.mvc for p in pairs if p.mvc}
+    # 行区间写法（orders.xml:45-52）登记的是整个文件，不能因为带行号就算未登记
+    mapped_paths = {split_path_spec(p.camel)[0] for p in pairs if p.camel} | \
+                   {split_path_spec(p.mvc)[0] for p in pairs if p.mvc}
     unmapped: List[str] = []
     for status, path in changed_files(repo, base):
-        if path in mapped_paths or is_ignored(path, ignore):
+        if path in mapped_paths or not is_reportable(repo, base, path, ignore):
             continue
         unmapped.append(f"{status} {path}")
     unmapped = sorted(set(unmapped))
 
     added, deleted = diff_stat(repo, base)
-    added += untracked_line_count(repo, ignore)
+    added += untracked_line_count(repo, base, ignore)
 
     inv_path = Path(args.inventory)
     if not inv_path.is_absolute():
@@ -1060,6 +1130,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for p in pairs:
         if p.unmapped_comments:
             print(f"  [warn] {p.camel} → {p.mvc}：{len(p.unmapped_comments)} 条意见未定位到行")
+
+    # 左列取不到原文件 = 这条配对根本没有可比对的原代码，不能算「审过了」
+    broken = [p for p in pairs if not p.is_new and not p.old_exists]
+    if broken:
+        print(f"  [fail] {len(broken)} 条配对在基线 {base} 里取不到原文件（左列为空）：")
+        for p in broken[:10]:
+            print(f"    - {p.camel}")
+        if len(broken) > 10:
+            print(f"    ... 另有 {len(broken) - 10} 条")
+        print("    检查 mapping.json 的 camel 路径是否存在、是否误带行区间。")
+        return 2
 
     if args.strict_unmapped and unmapped:
         return 2

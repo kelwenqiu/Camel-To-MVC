@@ -35,7 +35,6 @@ import fnmatch
 import hashlib
 import html
 import json
-import os
 import re
 import subprocess
 import sys
@@ -99,17 +98,33 @@ MappingLike = Any
 _VAR_RE = re.compile(r"\$\{([A-Za-z0-9_.\-]+)\}")
 
 
-def _subst(value: Any, variables: Dict[str, Any]) -> Any:
-    """把 ${var} 替换进字符串；整串就是 ${var} 时保留原类型（数字/布尔）。"""
+def _subst(value: Any, variables: Dict[str, Any], missing: Optional[List[str]] = None) -> Any:
+    """把 ${var} 替换进字符串；整串就是 ${var} 时保留原类型（数字/布尔）。
+
+    `missing` 非 None 时，未解析的变量名会被收集进去——调用方据此报错。
+    静默替换成 None 会把后续请求打成 /orders/None，两侧都 404 就判成「一致」。
+    """
     if isinstance(value, str):
         whole = _VAR_RE.fullmatch(value)
-        if whole and whole.group(1) in variables:
+        if whole and variables.get(whole.group(1)) is not None:
             return variables[whole.group(1)]
-        return _VAR_RE.sub(lambda m: str(variables.get(m.group(1), m.group(0))), value)
+
+        def _rep(m: "re.Match[str]") -> str:
+            name = m.group(1)
+            val = variables.get(name)
+            if val is not None:
+                return str(val)
+            # 变量不存在，或 capture 取值失败留下的 None：都必须报出来，
+            # 否则请求会被打成 /orders/None，两侧同样 404 → 假绿
+            if missing is not None:
+                missing.append(name)
+            return m.group(0)
+
+        return _VAR_RE.sub(_rep, value)
     if isinstance(value, dict):
-        return {k: _subst(v, variables) for k, v in value.items()}
+        return {k: _subst(v, variables, missing) for k, v in value.items()}
     if isinstance(value, list):
-        return [_subst(v, variables) for v in value]
+        return [_subst(v, variables, missing) for v in value]
     return value
 
 
@@ -131,11 +146,18 @@ def _json_path(data: Any, expr: str) -> Any:
     return cur
 
 
-def _capture(case: Dict[str, Any], resp: Dict[str, Any]) -> Dict[str, Any]:
+def _capture(case: Dict[str, Any], resp: Dict[str, Any],
+             problems: Optional[List[str]] = None) -> Dict[str, Any]:
+    """从响应里取 capture 声明的变量。
+
+    取不到就往 `problems` 里记一条，绝不静默返回 None：
+    静默失败会让后续请求变成 /orders/None，两侧同样 404 → 报告全绿但用例链没跑通。
+    """
     out: Dict[str, Any] = {}
     spec = case.get("capture") or {}
     if not spec:
         return out
+    problems = problems if problems is not None else []
     body_json = None
     if resp.get("bodyKind") == "json":
         try:
@@ -143,12 +165,29 @@ def _capture(case: Dict[str, Any], resp: Dict[str, Any]) -> Dict[str, Any]:
         except Exception:
             body_json = None
     for name, expr in spec.items():
+        val: Any = None
         if isinstance(expr, str) and expr.lower().startswith("header:"):
-            out[name] = resp["headers"].get(expr.split(":", 1)[1].strip().lower())
+            hname = expr.split(":", 1)[1].strip().lower()
+            val = resp["headers"].get(hname)
+            if val is None:
+                problems.append(f"capture {name}: 响应头 {hname} 不存在")
         elif expr == "$status":
-            out[name] = resp.get("status")
-        elif body_json is not None:
-            out[name] = _json_path(body_json, expr)
+            val = resp.get("status")
+            if val is None:
+                problems.append(f"capture {name}: 响应没有状态码（请求可能失败）")
+        elif body_json is None:
+            problems.append(
+                f"capture {name}: 响应体不是 JSON（bodyKind={resp.get('bodyKind')}），"
+                f"无法用 {expr} 取值")
+        else:
+            try:
+                val = _json_path(body_json, expr)
+            except ValueError as exc:
+                problems.append(f"capture {name}: {exc}")
+                continue
+            if val is None:
+                problems.append(f"capture {name}: 路径 {expr} 在响应体里取不到值")
+        out[name] = val
     return out
 
 
@@ -177,7 +216,16 @@ def _normalize_body(body: Optional[str], rules: Sequence[Sequence[str]]) -> Opti
 def _http_call(session: requests.Session, base: str, case: Dict[str, Any],
                variables: Dict[str, Any], default_headers: Dict[str, str],
                timeout: float) -> Tuple[Dict[str, Any], Dict[str, Any], Optional[str]]:
-    req_spec = _subst(case.get("request") or {}, variables)
+    missing: List[str] = []
+    req_spec = _subst(case.get("request") or {}, variables, missing)
+    if missing:
+        # 变量没解析出来就发请求，等于把 /orders/None 打到服务上；
+        # 两侧都这样就会得到「一致」的假绿结果
+        return ({"method": None, "url": None, "path": None, "headers": {}},
+                {"status": None, "headers": {}, "body": None,
+                 "bodyKind": "error", "durationMs": None},
+                f"未解析的变量 ${{...}}：{', '.join(sorted(set(missing)))}"
+                f"（前置用例的 capture 没取到值，用例链已断）")
     method = str(req_spec.get("method", "GET")).upper()
     path = str(req_spec.get("path", "/"))
     url = path if path.startswith("http") else base.rstrip("/") + "/" + path.lstrip("/")
@@ -299,13 +347,21 @@ def cmd_record(args: argparse.Namespace) -> int:
             failures += 1
             print(f"  ! {cid:32s} {err}")
         else:
-            caps = _capture(case, resp)
+            cap_problems: List[str] = []
+            caps = _capture(case, resp, cap_problems)
             if caps:
                 entry["captures"] = {k: (str(v) if not isinstance(v, (int, float, bool, type(None))) else v)
                                      for k, v in caps.items()}
-                variables.update(caps)
-            print(f"  · {cid:32s} {resp['status']} {resp['durationMs']:>4}ms "
-                  f"{len(resp['body'] or '')}B")
+            # 只把成功取到的值放进变量表，取不到的不能污染后续请求
+            variables.update({k: v for k, v in caps.items() if v is not None})
+            if cap_problems:
+                entry["captureProblems"] = cap_problems
+                failures += 1
+                for p in cap_problems:
+                    print(f"  ! {cid:32s} {p}")
+            else:
+                print(f"  · {cid:32s} {resp['status']} {resp['durationMs']:>4}ms "
+                      f"{len(resp['body'] or '')}B")
         trace_cases.append(entry)
 
     trace = {
@@ -339,7 +395,8 @@ class FieldDiff:
     field: str
     baseline: Any
     candidate: Any
-    note: str = ""
+    note: str = ""          # 描述性说明（为什么不同），不参与「是否已解释」的判定
+    reason: str = ""        # 登记在 cases.json known 里的理由；有它才算「已解释」
 
 
 def _norm_scalar(v: Any) -> Any:
@@ -416,11 +473,10 @@ def _compare_case(base: Dict[str, Any], cand: Dict[str, Any],
             bv = (bv or "").split(";")[0].strip().lower()
             cv = (cv or "").split(";")[0].strip().lower()
         if bv != cv:
-            note = ""
-            if bv and not cv and h not in ("content-type", "location", "etag", "cache-control"):
-                note = ("Camel 把 exchange / 请求 header 一并写入响应，MVC 不暴露内部 header；"
-                        "属对外契约收敛，需确认无下游依赖")
-            diffs.append(FieldDiff(f"header:{h}", bv or None, cv or None, note))
+            # 不再自动把「基线有、候选没有」的 header 判成「Camel 泄露内部 header」：
+            # customerTier 是内部泄露，x-trace-id / x-rate-limit-remaining 是对外契约，
+            # 脚本无法区分。一律要求在 cases.json 的 known 里按头名显式登记。
+            diffs.append(FieldDiff(f"header:{h}", bv or None, cv or None))
 
     rules = ctx.get("bodyRules") or []
     bb = _normalize_body(base["response"].get("body"), rules)
@@ -483,13 +539,45 @@ def _text_diff_rows(a: str, b: str) -> List[Tuple[str, str, str]]:
 def cmd_diff(args: argparse.Namespace) -> int:
     base_doc = _read_json(Path(args.baseline))
     cand_doc = _read_json(Path(args.candidate))
+    base_meta = base_doc.get("meta", {}) or {}
+    cand_meta = cand_doc.get("meta", {}) or {}
+
+    # 门禁一：两侧必须是同一份用例。否则比的不是同一批请求，结论无意义
+    b_sha, c_sha = base_meta.get("casesSha256"), cand_meta.get("casesSha256")
+    if b_sha and c_sha and b_sha != c_sha:
+        sys.stderr.write(
+            f"[fail] 两侧用例集不一致：baseline={b_sha} candidate={c_sha}\n"
+            f"       录制必须用同一份 cases.json（同一顺序、同一内容），否则比对无意义。\n")
+        return 2
+    if not (b_sha and c_sha):
+        sys.stderr.write("[warn] trace 里没有 casesSha256，无法证明两侧用的是同一份用例。"
+                         "请用当前版本重新 record。\n")
+
+    # 门禁二：录制阶段有失败（网络不通 / capture 取不到值）就不能拿来判一致
+    for label, meta in (("baseline", base_meta), ("candidate", cand_meta)):
+        n = meta.get("failures") or 0
+        if n:
+            sys.stderr.write(
+                f"[fail] {label} 录制时有 {n} 条失败（网络错误或 capture 取不到值）。"
+                f"服务没起来 / 用例链断掉时，两侧同样失败会被判成「一致」。先修好再比对。\n")
+            return 2
+    for label, doc in (("baseline", base_doc), ("candidate", cand_doc)):
+        bad = [c.get("id") for c in doc.get("cases", [])
+               if (c.get("response") or {}).get("bodyKind") == "error" or c.get("error")]
+        if bad:
+            sys.stderr.write(f"[fail] {label} 有 {len(bad)} 条用例没拿到响应：{', '.join(map(str, bad[:8]))}\n")
+            return 2
+
+    # 比对契约只认 baseline 侧：候选侧是被审查方，不能自己定义什么算「可接受差异」
     compare = {"status": True, "headers": "*", "jsonSemantic": True}
-    compare.update(base_doc.get("meta", {}).get("compare") or {})
-    compare.update(cand_doc.get("meta", {}).get("compare") or {})
-    body_rules = ((base_doc.get("meta", {}) or {}).get("normalize") or {}).get("body") or []
-    known = []
-    for doc in (base_doc, cand_doc):
-        known.extend((doc.get("meta", {}) or {}).get("known") or [])
+    compare.update(base_meta.get("compare") or {})
+    body_rules = (base_meta.get("normalize") or {}).get("body") or []
+    known = list(base_meta.get("known") or [])
+    cand_known = cand_meta.get("known") or []
+    if cand_known and cand_known != known:
+        sys.stderr.write(
+            f"[warn] 候选侧 trace 带了 {len(cand_known)} 条与基线不同的 known，已忽略。"
+            f"known 只能由 baseline 侧（cases.json）登记。\n")
 
     def _known_reason(cid: str, field: str) -> Optional[str]:
         for item in known:
@@ -519,12 +607,11 @@ def cmd_diff(args: argparse.Namespace) -> int:
             diffs = _compare_case(b, c, compare, {"bodyRules": body_rules})
             unexplained, explained = [], []
             for d in diffs:
-                if d.note:
-                    explained.append(d)
-                    continue
+                # 只有登记在 known 里的理由才算「已解释」。
+                # d.note 是描述性说明（如「文本不同」「数组长度不同」），不能拿来放行。
                 reason = _known_reason(cid, d.field)
                 if reason:
-                    d.note = reason
+                    d.reason = reason
                     explained.append(d)
                 else:
                     unexplained.append(d)
@@ -578,7 +665,8 @@ def cmd_diff(args: argparse.Namespace) -> int:
     _write_json(out_json, {"meta": {"generatedAt": _now(), **summary}, "results": [
         {"id": r["id"], "verdict": r["verdict"],
          "diffs": [{"field": d.field, "baseline": str(d.baseline),
-                    "candidate": str(d.candidate), "note": d.note} for d in r["diffs"]]}
+                    "candidate": str(d.candidate), "note": d.note,
+                    "reason": d.reason, "explained": bool(d.reason)} for d in r["diffs"]]}
         for r in results
     ]})
 
@@ -794,7 +882,12 @@ def _render_html(base_doc: Dict[str, Any], cand_doc: Dict[str, Any],
         if r["diffs"]:
             rows = []
             for d in r["diffs"]:
-                tag = f" <span style='color:var(--warn)'>已解释：{_esc(d.note)}</span>" if d.note else ""
+                if d.reason:
+                    tag = (f" <span style='color:var(--warn)'>已登记：{_esc(d.reason)}</span>")
+                elif d.note:
+                    tag = f" <span style='color:var(--muted)'>（{_esc(d.note)}）</span>"
+                else:
+                    tag = ""
                 rows.append(f"<tr><td class='l'><b>{_esc(d.field)}</b>{tag}</td><td></td></tr>")
                 rows.append(f"<tr class='d'><td class='l'>{_esc(d.baseline)}</td><td class='l' style='border:0'>{_esc(d.candidate)}</td></tr>")
             parts.append(f"""<div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
@@ -860,7 +953,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
         return 2
     entries: List[Dict[str, Any]] = []
     for path in sorted(list(root.rglob("*.java")) + list(root.rglob("*.xml"))):
-        if "target" in path.parts or "/test/" in str(path).replace("\\", "/") and not args.include_tests:
+        if "target" in path.parts or (
+                "/test/" in str(path).replace("\\", "/") and not args.include_tests):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         is_xml = path.suffix == ".xml"

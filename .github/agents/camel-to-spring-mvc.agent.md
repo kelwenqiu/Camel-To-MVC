@@ -23,7 +23,7 @@ tools: ["read", "edit", "search", "execute"]
 映射表是**唯一事实来源**：333 条覆盖 endpoint / EIP / data format / expression / config / test
 六类，每条带 A/B/C 风险等级。表里没有的元素，先补表再转换（§6）。
 
-## 1. 四条铁律
+## 1. 五条铁律
 
 1. **先盘点，后映射，再动手**。顺序不能颠倒，跳步必然漏 route。
 2. **映射先行且需确认**：改代码前必须产出 `docs/camel-migration-plan.md` +
@@ -47,7 +47,7 @@ tools: ["read", "edit", "search", "execute"]
 - 不在迁移提交里升级依赖大版本。Spring Boot 版本跟随项目现状。
 - 发现 bug：**不改**，写进报告审查列，标 `severity: error|warn`。
 
-## 3. 流水线（阶段 0–6，前三道是硬门禁）
+## 3. 流水线（阶段 0–6；阶段 1 / 1.5 / 2 / 5 / 6 各有一道硬门禁）
 
 ### 阶段 0 · 基线与环境探测
 
@@ -79,7 +79,8 @@ python3 tools/camel_inventory.py --repo . --out .camel-migration/inventory.json
 3. **unmapped**：表里没有的元素。
 
 门禁：
-- route 数与 `grep -c "routeId("` 大致相符（允许 direct 子路由不计数，差异要能解释）。
+- route 数与源码大致相符，差异要能解释。Java DSL 数 `grep -rc "routeId("`，XML DSL 数 `grep -rc "<route "`（XML 用 `<route id="...">`，`routeId(` 恒为 0，**不要拿 `routeId(` 去核对 XML 工程**）。
+- `inventory.json` 的 `degraded` 必须为空。非空说明有 XML 结构化解析失败、已退回正则，此时覆盖率不可信，`--strict` 会以退出码 2 结束。
 - **unmapped 必须为 0**。有就回到 §6 补表，补完重跑，不要带着未知元素往下走：
 
 ```bash
@@ -217,8 +218,10 @@ python3 tools/camel_diff_report.py \
 python3 tools/camel_parity.py diff \
   --baseline parity/baseline/camel.trace.json \
   --candidate parity/candidate/mvc.trace.json \
-  --out docs/parity-report.html
+  --out docs/parity-report.html --fail-on-diff
 ```
+
+两条命令都带门禁，**阶段 5 就要跑出退出码 0**，不要留到阶段 6 才发现问题。
 
 两份报告回答两个不同问题，不能互相替代：**代码报告看「改得对不对」，行为报告看「跑起来一不一样」**。
 代码写得再漂亮，一个 400 的文案变了也是线上事故；反过来，行为全绿也可能藏着没迁干净的分支，
@@ -227,6 +230,16 @@ python3 tools/camel_parity.py diff \
 报告一四段：摘要卡 → 映射总览 → **Camel 特性覆盖**（来自 inventory，证明没漏元素）→ 逐文件三列对照。
 `--fail-under` 低于阈值说明还有变更块没审过；`--strict-unmapped` 让漏登记的文件退出码 2。
 两个都不许用 `|| true` 绕过。
+
+报告一的另外两道隐含门禁（脚本会自动判，不要忽略）：
+
+- **左列取不到原文件**（`camel` 路径写错、基线里没有这个文件、或行区间越界）→ 退出码 2。
+  这种配对根本没有可对照的原代码，不能算「审过了」。
+- **含 Camel 路由标记的 `.xml` 一律要求登记**。`logback.xml` 这类无关 XML 仍被忽略，
+  但 `camel/orders.xml` 只要变了又没进 `mapping.json`，`--strict-unmapped` 就会失败。
+
+`camel` 允许写成 `camel/orders.xml:45-52` 只对照一段，行号是**基线文件**的行号；
+写错会直接报错而不是留一列空白。`mvc` 侧同理。
 
 ### 阶段 6 · 自检
 
@@ -345,7 +358,7 @@ XML 工程不是「另一套映射」，查的还是同一张表；差异在**�
 | `<onException>` 在 `<route>` 内 | EIP，route 级 | XML 不支持在 `<routes>` 根上写全局 onException，不要照 Java DSL 硬搬 |
 | `{{placeholder}}` | 配置项，转 `${...}` | 出现在 `uri` 属性和 `<simple>` 文本两处，都要扫 |
 
-转换时的四条硬规则：
+转换时的五条硬规则：
 
 1. **REST 的 verb 只能挂 `<to>`**：`<get>` 里写 `<choice>` 会直接启动失败。逻辑必须转到
    `direct:` 路由，再翻成 Service 方法——这反而让 Controller 更薄，审计更容易。
@@ -433,9 +446,20 @@ python3 tools/camel_inventory.py --repo . --strict   # 确认 unmapped 归零
 
 - 文档、注释、报告用中文；代码标识符用英文，跟随原项目风格。
 - 报告单文件自包含（无 CDN、无外链），可直接进 PR 或归档。
-- 不得为达标写 `ok` 凑数；脚本会统计 `ok` 占比，异常时在 summary 里说明。
+- 不得为达标写 `ok` 凑数。脚本会统计各 severity 的数量并在页眉展示；
+  **`ok` 占比过高时自己先复核一遍**——如果一个文件全是 `ok`，通常说明没真看。
 - `--repo-label` 控制页眉仓库名，不要暴露绝对路径。
 - **行为报告**：每条 `KNOWN` 必须写「原因 + 影响面」（命中多少用例、谁会受影响），
   不许写「应该没影响」。`parity/baseline/*.trace.json` 入库，不要 gitignore。
 - **不许为了让 `--fail-on-diff` 变绿**去放宽 `normalize` 或新增 `known`。
   先判断差异性质：表示差异才归一化，已知偏差才登记，行为差异一律改代码。
+- **`known` 只能写在 `parity/cases.json` 里**，脚本只认 baseline 侧的登记；
+  候选侧 trace 里的 `known` 会被忽略并告警。差异要按**字段名**逐条登记
+  （例如 `header:customertier`），不要写笼统的 `header:*`——脚本不会自动把
+  「基线有、候选没有」的 header 判成「Camel 泄露内部 header」，
+  `x-trace-id` 这类对外契约头丢了必须报出来。
+- **录制失败不算一致**。`record` 的退出码 3（网络失败 / `capture` 取不到值 /
+  `${var}` 未解析）意味着这份 trace 不能用；`diff` 遇到 `meta.failures > 0`
+  或任何 `bodyKind: error` 的用例会直接退出码 2。**不要用 `|| true` 绕过**，
+  也不要把失败的 trace 提交进 `parity/baseline/`。
+- 两侧必须用**同一份** `cases.json`：脚本会比对 `casesSha256`，不一致直接退出码 2。

@@ -55,15 +55,20 @@ python3 tools/camel_parity.py diff \
 **结论要如实写**：16 条用例覆盖了 HTTP 入口的全部分支，但只占可驱动入口的 1/6。
 这个比例比「16 条全绿」有意义得多。
 
-## 已知偏差（3 类，14 条用例命中）
+## 已知偏差（8 条登记，14 条用例命中）
 
-| 类型 | 表现 | 判定 | 原因 |
+| 类型 | 登记字段 | 判定 | 原因 |
 |---|---|---|---|
-| Camel header 泄露 | 响应头出现 `invalid` / `orderTotal` / `customerTier` / `id` / `status` / `reason` | **接受** | Camel 把 Exchange header 全量写成 HTTP header；MVC 不暴露内部 header，属对外契约收敛。**前提：确认没有网关或下游脚本读这些头** |
-| String body 二次编码 | `400/404` 响应体是 `"{\"error\":\"...\"}"`（JSON 字符串），不是对象 | **接受并修正** | Camel REST 在 `bindingMode=json` 下把 String body 再序列化一次，调用方需要双重 `JSON.parse`；MVC 输出标准对象。**需通知前端改解析** |
-| 204 带 Content-Type | `DELETE` 返回 204 但有 `application/json` | **接受** | Spring 的 `noContent()` 不带该头，语义等价 |
+| Camel header 泄露 | `header:id` · `header:invalid` · `header:ordertotal` · `header:customertier` · `header:reason` · `header:status` | **接受** | Camel 把 Exchange header 全量写成 HTTP header；MVC 不暴露内部 header，属对外契约收敛。**前提：确认没有网关或下游脚本读这些头**（本项目已确认：网关只读响应体） |
+| String body 二次编码 | `body.encoding` | **接受并修正** | Camel REST 在 `bindingMode=json` 下把 String body 再序列化一次，调用方需要双重 `JSON.parse`；MVC 输出标准对象。**需通知前端改解析** |
+| 204 带 Content-Type | `header:content-type`（仅 `rest-delete-204`） | **接受** | Spring 的 `noContent()` 不带该头，语义等价 |
 
-这三条在 `cases.json` 的 `known` 里登记了原因，报告里显示为 `KNOWN` 而非 `DIFF`。
+这 8 条在 `cases.json` 的 `known` 里**按字段名逐条**登记了原因，报告里显示为 `KNOWN` 而非 `DIFF`。
+
+> 早期版本会**自动**把「基线有、候选没有」的 header 判成「Camel 泄露内部 header」。
+> 已移除：`customerTier` 是内部泄露，`x-trace-id` 是对外契约，脚本区分不了，
+> 自动放行会掩盖真实的头丢失。现在必须逐个字段名表态。
+> 同样地，候选侧（MVC）trace 里自带的 `known` 会被忽略——被审查方不能自己定义什么算可接受差异。
 
 ## 当前结果
 

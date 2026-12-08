@@ -3,10 +3,10 @@
     "suite": "camel-omnibus · REST 契约",
     "label": "spring mvc",
     "baseUrl": "http://localhost:8081/api",
-    "recordedAt": "2026-12-06T19:50:04+08:00",
+    "recordedAt": "2026-12-08T15:05:29+08:00",
     "cases": 16,
     "casesFile": "parity/cases.json",
-    "casesSha256": "9523e5b08c50ca13",
+    "casesSha256": "f83a3960db1e6b52",
     "failures": 0,
     "compare": {
       "status": true,
@@ -39,39 +39,44 @@
     },
     "known": [
       {
-        "case": "rest-create-201",
+        "case": "*",
         "field": "header:id",
-        "reason": "Camel 把 exchange header 一并写进 HTTP 响应（id/invalid/orderTotal/customerTier）；MVC 不泄露内部 header，属预期的对外契约收敛"
+        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。"
       },
       {
-        "case": "rest-create-201",
+        "case": "*",
         "field": "header:invalid",
-        "reason": "同上：Camel REST 默认把 in-message header 提升为响应头"
+        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。"
       },
       {
-        "case": "rest-create-201",
+        "case": "*",
         "field": "header:ordertotal",
-        "reason": "同上：内部计算中间量泄露，MVC 只通过响应体返回 total"
+        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。"
       },
       {
-        "case": "rest-create-201",
+        "case": "*",
         "field": "header:customertier",
-        "reason": "同上：上游 enrich 写入的 header 泄露到响应"
+        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 enrich 写入的客户等级。"
       },
       {
-        "case": "rest-put-200",
-        "field": "header:id",
-        "reason": "同上：Camel REST 响应头泄露"
+        "case": "*",
+        "field": "header:reason",
+        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。"
       },
       {
-        "case": "rest-delete-204",
-        "field": "header:id",
-        "reason": "同上：Camel REST 响应头泄露"
+        "case": "*",
+        "field": "header:status",
+        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 queryParam status 被回显。"
       },
       {
         "case": "rest-delete-204",
         "field": "header:content-type",
-        "reason": "Camel 在 204 上仍带 Content-Type: application/json；Spring 的 ResponseEntity.noContent() 无 body 也不带该头，语义等价"
+        "reason": "Camel 在 204 上仍带 Content-Type: application/json；Spring 的 ResponseEntity.noContent() 无 body 也不带该头，语义等价。"
+      },
+      {
+        "case": "*",
+        "field": "body.encoding",
+        "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。"
       }
     ],
     "normalize": {
@@ -113,14 +118,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "[]",
         "bodyKind": "json",
         "bytes": 2,
-        "durationMs": 8
+        "durationMs": 7
       }
     },
     {
@@ -142,14 +147,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "{\"error\":\"order not found: NOPE\"}",
         "bodyKind": "json",
         "bytes": 33,
-        "durationMs": 29
+        "durationMs": 33
       }
     },
     {
@@ -175,13 +180,13 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "connection": "close"
         },
         "body": "{\"error\":\"empty order\"}",
         "bodyKind": "json",
         "bytes": 23,
-        "durationMs": 34
+        "durationMs": 41
       }
     },
     {
@@ -214,13 +219,13 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "connection": "close"
         },
         "body": "{\"error\":\"qty must be positive: SKU-ZERO\"}",
         "bodyKind": "json",
         "bytes": 42,
-        "durationMs": 8
+        "durationMs": 7
       }
     },
     {
@@ -253,13 +258,13 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "connection": "close"
         },
         "body": "{\"error\":\"order amount exceeds limit\"}",
         "bodyKind": "json",
         "bytes": 38,
-        "durationMs": 5
+        "durationMs": 4
       }
     },
     {
@@ -292,14 +297,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "{\"id\":\"ORD-1001\",\"customerId\":\"C-1\",\"channel\":\"WEB\",\"status\":\"NEW\",\"note\":null,\"total\":39.80,\"lines\":[{\"sku\":\"SKU-1\",\"qty\":2,\"unitPrice\":19.9}]}",
         "bodyKind": "json",
         "bytes": 144,
-        "durationMs": 16
+        "durationMs": 15
       },
       "captures": {
         "orderId": "ORD-1001",
@@ -325,14 +330,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "{\"id\":\"ORD-1001\",\"customerId\":\"C-1\",\"channel\":\"WEB\",\"status\":\"NEW\",\"note\":null,\"total\":39.80,\"lines\":[{\"sku\":\"SKU-1\",\"qty\":2,\"unitPrice\":19.9}]}",
         "bodyKind": "json",
         "bytes": 144,
-        "durationMs": 4
+        "durationMs": 5
       }
     },
     {
@@ -354,14 +359,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "[{\"id\":\"ORD-1001\",\"customerId\":\"C-1\",\"channel\":\"WEB\",\"status\":\"NEW\",\"note\":null,\"total\":39.80,\"lines\":[{\"sku\":\"SKU-1\",\"qty\":2,\"unitPrice\":19.9}]}]",
         "bodyKind": "json",
         "bytes": 146,
-        "durationMs": 3
+        "durationMs": 6
       }
     },
     {
@@ -383,14 +388,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "[{\"id\":\"ORD-1001\",\"customerId\":\"C-1\",\"channel\":\"WEB\",\"status\":\"NEW\",\"note\":null,\"total\":39.80,\"lines\":[{\"sku\":\"SKU-1\",\"qty\":2,\"unitPrice\":19.9}]}]",
         "bodyKind": "json",
         "bytes": 146,
-        "durationMs": 3
+        "durationMs": 6
       }
     },
     {
@@ -412,14 +417,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "[]",
         "bodyKind": "json",
         "bytes": 2,
-        "durationMs": 2
+        "durationMs": 4
       }
     },
     {
@@ -445,14 +450,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "{\"id\":\"ORD-1001\",\"customerId\":\"C-1\",\"channel\":\"WEB\",\"status\":\"PAID\",\"note\":\"paid by card\",\"total\":39.80,\"lines\":[{\"sku\":\"SKU-1\",\"qty\":2,\"unitPrice\":19.9}]}",
         "bodyKind": "json",
         "bytes": 155,
-        "durationMs": 8
+        "durationMs": 6
       }
     },
     {
@@ -474,14 +479,14 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
         "body": "{\"id\":\"ORD-1001\",\"customerId\":\"C-1\",\"channel\":\"WEB\",\"status\":\"PAID\",\"note\":\"paid by card\",\"total\":39.80,\"lines\":[{\"sku\":\"SKU-1\",\"qty\":2,\"unitPrice\":19.9}]}",
         "bodyKind": "json",
         "bytes": 155,
-        "durationMs": 3
+        "durationMs": 5
       }
     },
     {
@@ -506,7 +511,7 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
@@ -533,7 +538,7 @@
       "response": {
         "status": 204,
         "headers": {
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
@@ -562,7 +567,7 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },
@@ -591,7 +596,7 @@
         "headers": {
           "content-type": "application/json",
           "transfer-encoding": "chunked",
-          "date": "Sun, 06 Dec 2026 11:50:04 GMT",
+          "date": "Tue, 08 Dec 2026 07:05:29 GMT",
           "keep-alive": "timeout=60",
           "connection": "keep-alive"
         },

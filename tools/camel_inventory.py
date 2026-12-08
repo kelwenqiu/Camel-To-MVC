@@ -19,7 +19,7 @@ import re
 import sys
 from collections import Counter, OrderedDict
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MAPPING = ROOT / "references" / "camel-mvc-mapping.json"
@@ -120,9 +120,11 @@ class Inventory:
         for e in self.entries:
             for t in e["tokens"]:
                 self.by_token.setdefault(t, []).append(e)
-        self.hits: Dict[Tuple[str, str], Dict] = {}
+        self.hits: Dict[Tuple[str, str], Dict] = OrderedDict()
         self.unmapped: List[dict] = []
         self.routes: List[dict] = []
+        # 解析降级的文件（XML 不合法等）。降级会漏识别，必须显式暴露，不能静默
+        self.degraded: List[dict] = []
 
     def hit(self, kind: str, token: str, file: str, line: int) -> None:
         cands = self.by_token.get(token) or []
@@ -145,11 +147,30 @@ class Inventory:
             "camel": pick["camel"], "category": pick["category"],
         }
 
+    def merge(self, other: "Inventory") -> None:
+        """把暂存区的结果并进来（同 token 合并计数与文件列表）。"""
+        for key, h in other.hits.items():
+            if key in self.hits:
+                cur = self.hits[key]
+                cur["count"] += h["count"]
+                for f in h["files"]:
+                    if f not in cur["files"] and len(cur["files"]) < 8:
+                        cur["files"].append(f)
+            else:
+                self.hits[key] = h
+        self.unmapped.extend(other.unmapped)
+        self.routes.extend(other.routes)
+        self.degraded.extend(other.degraded)
+
     def to_json(self, repo: Path, scanned: dict) -> dict:
         usages = sorted(self.hits.values(), key=lambda h: (-h["count"], h["kind"], h["token"]))
         risk = Counter()
         for h in usages:
             risk[h["risk"]] += 1
+        # 覆盖率按「种类」算：unmapped 保留每一次出现的位置，但同一个未知元素
+        # 出现 50 次不代表缺口是 50 倍，否则重复使用会稀释/放大覆盖率
+        unmapped_kinds = {(u["kind"], u["token"]) for u in self.unmapped}
+        denom = len(usages) + len(unmapped_kinds)
         return {
             "version": 1,
             "repo": repo.name,
@@ -158,7 +179,9 @@ class Inventory:
             "usages": usages,
             "byRisk": {"A": risk["A"], "B": risk["B"], "C": risk["C"]},
             "unmapped": self.unmapped,
-            "coverage": round(1 - len(self.unmapped) / max(len(usages) + len(self.unmapped), 1), 3),
+            "unmappedKinds": len(unmapped_kinds),
+            "degraded": self.degraded,
+            "coverage": round(1 - len(unmapped_kinds) / max(denom, 1), 3),
         }
 
 
@@ -399,22 +422,38 @@ def _handle_start(inv: Inventory, node: Dict[str, Any], stack: List[Dict[str, An
         })
 
 
+def _scan_xml_regex(inv: Inventory, text: str, rel: str) -> None:
+    """降级路径：只用正则抽元素。识别不全，所以调用方必须登记 degraded。"""
+    for m in XML_URI_RE.finditer(text):
+        inv.hit("endpoint", m.group(1), rel, line_of(text, m.start()))
+    for m in XML_EIP_RE.finditer(text):
+        inv.hit("eip", m.group(1), rel, line_of(text, m.start()))
+    for m in XML_ROUTE_ID_RE.finditer(text):
+        inv.routes.append({"file": rel, "line": line_of(text, m.start()),
+                           "from": "", "component": "xml", "routeId": m.group(1)})
+
+
 def scan_xml(inv: Inventory, path: Path, rel: str) -> None:
     text = path.read_text(encoding="utf-8", errors="replace")
     if not re.search(r"<(?:\w+:)?(routes|camelContext|routeContext|rests|restConfiguration|routeTemplate)\b",
                      text):
         return
+    # 先解析到暂存区，成功才合并：否则中途抛异常会留下半份结果，
+    # 再叠加正则兜底就会把同一条 route 记两次
+    stage = Inventory({"entries": inv.entries})
     try:
-        _scan_xml_structure(inv, text, rel)
-    except Exception:
-        # XML 不合法（或含 expat 不支持的结构）时退回正则，宁可少识别也不要中断盘点
-        for m in XML_URI_RE.finditer(text):
-            inv.hit("endpoint", m.group(1), rel, line_of(text, m.start()))
-        for m in XML_EIP_RE.finditer(text):
-            inv.hit("eip", m.group(1), rel, line_of(text, m.start()))
-        for m in XML_ROUTE_ID_RE.finditer(text):
-            inv.routes.append({"file": rel, "line": line_of(text, m.start()),
-                               "from": "", "component": "xml", "routeId": m.group(1)})
+        _scan_xml_structure(stage, text, rel)
+    except Exception as exc:
+        inv.degraded.append({
+            "file": rel,
+            "reason": f"{type(exc).__name__}: {exc}"[:200],
+            "fallback": "regex",
+            "impact": "结构化解析失败，已退回正则；route 的 from / rest verb / routeContext 可能漏识别，"
+                      "覆盖率不可信",
+        })
+        _scan_xml_regex(inv, text, rel)
+        return
+    inv.merge(stage)
 
 
 def scan_yaml(inv: Inventory, path: Path, rel: str) -> None:
@@ -472,6 +511,14 @@ def render_markdown(data: dict) -> str:
         a("")
     else:
         a("## 映射表缺口\n\n无。所有识别到的元素都能在 `references/camel-mvc-mapping.json` 里找到落点。\n")
+
+    if data.get("degraded"):
+        a("## ⚠ 解析降级（覆盖率不可信）\n")
+        a("| 文件 | 原因 | 影响 |")
+        a("|---|---|---|")
+        for d in data["degraded"]:
+            a(f"| `{d['file']}` | {d['reason']} | {d['impact']} |")
+        a("")
     return "\n".join(out)
 
 
@@ -496,11 +543,16 @@ def render_console(inv: Inventory, data: dict) -> str:
             a(f"  [{h['risk']}] {h['token']:26} ×{h['count']:<3} → {h['spring']}")
     if data["unmapped"]:
         a("")
-        a(f"映射表里没有的元素（{len(data['unmapped'])} 个，先补表再转换）")
+        a(f"映射表里没有的元素（{len(data['unmapped'])} 处 / {data['unmappedKinds']} 种，先补表再转换）")
         for u in data["unmapped"][:40]:
             a(f"  [{u['kind']}] {u['token']:24} {u['file']}:{u['line']}")
         if len(data["unmapped"]) > 40:
             a(f"  …… 还有 {len(data['unmapped']) - 40} 个，见 inventory.json")
+    if data.get("degraded"):
+        a("")
+        a(f"[warn] {len(data['degraded'])} 个文件解析降级，覆盖率不可信：")
+        for d in data["degraded"]:
+            a(f"  {d['file']}  {d['reason']}")
     return "\n".join(out)
 
 
@@ -510,7 +562,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--mapping", default=str(DEFAULT_MAPPING), help="映射表 JSON")
     ap.add_argument("--out", default=".camel-migration/inventory.json", help="输出路径（相对 repo）")
     ap.add_argument("--ignore", action="append", default=[], help="忽略的路径 glob，可重复")
-    ap.add_argument("--strict", action="store_true", help="存在 unmapped 时以退出码 2 结束")
+    ap.add_argument("--strict", action="store_true",
+                    help="存在 unmapped 或解析降级文件时以退出码 2 结束")
     ap.add_argument("--quiet", action="store_true", help="不打印摘要")
     ap.add_argument("--include-tests", action="store_true", help="同时扫描 src/test（默认只扫主代码）")
     ap.add_argument("--markdown", default="", help="额外输出一份 Markdown 覆盖报告（相对 repo）")
@@ -559,8 +612,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(render_console(inv, data))
         print(f"\n已写入 {out}")
 
+    if args.strict and data.get("degraded"):
+        print(f"\n退出码 2：{len(data['degraded'])} 个文件解析降级（{', '.join(d['file'] for d in data['degraded'])}）。"
+              f"结构化解析失败时只能退回正则，route / rest verb 会漏识别，"
+              f"此时 unmapped 为 0 也不代表干净。先修 XML 再重跑。", file=sys.stderr)
+        return 2
     if args.strict and data["unmapped"]:
-        print(f"\n退出码 2：{len(data['unmapped'])} 个元素不在映射表里。"
+        print(f"\n退出码 2：{len(data['unmapped'])} 处 / {data['unmappedKinds']} 种元素不在映射表里。"
               f"改 tools/build_mapping_ref.py 的 DATA 补上，再重跑。", file=sys.stderr)
         return 2
     return 0
