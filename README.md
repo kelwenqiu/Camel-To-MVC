@@ -38,8 +38,10 @@ references/camel-mvc-mapping.json              同一份表的机读版（invent
 references/behavior-parity.md                  行为一致性方法论（录制/回放/三档判定/高频差异）
 references/parity-prerequisites.md              前置条件与改造清单（哪些要改、哪些绝不能改）
 references/trace-instrumentation.md             采集输入输出：三条路线与两侧埋点代码
+references/scaffold-generator.md                骨架生成器的三层边界、L2 映射表、Processor 改写规则
 tools/build_mapping_ref.py                     表的单一数据源 + 生成器（改表只改这里的 DATA）
 tools/camel_inventory.py                       工程盘点 + 覆盖率门禁
+tools/camel_scaffold.py                        Camel DSL → MVC 骨架生成器（L1+L2 自动，L3 留 TODO）
 tools/camel_diff_report.py                     三列报告生成器
 tools/camel_parity.py                          行为基线：scan / record / diff
 templates/mapping.example.json                 映射契约模板
@@ -124,7 +126,7 @@ python3 tools/camel_parity.py record --cases parity/cases.json \
 ```
 
 组织级 agent 放 `.github-private/agents/`，个人级放 `~/.copilot/agents/`。
-映射/盘点/报告脚本纯标准库，Python 3.9+；`camel_parity.py` 额外需要 `requests`。
+映射/盘点/骨架/报告脚本纯标准库，Python 3.9+；`camel_parity.py` 额外需要 `requests`。
 
 ## 触发
 
@@ -146,11 +148,16 @@ python3 tools/camel_parity.py record --cases parity/cases.json \
 阶段1   盘点     camel_inventory.py → route 清单 + 元素清单 + unmapped   ← 门禁：unmapped 为 0
 阶段1.5 行为基线 camel_parity.py scan/record → parity/baseline/*.trace.json ← 门禁：重放自比对 0 差异
 阶段2   映射     plan.md（路由/元素/契约/保留/风险五张表）+ mapping.json ← 门禁：用户确认后才动代码
-阶段3   骨架     starter-web，包结构 .web/.service，camel.* 配置逐项对照
+阶段3   骨架     camel_scaffold.py → L1+L2 骨架 + scaffold.json（L3 清单）← 门禁：--strict 退出码 0
 阶段4   转换     一个 route 一个 commit，先 GET 后写，最后定时/消息入口
 阶段5   审查+报告 review.json → 三列报告 + 行为比对报告               ← 门禁：覆盖率 ≥ 0.9 且未解释差异 0
 阶段6   自检     重跑 inventory，元素应只剩保留项；mvn test；候选侧回放比对
 ```
+
+阶段 3 的骨架生成器把 DSL → Controller、Processor → Service 里确定性的部分（L1 骨架 + L2 映射，
+实测约占调用点 77%）全部脚本化，剩下需要语义判断的（块级 EIP、事务/并发、`simple` 表达式、
+非 direct 端点）显式留成 `ScaffoldTodoException` 并登记进 `scaffold.json`。
+**脚本生成 ≠ 行为一致** —— 骨架编译通过只说明结构对，行为一致仍然只能由阶段 5 的 parity 比对证明。
 
 阶段 1 的盘点结果是**转换前快照**，报告要用它证明「没有悄悄漏掉某条路由的某个步骤」。
 阶段 6 重跑一次，扫到的 Camel 元素数应该归零（只剩保留清单里的）——这是唯一能自动验证

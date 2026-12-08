@@ -189,11 +189,42 @@ python3 tools/camel_parity.py record --cases parity/cases.json \
 
 ### 阶段 3 · 骨架
 
+先用脚本生成 L1+L2 骨架，再由你补 L3：
+
+```bash
+python3 tools/camel_scaffold.py --repo . --package <原包> \
+  --out .camel-migration/scaffold --strict
+```
+
+产物：`<out>/src/main/java/**`（骨架代码）、`scaffold.json`（每处 L3 的位置/规则/风险）、
+`mapping.draft.json` 与 `review.draft.json`（阶段 5 两份报告的初稿）。
+
+**脚本做什么、不做什么**（边界不要越）：
+
+| 层 | 内容 | 谁负责 |
+|---|---|---|
+| L1 骨架 | 包结构、`@RestController`/`@RequestMapping`、`@RouteRef`、方法签名与顺序、import、构造器注入、route→方法调用图 | 脚本 100% |
+| L2 确定性 | `rest().get()`→`@GetMapping`、`to("bean:x?method=m")`→`x.m(...)`、`to("direct:y")`→Service 调用、`setHeader`/`setBody`→局部变量、`choice`→`if/else`、`doTry`→`try/catch/finally`、`onException`→`@ExceptionHandler`、`log`→`log.info`、`marshal().json()`→ObjectMapper、Processor→`@Service` | 脚本 |
+| L3 语义 | `aggregate`/`loadBalance`/`resequence`/`multicast`/`recipientList`/`wireTap`/`enrich`/`onCompletion`/`threads`/`throttle`/`transacted`/`idempotentConsumer`、非 direct 端点（jms/kafka/file/timer/quartz/sql/http）、`simple`/`xpath`/`jsonpath` 表达式、unmarshal 目标类型 | **你** |
+
+L3 位置在生成代码里是 `ScaffoldTodoException`（包在 `if (ScaffoldTodoException.enabled())` 里，
+这样骨架仍能编译）。**不要为了「让它跑起来」把 TODO 改成猜测实现** —— 猜错会静默改变行为，
+而抛错会在第一次 parity 回放时暴露。每消掉一个 TODO，就按 `scaffold.json` 里的
+`ruleToken` / `risk` / `spring` 落点实现，然后重跑阶段 5 的两道门禁。
+
+`--strict` 下退出码 2 有两种情况，都要处理而不是绕过：
+- **未收录 step**：映射表缺口，先补 `references/camel-mvc-mapping.json` 再重跑；
+- **解析降级**：XML 不合法，该文件的 route 全部没生成骨架 —— 修 XML 或手工补，不能当作已覆盖。
+
+骨架签名统一是 `(Object body, Map<String,Object> headers)`。这是刻意的：Camel 的 `Exchange`
+是弱类型消息容器，脚本无法推断真实类型。收敛成强类型签名属于 L3。
+
 - 依赖：`spring-boot-starter-web`；有 JMS/Kafka/调度则加对应 starter；**删掉** `camel-*` 依赖
   （删不掉的说明还有残留，进保留清单）。
 - 保留原 groupId/artifactId；新模块名 `<原模块>-mvc`（单模块项目就原地改）。
 - 包结构：`<原包>.web`（Controller / Advice）、`<原包>.service`、`<原包>.support`（注解、异常、事件）。
 - 配置迁移：`camel.*` 逐项对照成 `server.*` / `spring.*`，删掉的项在计划里写明去向。
+- 骨架编译不过就先修脚本或补 L3，不要改门禁。
 
 ### 阶段 4 · 逐路由转换（一个 route 一个 commit）
 
