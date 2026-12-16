@@ -1,0 +1,80 @@
+{
+  "_hint": "复制到 parity/cases.json 后按项目改。字段说明见 references/behavior-parity.md。删除本字段不影响运行。",
+  "suite": "<项目名> · 行为基线",
+  "description": "一个 endpoint 至少一条；错误路径与成功路径同权；顺序即语义。",
+  "headers": {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  },
+  "normalize": {
+    "body": [
+      ["ORD-\\d+", "ORD-{seq}"],
+      ["\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}", "{timestamp}"]
+    ],
+    "headers": [
+      ["ORD-\\d+", "ORD-{seq}"]
+    ]
+  },
+  "compare": {
+    "status": true,
+    "headers": "*",
+    "jsonSemantic": true,
+    "ignoreHeaders": [
+      "^date$", "^server$", "^transfer-encoding$", "^connection$", "^keep-alive$",
+      "^content-length$", "^vary$", "^access-control-.*", "^user-agent$", "^accept$",
+      "^accept-encoding$"
+    ]
+  },
+  "known": [
+    {
+      "case": "create-201",
+      "field": "header:ordertotal",
+      "reason": "Camel 把 exchange header 写进 HTTP 响应；MVC 不泄露内部 header。需确认无下游依赖该头"
+    }
+  ],
+  "cases": [
+    {
+      "id": "list-empty",
+      "routeId": "rest-order-list",
+      "description": "空库返回空数组，不是 null",
+      "request": { "method": "GET", "path": "/orders" }
+    },
+    {
+      "id": "create-201",
+      "routeId": "rest-order-create",
+      "description": "合法下单 → 201，回填 id 与 total",
+      "capture": { "orderId": "$.id" },
+      "request": {
+        "method": "POST",
+        "path": "/orders",
+        "body": {
+          "customerId": "C-1",
+          "channel": "WEB",
+          "lines": [{ "sku": "SKU-1", "qty": 2, "unitPrice": 19.90 }]
+        }
+      }
+    },
+    {
+      "id": "get-200",
+      "routeId": "rest-order-get",
+      "description": "用上一步捕获的 id 读回，验证状态已持久化",
+      "request": { "method": "GET", "path": "/orders/${orderId}" }
+    },
+    {
+      "id": "create-400-empty",
+      "routeId": "rest-order-create",
+      "description": "无行项目 → 400，错误文案也是契约",
+      "request": {
+        "method": "POST",
+        "path": "/orders",
+        "body": { "customerId": "C-1", "channel": "WEB" }
+      }
+    },
+    {
+      "id": "get-404",
+      "routeId": "rest-order-get",
+      "description": "不存在 → 404",
+      "request": { "method": "GET", "path": "/orders/NOPE" }
+    }
+  ]
+}

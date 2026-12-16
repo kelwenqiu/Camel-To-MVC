@@ -28,10 +28,29 @@ Controller / Service，并交付两份可核对的证据：`git diff` 驱动的�
 3. **不预设业务**：agent 里没有任何订单、支付、库存的假设；所有判断来自盘点结果和版本探测
    （Camel 2/3/4、Boot 2/3、Java 8/17）。
 
+## 两种入口：Copilot Agent / OpenCode Skill
+
+同一套流程、脚本与映射表，提供两个入口，逻辑完全一致：
+
+| 入口 | 本体文件 | 怎么用 |
+|---|---|---|
+| GitHub Copilot agent | `.github/agents/camel-to-spring-mvc.agent.md` | 放进目标仓库 `.github/agents/`，脚本从仓库根的 `tools/`、`references/` 调用 |
+| OpenCode skill | `.opencode/skills/camel-to-spring-mvc/SKILL.md` | 把整个 `.opencode/skills/camel-to-spring-mvc/` 复制到目标工程的 `.opencode/skills/`，或复制到全局 `~/.config/opencode/skills/`；OpenCode 按 `description` 自动发现，也可用 `@camel-to-spring-mvc` 显式加载 |
+
+OpenCode 的 skill 是自包含目录：`SKILL.md` 同级带 `tools/`、`references/`、`templates/`，
+**不需要把脚本复制进目标工程**，命令统一通过 `$SKILL_DIR/tools/...` 调用。
+`SKILL.md` 是单独维护的；其余文件是仓库根的副本，改完仓库根后跑一次同步：
+
+```bash
+python3 tools/sync_opencode_skill.py          # 同步到 skill 目录
+python3 tools/sync_opencode_skill.py --check  # 只校验，漂移退出码 2
+```
+
 ## 目录
 
 ```
 .github/agents/camel-to-spring-mvc.agent.md    Agent 本体（阶段 0–6 流水线 + 查表方法 + 可比性规约）
+.opencode/skills/camel-to-spring-mvc/          OpenCode skill（SKILL.md + 同步的 tools/references/templates）
 references/camel-mvc-mapping.md                映射表（人读，333 条，按 15 个类别分节）
 references/camel-mvc-mapping.html              同一份表的可搜索网页版（输入关键词 / 按 A·B·C 过滤）
 references/camel-mvc-mapping.json              同一份表的机读版（inventory 用）
@@ -44,6 +63,7 @@ tools/camel_inventory.py                       工程盘点 + 覆盖率门禁
 tools/camel_scaffold.py                        Camel DSL → MVC 骨架生成器（L1+L2 自动，L3 留 TODO）
 tools/camel_diff_report.py                     三列报告生成器
 tools/camel_parity.py                          行为基线：scan / record / diff
+tools/sync_opencode_skill.py                   把 tools/references/templates 同步到 OpenCode skill 目录（--check 检测漂移）
 templates/mapping.example.json                 映射契约模板
 templates/review.example.json                  审查意见模板
 templates/parity-cases.example.json            黑盒用例模板（含 capture / normalize / known）

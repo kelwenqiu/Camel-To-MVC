@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "groups": [
+    { "id": "order-rest", "title": "订单 REST 接口（OrderRoute）", "note": "rest(\"/orders\") 两个 endpoint" }
+  ],
+  "pairs": [
+    {
+      "group": "order-rest",
+      "camel": "src/main/java/com/acme/order/route/OrderRoute.java",
+      "mvc": "src/main/java/com/acme/order/web/OrderController.java",
+      "note": "rest DSL → @RestController"
+    },
+    {
+      "group": "order-rest",
+      "camel": "src/main/java/com/acme/order/route/OrderRoute.java",
+      "mvc": "src/main/java/com/acme/order/service/OrderService.java",
+      "note": "direct / process → Service"
+    },
+    {
+      "group": "order-merged",
+      "camel": "src/main/java/com/acme/order/route/OrderValidator.java",
+      "mvc": "",
+      "note": "类被删除，逻辑并入 OrderService#validate"
+    },
+    {
+      "group": "order-support",
+      "camel": "",
+      "mvc": "src/main/java/com/acme/order/support/RouteRef.java",
+      "note": "新增：routeId 追溯注解"
+    }
+  ]
+}
