@@ -8,10 +8,10 @@ import org.apache.camel.model.dataformat.JsonLibrary;
 import org.springframework.stereotype.Component;
 
 /**
- * 消息入口 / 出口。对应 Spring 里的 @JmsListener / @KafkaListener + KafkaTemplate / JmsTemplate。
+ * Messaging entrypoints / outbound. Corresponds to @JmsListener / @KafkaListener + KafkaTemplate / JmsTemplate in Spring.
  *
- * <p>JMS 使用内嵌 broker（vm://），开箱可跑；Kafka 路由 autoStartup(false)，
- * 因为示例工程不内置 Kafka broker —— 这一条在转换时要显式说明「默认不启动」。
+ * <p>JMS uses an embedded broker (vm://) and runs out of the box; the Kafka route has autoStartup(false)
+ * because the sample bundles no Kafka broker — this must be explicitly documented as "disabled by default" during conversion.
  */
 @Component
 public class MessagingRoute extends RouteBuilder {
@@ -44,7 +44,7 @@ public class MessagingRoute extends RouteBuilder {
                 .marshal().json(JsonLibrary.Jackson)
                 .to("kafka:{{omnibus.kafka.topic.audit}}?brokers={{omnibus.kafka.brokers}}");
 
-        // ---- SEDA：线程边界，对应 Spring 的 @Async + 线程池 ----
+        // ---- SEDA: thread boundary, corresponds to Spring @Async + thread pool ----
         from("seda:orderLines?concurrentConsumers=2").routeId("seda-line-queue")
                 .to("direct:lineAggregate");
     }

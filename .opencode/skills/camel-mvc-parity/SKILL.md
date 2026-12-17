@@ -1,45 +1,45 @@
 ---
 name: camel-mvc-parity
-description: 为 Camel 迁移到 Spring MVC 的功能确定性测试录制基线。根据现有代码扫描全部 HTTP API 与 MQ 入口，生成全覆盖测试用例并执行，使用 Tape Java agent 启动应用，按请求记录输入与下游输出（HTTP 调用、MQ 消息、SQL、文件）到格式化 JSON，供改造前后对比。适用于：Camel 转 MVC 前抓取行为基线、生成 API 回归用例、录制接口输入输出、验证迁移前后行为一致。
+description: Record behavioral baselines for deterministic functional testing of a Camel to Spring MVC migration. Scans the existing code for every HTTP API and MQ entry point, generates a full-coverage test suite and runs it, launches the application with the Tape Java agent, and records per-request inputs and downstream outputs (HTTP calls, MQ messages, SQL, files) as formatted JSON for before/after comparison. Use when capturing a behavior baseline before a Camel to MVC migration, generating API regression cases, recording request/response I/O, or verifying behavioral parity across a migration.
 ---
 
-# Camel → MVC 功能确定性录制测试
+# Deterministic Record-Based Testing for Camel → MVC Migrations
 
-本技能把"改造前的行为"完整录下来：**扫描代码 → 生成全覆盖 API 测试 → 挂 Tape agent 启动 → 跑测试 → 校验产物**。改造完成后对同一套用例再录一次，两份 `requests/*.json` 就是可对比的基线。
+This skill captures "the behavior before the change" in full: **scan the code → generate full-coverage API tests → launch with the Tape agent → run the tests → verify the artifacts**. After the migration, record once more with the same test suite; the two sets of `requests/*.json` are the comparable baseline.
 
-范围限定：下游只考虑 **HTTP** 和 **MQ**。DB 事件 Tape 仍会顺带录制，但本流程不依赖 DB stub。
+Scope: downstream dependencies are limited to **HTTP** and **MQ**. Tape still records DB events along the way, but this workflow does not rely on a DB stub.
 
-> 本仓库同时提供 OpenCode 多 Agent 编排（`.opencode/agents/`）：`camel-mvc-orchestrator`（primary）按 **用例生成 → stub 生成 → 录制 before → Camel→MVC 转换 → 录制 after → QA 对比评审** 调度 `camel-mvc-test` / `camel-mvc-stub` / `camel-to-spring-mvc` / `camel-mvc-qa` 四个 subagent，gate 定义与产物目录见 `references/workflow.md`。SKILL 中的脚本是这套流程的执行基础。
+> This repository also ships an OpenCode multi-agent orchestration (`.opencode/agents/`): `camel-mvc-orchestrator` (primary) drives the six-step workflow **generate cases → generate stubs → record before → Camel→MVC conversion → record after → QA comparison** and dispatches the four subagents `camel-mvc-test` / `camel-mvc-stub` / `camel-to-spring-mvc` / `camel-mvc-qa`. Gate definitions and artifact layout are in `references/workflow.md`. The scripts in this skill are the execution layer for that workflow.
 
-## 开始前确认（缺失就问用户，不要猜）
+## Confirm before starting (ask the user if anything is missing — never guess)
 
-1. **项目根目录**：待测应用代码所在目录
-2. **Tape agent jar**：默认 `tape/tape-agent/target/tape-agent.jar`（本仓库 `tape/` 模块）；不存在时先在 `tape/` 执行 `mvn -q -DskipTests package`
-3. **启动方式**：可执行 jar 路径、主端口、健康检查 URL（如 `/actuator/health` 或任意返回 200 的 GET）
-4. **下游依赖**：HTTP 下游地址与 stub 启动方式；MQ broker 地址与清空方式（见第 3 步）
-5. **run 名**：改造前用 `before`，改造后用 `after`；输出目录默认 `./recordings/<run>`
+1. **Project root**: the directory containing the application under test
+2. **Tape agent jar**: defaults to `tape/tape-agent/target/tape-agent.jar` (the `tape/` module of this repository); if it is missing, run `mvn -q -DskipTests package` in `tape/` first
+3. **Launch method**: executable jar path, main port, health-check URL (e.g. `/actuator/health` or any GET returning 200)
+4. **Downstream dependencies**: HTTP downstream addresses and how to start their stubs; MQ broker address and how to purge it (see Step 3)
+5. **Run name**: `before` before the migration, `after` after it; output directory defaults to `./recordings/<run>`
 
-## 第 1 步：扫描代码，产出 API 清单
+## Step 1: Scan the code and produce the API inventory
 
 ```bash
 python3 scripts/scan_routes.py --root <project-root> --out <project-root>/parity-tests/api-inventory.json
 ```
 
-脚本能识别 Spring MVC 注解、Camel Java DSL（`rest().get()`、`from("jetty:...")`、`from("jms:...")`）、Camel XML（`<rest>`、`<get>`、`<from>`），并收集 `<to>`/`.to()` 里的 HTTP/MQ 下游目标。
+The script recognizes Spring MVC annotations, Camel Java DSL (`rest().get()`, `from("jetty:...")`, `from("jms:...")`), and Camel XML (`<rest>`, `<get>`, `<from>`), and collects the HTTP/MQ downstream targets found in `<to>`/`.to()`.
 
-**脚本是起点，必须人工补齐**。对照 `references/camel-inventory.md` 检查：
-- 每个 HTTP 入口都要有 `METHOD + path`（路径参数保留 `{id}` 占位）
-- 每个 MQ 消费者都要列出（`jms:queue:orders`、`activemq:...`、`kafka:topic` 等）
-- 补上正则看不到的：`restConfiguration().contextPath()`、`server.servlet.context-path`、配置文件里的 `{{placeholder}}`、自定义 Servlet、CXF-RS、Spring WS、鉴权方式（Basic/Bearer/租户 header）
-- 与用户确认清单是否完整——漏一个入口，整个流程就漏测一个 API
+**The script is only a starting point — manual completion is mandatory.** Check against `references/camel-inventory.md`:
+- Every HTTP entry point has a `METHOD + path` (keep `{id}` placeholders in path variables)
+- Every MQ consumer is listed (`jms:queue:orders`, `activemq:...`, `kafka:topic`, etc.)
+- Add what regexes cannot see: `restConfiguration().contextPath()`, `server.servlet.context-path`, `{{placeholder}}` values from configuration files, custom Servlets, CXF-RS, Spring WS, and authentication schemes (Basic/Bearer/tenant headers)
+- Confirm the inventory's completeness with the user — a missed entry point means an untested API
 
-产物：`parity-tests/api-inventory.json`（结构见模板）。
+Artifact: `parity-tests/api-inventory.json` (structure in the template).
 
-## 第 2 步：根据代码生成测试脚本
+## Step 2: Generate the test suite from the code
 
-分两小步：先用脚本从源码**自动生成用例骨架**，再人工审查补全。不要跳过生成器直接手写——它保证每个入口至少有 happy/validation/not-found 骨架，不会漏接口。
+Two sub-steps: first **auto-generate the case skeleton** from source, then review and complete it by hand. Do not skip the generator and write cases manually — it guarantees every entry point gets at least happy/validation/not-found skeletons, so no endpoint is missed.
 
-### 2.1 自动生成骨架
+### 2.1 Auto-generate the skeleton
 
 ```bash
 python3 scripts/generate_cases.py \
@@ -48,40 +48,40 @@ python3 scripts/generate_cases.py \
   --out <project-root>/parity-tests/cases/all.json
 ```
 
-生成器会读取 `api-inventory.json` 指向的源码位置，进一步解析：
+The generator reads the source locations referenced by `api-inventory.json` and additionally parses:
 
-| 解析对象 | 生成的用例 |
+| Parsed from | Generated cases |
 | --- | --- |
-| 每个 HTTP 入口 | `<slug>-happy`（方法 + 路径参数替换为 seed 值，`expectStatus` 从 `@ResponseStatus` / `ResponseEntity.status(...)` 推断，默认 200） |
-| `@RequestBody` DTO（record/class 字段） | happy 的 `body` 按字段名/类型生成示例值（如 `sku` → seed 里的 SKU、`qty` → 2）；并生成 `<slug>-validation`（空 body，期待 400） |
-| 路径含 `{var}` | `<slug>-not-found`（参数替换为 `999999` / `NO-SUCH-*`，期待 404） |
-| 鉴权注解（`@PreAuthorize`/`@Secured`/`@RolesAllowed` 等） | `<slug>-unauthorized`（期待 401/403） |
-| 每个 MQ 消费者（Camel `jms:`/`kafka:`/`amqp:` 等） | 2 条 `kind: "trigger"` 草稿（happy + malformed），默认 `disabled: true`，`command` 为占位命令 |
+| Every HTTP entry point | `<slug>-happy` (method + path parameters substituted with seed values; `expectStatus` inferred from `@ResponseStatus` / `ResponseEntity.status(...)`, defaulting to 200) |
+| `@RequestBody` DTOs (record/class fields) | the happy case's `body` is populated with sample values by field name/type (e.g. `sku` → a SKU from the seed, `qty` → 2); also generates `<slug>-validation` (empty body, expecting 400) |
+| Paths containing `{var}` | `<slug>-not-found` (substitute `999999` / `NO-SUCH-*`, expecting 404) |
+| Authorization annotations (`@PreAuthorize`/`@Secured`/`@RolesAllowed`, etc.) | `<slug>-unauthorized` (expecting 401/403) |
+| Every MQ consumer (Camel `jms:`/`kafka:`/`amqp:`, etc.) | 2 `kind: "trigger"` drafts (happy + malformed), `disabled: true` by default, `command` set to a placeholder |
 
-运行后会打印用例列表与 `DRAFT` 标记。带 `_draft: true` 的用例表示取值是推断的（路径参数未命中 seed、非 DTO 的 `@RequestBody String` 等），必须人工确认。
+After running, the script prints the case list and `DRAFT` markers. Cases marked `_draft: true` have inferred values (path variables not found in the seed, non-DTO `@RequestBody String`, etc.) and must be confirmed manually.
 
-### 2.2 人工审查与补全（必做）
+### 2.2 Manual review and completion (required)
 
-对照 `references/test-design.md` 逐项检查 `parity-tests/cases/all.json`：
+Check `parity-tests/cases/all.json` item by item against `references/test-design.md`:
 
-- **替换所有 `_draft` 用例**为真实 seed 值（存在的主键、枚举、金额），确认后删除 `_draft` 标记
-- **补齐业务分支**：状态冲突（409/422）、边界值（qty=0、超长、空列表）、Content-Type 变体、顺序依赖（创建后查询）
-- **MQ 触发用例**：把 `command` 换成真实的发送命令（脚本放 `parity-tests/`），`settleMs` 留足消费时间（1000–3000ms），补异常消息用例，然后**删除 `disabled`**
-- 删除不适用的场景（例如无校验的接口不需要 validation）；确认 `id` 语义清晰（`id` 自动作为 `X-Tape-Trace-Id`，也是请求文件 `traceId`，录制开始后不要改名）
-- 确认用例顺序：写操作（创建/删除）在前、查询在后，确保重复运行时状态可预期；必要时用 `setup` 准备前置数据
-- 确认没有残留的 `disabled: true`（会被执行器跳过，但会导致覆盖缺口）
+- **Replace every `_draft` case** with real seed values (existing primary keys, enums, amounts), then remove the `_draft` flag
+- **Add business branches**: state conflicts (409/422), boundary values (qty=0, overlong input, empty lists), Content-Type variants, order-dependent flows (query after create)
+- **MQ trigger cases**: replace `command` with the real send command (scripts live under `parity-tests/`), leave enough `settleMs` for consumption (1000–3000 ms), add malformed-message cases, then **remove `disabled`**
+- Delete scenarios that do not apply (e.g. an endpoint without validation does not need a validation case); make sure `id`s are meaningful (`id` is automatically used as `X-Tape-Trace-Id` and becomes the `traceId` in the request file — never rename it after recording starts)
+- Confirm case order: write operations (create/delete) first, queries after, so repeated runs see predictable state; use `setup` for precondition data when needed
+- Confirm no `disabled: true` remains (the runner skips those cases, leaving coverage gaps)
 
-用例格式与字段说明见 `references/test-design.md`，示例见 `assets/http-cases.example.json`。
+See `references/test-design.md` for the case format and field reference, and `assets/http-cases.example.json` for an example.
 
-## 第 3 步：固定下游（HTTP / MQ）
+## Step 3: Pin the downstream dependencies (HTTP / MQ)
 
-两次录制（before/after）的下游必须完全一致，否则差异不是代码造成的：
+Both recordings (before/after) must see identical downstream behavior; otherwise differences are not caused by the code:
 
-- **HTTP 下游**：启动本地 stub（WireMock / 项目已有替身 / `ExternalPricingServer` 这类固定返回服务）。端口、mapping、返回体都固定；记录本次 stub 版本。若直接调真实第三方，改为先录 stub 再跑。
-- **MQ**：本地 broker 或项目内的 embedded broker；每次录制前清空队列/topic（或用唯一 vhost / 重建容器），避免上一轮残留消息被消费。
-- **应用配置**：通过环境变量或 profile 把下游地址指向本地，不要改业务代码；把用到的配置写进 `parity-tests/README.md` 或运行参数记录。
+- **HTTP downstream**: start a local stub (WireMock / an existing test double in the project / a fixed-response service like `ExternalPricingServer`). Pin the port, mappings, and response bodies; record the stub version used. If the app currently calls a real third party, capture a stub first and then run.
+- **MQ**: a local broker or an embedded broker in the project; purge queues/topics before each recording (or use a unique vhost / rebuild the container) so leftover messages from a previous run are not consumed.
+- **Application configuration**: point downstream addresses at localhost via environment variables or a profile — do not change business code; record the configuration used in `parity-tests/README.md` or the run parameters.
 
-## 第 4 步：挂 Tape agent 启动并跑测试
+## Step 4: Launch with the Tape agent and run the tests
 
 ```bash
 TAPE_VERIFY_REQUIRE=http-server scripts/run_with_tape.sh \
@@ -94,62 +94,62 @@ TAPE_VERIFY_REQUIRE=http-server scripts/run_with_tape.sh \
   -- --spring.profiles.active=local
 ```
 
-脚本做的事情：清理同名 run → 拼 `-Dtape.dir/run` 与 `-javaagent` 启动 → 等就绪 → 逐条执行用例（每条带 `X-Tape-Trace-Id`）→ SIGTERM 优雅停机（写入 `manifest.finished`）→ 调用 `verify_run.py` 校验。
+What the script does: delete any existing run with the same name → assemble `-Dtape.dir/run` and `-javaagent` and launch → wait until ready → execute the cases one by one (each carrying `X-Tape-Trace-Id`) → graceful shutdown via SIGTERM (writes `manifest.finished`) → run `verify_run.py`.
 
-- 需要校验出站/MQ 埋点是否生效时，加环境变量：`TAPE_VERIFY_REQUIRE=http-server,http-client,message`（该类事件为 0 会直接失败）
-- 应用不是 `java -jar` 而是 `mvn spring-boot:run` / WAR 时，手动拼命令：`-Dtape.dir`、`-Dtape.run` 放 `-javaagent` **之前**，其余步骤照旧（先起应用，再 `python3 scripts/run_cases.py ...`，最后 `kill -TERM`）
-- agent 参数可用 `--config parity-tests/tape.properties` 传入；**健康检查路径会被当成普通请求录制**（带随机 traceId），务必用 `excludePaths=^/actuator(/.*)?$` 把它排除，且健康检查不要打业务接口。`verify_run.py` 会对"存在不属于任何用例的请求文件"给出 warning，检查并消除这类噪音后再交付
+- To assert that outbound/MQ instrumentation is active, add environment variables: `TAPE_VERIFY_REQUIRE=http-server,http-client,message` (fails immediately if any of those event types has a count of 0)
+- If the app is launched via `mvn spring-boot:run` or a WAR rather than `java -jar`, assemble the command manually: put `-Dtape.dir` and `-Dtape.run` **before** `-javaagent`, then follow the same sequence (start the app, run `python3 scripts/run_cases.py ...`, stop with `kill -TERM`)
+- Agent options can be passed via `--config parity-tests/tape.properties`. **The health-check path is recorded like any other request** (with a random traceId) unless excluded, so always exclude it with `excludePaths=^/actuator(/.*)?$`, and never point the health check at a business endpoint. `verify_run.py` emits a warning when request files exist that do not belong to any case; investigate and eliminate that noise before delivery.
 
-产物（`recordings/before/`）：
+Artifacts (`recordings/before/`):
 
 ```
-manifest.json            状态、配置、各类别计数、requestFiles、backgroundEvents
-requests/*.json          每个 HTTP 请求一个格式化 JSON：request / response / events[]
-background.json          无入站 trace 的事件（启动初始化、MQ 消费者线程等）
-blobs/<sha256>.bin       超过 maxInlineBytes 的大 body 原文
+manifest.json            status, configuration, per-category counts, requestFiles, backgroundEvents
+requests/*.json          one formatted JSON per HTTP request: request / response / events[]
+background.json          events without an inbound trace (startup init, MQ consumer threads, etc.)
+blobs/<sha256>.bin       raw bodies larger than maxInlineBytes
 ```
 
-## 第 5 步：校验完整性 + 能力预检（关键）
+## Step 5: Verify completeness + capability preflight (critical)
 
-`run_with_tape.sh` 会自动跑 `verify_run.py`，必须看到 `verification passed`。它检查 manifest 状态、每个 HTTP 用例都有对应请求文件、results 无失败、必需类别计数 > 0。
+`run_with_tape.sh` runs `verify_run.py` automatically; you must see `verification passed`. It checks the manifest status, that every HTTP case has a matching request file, that results contain no failures, and that required categories have counts > 0.
 
-然后做**能力预检**，读 `manifest.json` 与 `requests/*.json`：
+Then run the **capability preflight** by inspecting `manifest.json` and `requests/*.json`:
 
-| 现象 | 含义 | 处理 |
+| Symptom | Meaning | Action |
 | --- | --- | --- |
-| `counts.http-server` 少于 HTTP 用例数 | 有请求没被录到 | 该入口不经过 Spring MVC `DispatcherServlet`（Camel servlet/jetty/netty/platform-http），需按 `references/tape-coverage.md` 补埋点 |
-| `counts.http-client` 为 0 但代码确实调了下游 | Camel HTTP 组件（Apache HttpClient）未被现有埋点覆盖 | 补 `camel-http` / Apache HttpClient 埋点，或改用能落到 `ClientHttpRequest` 的客户端 |
-| `counts.message` 为 0 但用例触发了 MQ | Camel JMS / ActiveMQ 不在内置消息埋点内 | 补 Camel JMS producer 埋点，或在 Camel 路由里用 `TapeRuntime.recordMessage` 自定义接入 |
-| `background.json` 很大 | 启动 SQL、定时任务、MQ 消费者事件 | 正常；MQ 触发的消费链路没有入站 trace，只能落在 background.json，需在报告里说明 |
-| manifest `status` 仍是 `running` | 进程被 kill 或没走 shutdown hook | 用 `run_with_tape.sh` 的 SIGTERM 停止；不要 `kill -9` |
+| `counts.http-server` < number of HTTP cases | Some requests were not recorded | The entry point does not go through Spring MVC `DispatcherServlet` (Camel servlet/jetty/netty/platform-http); add instrumentation per `references/tape-coverage.md` |
+| `counts.http-client` is 0 although the code calls downstream services | Camel HTTP components (Apache HttpClient) are not covered by existing instrumentation | Add `camel-http` / Apache HttpClient instrumentation, or switch to a client that routes through `ClientHttpRequest` |
+| `counts.message` is 0 although cases trigger MQ | Camel JMS / ActiveMQ is not covered by built-in message instrumentation | Add Camel JMS producer instrumentation, or call `TapeRuntime.recordMessage` from the Camel route |
+| `background.json` is large | Startup SQL, scheduled jobs, MQ consumer events | Normal; MQ-triggered consumption chains have no inbound trace and can only land in background.json — explain this in the report |
+| manifest `status` is still `running` | The process was killed or the shutdown hook did not run | Stop via `run_with_tape.sh`'s SIGTERM; never `kill -9` |
 
-**任何一类计数异常时，不要直接交付基线**——先按 `references/tape-coverage.md` 修埋点或告知用户当前覆盖缺口，否则两次录制的"一致"可能只是两边都没录到。
+**If any category count looks wrong, do not deliver the baseline.** Fix the instrumentation per `references/tape-coverage.md` or tell the user about the coverage gap; otherwise "identical" before and after may simply mean both sides recorded nothing.
 
-## 第 6 步：交付与照做
+## Step 6: Deliver and reproduce
 
-1. 将 `recordings/before/`、`parity-tests/`（inventory、cases、stub mapping、运行说明）交给用户/版本库
-2. 迁移到 MVC 后，用**完全相同的 cases、stub、MQ 初始状态**执行第 3–5 步，run 名 `after`
-3. 对比：运行 `python3 scripts/compare_runs.py --before recordings/before --after recordings/after --cases parity-tests/cases/all.json --config parity-tests/compare.json --out parity-tests/qa/compare-report.md --json-out parity-tests/qa/compare-report.json`（Tape 只录制，对比由脚本完成：按 `traceId` 配对，比较 `request`/`response` 与 `events`，输出报告与退出码）；`background.json` 单独核对。评审标准见 `references/qa-review.md`
+1. Hand `recordings/before/` and `parity-tests/` (inventory, cases, stub mappings, run instructions) to the user / version control
+2. After migrating to MVC, run Steps 3–5 with the **exact same cases, stubs, and initial MQ state**, using run name `after`
+3. Compare: `python3 scripts/compare_runs.py --before recordings/before --after recordings/after --cases parity-tests/cases/all.json --config parity-tests/compare.json --out parity-tests/qa/compare-report.md --json-out parity-tests/qa/compare-report.json` (Tape only records; comparison is done by the script, which pairs requests by `traceId`, compares `request`/`response` and `events`, and emits a report plus exit code); check `background.json` separately. Review criteria are in `references/qa-review.md`.
 
-## 脚本速查
+## Script quick reference
 
-| 脚本 | 作用 |
+| Script | Purpose |
 | --- | --- |
-| `scripts/scan_routes.py` | 扫描 Java/XML 生成 `api-inventory.json`（尽力而为，需人工补全） |
-| `scripts/generate_cases.py` | 根据 inventory + 源码（DTO 字段、seed、状态码、鉴权注解）生成 `cases/all.json` 用例骨架 |
-| `scripts/run_cases.py` | 顺序执行用例；HTTP 带 trace header；支持 `setup`/`settleMs`/`trigger`；`disabled: true` 的用例跳过并记为 skipped；输出 results.json |
-| `scripts/run_with_tape.sh` | 启动 → 等就绪 → 跑用例 → 优雅停止 → 校验，一步完成 |
-| `scripts/verify_run.py` | 校验 run 完整性、用例覆盖率、类别计数 |
-| `scripts/scaffold_stubs.py` | 根据 inventory 下游清单生成 WireMock mapping 草稿、docker-compose、reset.sh 与 MQ 清单 |
-| `scripts/compare_runs.py` | 对比 before/after 两个 run（按 traceId 配对、归一化动态值），输出 Markdown/JSON 报告；退出码 0/1/2 |
+| `scripts/scan_routes.py` | Scan Java/XML to produce `api-inventory.json` (best effort; manual completion required) |
+| `scripts/generate_cases.py` | Generate the `cases/all.json` skeleton from the inventory + source (DTO fields, seed, status codes, authorization annotations) |
+| `scripts/run_cases.py` | Execute cases sequentially; sends the trace header for HTTP; supports `setup`/`settleMs`/`trigger`; skips cases with `disabled: true` and records them as skipped; writes results.json |
+| `scripts/run_with_tape.sh` | Launch → wait until ready → run cases → graceful stop → verify, all in one command |
+| `scripts/verify_run.py` | Verify run integrity, case coverage, and category counts |
+| `scripts/scaffold_stubs.py` | Generate WireMock mapping drafts, docker-compose, reset.sh, and an MQ inventory from the inventory's downstream list |
+| `scripts/compare_runs.py` | Compare before/after runs (pair by traceId, normalize dynamic values) and output Markdown/JSON reports; exit codes 0/1/2 |
 
-所有脚本只依赖 Python 3 标准库与 bash，无第三方包。
+All scripts depend only on the Python 3 standard library and bash; no third-party packages.
 
-## 常见问题
+## Troubleshooting
 
-- **端口被占**：先确认没有旧进程，`--port` 换一个空闲端口，并同步改 `--base-url` 与用例里的路径前缀（用例用相对 `path` 则无需改）
-- **启动超时**：看 `recordings/<run>.app.log`；确认 `--health` URL 可用（返回 200 即可）；Spring Boot 应用建议 `management.endpoints.web.exposure.include=health`
-- **用例 401**：先在 `--header 'Authorization: Bearer ...'` 或 cases 的 `headers` 里补鉴权；脱敏头在录制里会是 `<redacted>`，这是预期
-- **生成的 happy 用例 404/400**：seed 数据与生成时推断的不一致，改 `path`/`body` 里的值；不要改 `id`
-- **用例之间互相影响**：调整 cases 顺序或使用 `setup` 重置；重复录制前重置数据库/文件/MQ
-- **请求文件里 trace 对不上用例**：确认应用没有覆盖/丢弃 `X-Tape-Trace-Id` 头，且用例 `id` 未被改动
+- **Port already in use**: check for stale processes first, switch `--port` to a free port, and update `--base-url` and any path prefixes in cases accordingly (relative `path` values need no change)
+- **Startup timeout**: check `recordings/<run>.app.log`; confirm the `--health` URL responds (any 200 works); for Spring Boot apps consider `management.endpoints.web.exposure.include=health`
+- **Cases return 401**: add authentication via `--header 'Authorization: Bearer ...'` or the `headers` field in cases; redacted headers appear as `<redacted>` in recordings, which is expected
+- **Generated happy cases return 404/400**: the seed data differs from what was inferred at generation time; fix the values in `path`/`body` — never change `id`
+- **Cases interfere with each other**: reorder cases or use `setup` to reset state; reset database/files/MQ before re-recording
+- **Trace in request files does not match any case**: confirm the application does not override or drop the `X-Tape-Trace-Id` header, and that case `id`s were not modified

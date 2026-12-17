@@ -15,7 +15,7 @@
   <artifactId>mvc-parity-slice</artifactId>
   <version>1.0.0</version>
   <name>mvc-parity-slice</name>
-  <description>RestOrderRoute 的 MVC 对照切片，用于行为一致性回放</description>
+  <description>MVC counterpart slice of RestOrderRoute, used for behavior parity replay</description>
 
   <properties>
     <java.version>17</java.version>

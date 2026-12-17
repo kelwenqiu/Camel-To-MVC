@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 通知出口。真实项目里是邮件 / 短信 / IM，这里只落日志，便于测试断言。
+ * Notification outbound. In real projects this is email / SMS / IM; here it only logs, for easy test assertions.
  */
 @Service
 public class NotificationService {

@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
-"""从 Camel DSL 生成 Spring MVC 骨架代码，把机械劳动固化成脚本。
+"""Generate Spring MVC skeleton code from Camel DSL, turning mechanical work into a script.
 
-    python3 tools/camel_scaffold.py --repo <camel 工程> --package com.acme.mvc \
+    python3 tools/camel_scaffold.py --repo <camel project> --package com.acme.mvc \
         --out .camel-migration/scaffold
 
-做什么（三层边界，与 references/camel-mvc-mapping.json 的风险等级对应）：
+What it does (three tiers, aligned with the risk levels in references/camel-mvc-mapping.json):
 
-  L1 骨架层（100% 脚本化）
-      包结构、@RestController/@RequestController、@RouteRef、方法签名与顺序、
-      import、构造器注入、route -> 方法调用图、mapping.json / review.json 初稿。
+  L1 skeleton tier (100% scripted)
+      Package layout, @RestController/@RequestController, @RouteRef, method signatures and ordering,
+      imports, constructor injection, route -> method call graph, mapping.json / review.json drafts.
 
-  L2 确定性映射层（脚本 + 规则表，约 77% 调用点）
-      rest().get() -> @GetMapping；to("bean:x?method=m") -> x.m(...)；
-      to("direct:y") -> service 方法调用；setHeader/setBody -> 局部变量；
-      choice/when/otherwise -> if/else；doTry/doCatch/doFinally -> try/catch/finally；
-      onException -> @ExceptionHandler；log -> log.info；marshal().json() -> ObjectMapper。
+  L2 deterministic mapping tier (script + rule table, ~77% of call sites)
+      rest().get() -> @GetMapping; to("bean:x?method=m") -> x.m(...);
+      to("direct:y") -> service method call; setHeader/setBody -> local variables;
+      choice/when/otherwise -> if/else; doTry/doCatch/doFinally -> try/catch/finally;
+      onException -> @ExceptionHandler; log -> log.info; marshal().json() -> ObjectMapper.
 
-  L3 语义层（脚本不猜，一律 TODO + 登记）
+  L3 semantic tier (the script never guesses; always TODO + registration)
       aggregate / loadBalance / resequence / multicast / recipientList / wireTap /
       enrich / onCompletion / threads / throttle / transacted / idempotentConsumer /
-      非 direct 端点（jms/kafka/file/timer/quartz/sql/http）……
-      每处 TODO 带映射规则 token、风险等级、落点提示，写进 scaffold.json。
+      non-direct endpoints (jms/kafka/file/timer/quartz/sql/http) ...
+      Every TODO carries the mapping-rule token, risk level, and target hint, and is recorded in scaffold.json.
 
-脚本生成 ≠ 行为一致。产物只保证「结构对、编译过、语义缺口全部显式」，
-行为一致性仍然只能由 camel_parity.py 的录制/回放/比对证明。
+Script generation != behavior parity. The output only guarantees "structurally correct, compiles, all semantic gaps explicit";
+behavior parity can still only be proven by camel_parity.py's record/replay/diff.
 
-退出码：0 正常；1 参数或文件错误；2 存在映射表未收录的 step 或 XML 解析降级。
+Exit codes: 0 success; 1 bad arguments or files; 2 unmapped steps or degraded XML parsing.
 """
 from __future__ import annotations
 
@@ -45,14 +45,14 @@ from camel_inventory import DEFAULT_MAPPING, strip_java_comments  # noqa: E402
 
 REST_VERBS = {"get", "post", "put", "delete", "patch", "head", "options"}
 
-# 会开启一个块的 DSL 方法。.end() 弹出一层。
+# DSL methods that open a block. .end() closes one level.
 PUSH = {
     "choice", "when", "otherwise", "filter", "split", "multicast", "recipientList",
     "loop", "onCompletion", "doTry", "doCatch", "doFinally", "aggregate", "loadBalance",
     "resequence", "idempotentConsumer", "transacted", "threads", "throttle", "batch",
     "onException", "interceptFrom", "intercept", "saga", "circuitBreaker", "policy",
 }
-# 遇到这些要先弹出同类容器，否则 when/otherwise 会嵌套错
+# These require popping a sibling container first; otherwise when/otherwise nest incorrectly
 AUTO_POP = {
     "when": {"when", "otherwise"},
     "otherwise": {"when", "otherwise"},
@@ -89,21 +89,21 @@ XML_BLOCK_TAGS = {"choice", "when", "otherwise", "filter", "split", "aggregate",
                   "idempotentConsumer", "resequence", "batch", "onException", "saga",
                   "circuitBreaker", "policy", "threads", "interceptFrom", "intercept"}
 
-# Camel 内部 header，不应作为 HTTP 响应头外泄
+# Camel internal headers that must not leak as HTTP response headers
 CAMEL_INTERNAL_PREFIX = "Camel"
 
 
 # --------------------------------------------------------------------------
-# 基础工具
+# Utilities
 # --------------------------------------------------------------------------
 def line_of(text: str, pos: int) -> int:
     return text.count("\n", 0, pos) + 1
 
 
 def unquote(s: str) -> str:
-    """取 Java 字符串字面量的值；跨行写成 "a" + "b" 的先拼成一个。"""
+    """Return the value of a Java string literal; concatenations like "a" + "b" are joined first."""
     s = s.strip()
-    # 源码里长 URI 常被拆成 "..." + "..."，不归一的话值里会带上 ` + "` 片段
+    # Long URIs in source are often split as "..." + "..."; without normalization the value includes stray ` + "` fragments
     parts = [p.strip() for p in re.split(r'"\s*\+\s*"', s)]
     if len(parts) > 1:
         s = '"' + "".join(
@@ -152,7 +152,7 @@ def sanitize_ident(name: str) -> str:
 
 
 def mask_strings(text: str) -> str:
-    """把字符串/字符字面量的内容换成等长空白，索引保持不变，便于安全扫描结构。"""
+    """Replace string/char literal contents with equal-length spaces so indices stay stable for safe structural scanning."""
     out = list(text)
     i, n = 0, len(text)
     while i < n:
@@ -194,9 +194,9 @@ def mask_strings(text: str) -> str:
 
 
 def read_balanced(text: str, i: int) -> Tuple[str, int]:
-    """i 指向 '(' / '[' / '{'。返回 (括号内文本, 配对右括号之后的下标)。"""
+    """i points at '(' / '[' / '{'. Returns (text inside brackets, index after the matching closing bracket)."""
     if i >= len(text) or text[i] not in "([{":
-        raise ValueError("read_balanced: 位置不是开括号")
+        raise ValueError("read_balanced: position is not an opening bracket")
     depth = 0
     out: List[str] = []
     n = len(text)
@@ -241,7 +241,7 @@ def read_balanced(text: str, i: int) -> Tuple[str, int]:
             continue
         out.append(c)
         i += 1
-    raise ValueError("read_balanced: 括号不闭合")
+    raise ValueError("read_balanced: unclosed bracket")
 
 
 def split_args(s: str) -> List[str]:
@@ -365,12 +365,12 @@ class ProcessorInfo:
     package: str
     bean_name: str
     imports: List[str]
-    body: str                 # process(Exchange) 的方法体原文
+    body: str                 # Original process(Exchange) method body
     body_line: int
     source: str
-    members: str = ""         # 类级常量/字段/辅助方法原文（process 之外的部分）
-    # 分析结果
-    params: List[Tuple[str, str, str]] = field(default_factory=list)  # (类型, 名称, 来源)
+    members: str = ""         # Original class-level constants/fields/helper methods (outside process)
+    # Analysis results
+    params: List[Tuple[str, str, str]] = field(default_factory=list)  # (type, name, source)
     write_body: bool = False
     write_headers: List[str] = field(default_factory=list)
     unresolved: List[str] = field(default_factory=list)
@@ -380,7 +380,7 @@ class ProcessorInfo:
 
 
 # --------------------------------------------------------------------------
-# 映射规则
+# Mapping rules
 # --------------------------------------------------------------------------
 class Rules:
     def __init__(self, mapping: dict):
@@ -405,7 +405,7 @@ class Rules:
 
 
 # --------------------------------------------------------------------------
-# Java DSL 解析
+# Java DSL parsing
 # --------------------------------------------------------------------------
 @dataclass
 class Chain:
@@ -466,10 +466,10 @@ DATAFORMAT_METHODS = {"json", "jaxb", "xml", "csv", "base64", "gzipDeflater", "s
 
 
 def fold_dataformat(steps: List[Step]) -> List[Step]:
-    """把 .marshal().json() 折成一步：marshal 的 args 带上数据格式名。
+    """Fold .marshal().json() into one step: marshal's args carry the data format name.
 
-    Java DSL 里 marshal/unmarshal 本身无参，数据格式是紧随其后的另一个方法调用，
-    解析出来是平级两步。不折叠会生成两条互相独立的 TODO，掩盖真实语义。
+    In the Java DSL, marshal/unmarshal take no arguments; the data format is the next method call,
+    which parses as a separate sibling step. Without folding, two independent TODOs are generated, masking the real semantics.
     """
     out: List[Step] = []
     i = 0
@@ -488,10 +488,10 @@ def fold_dataformat(steps: List[Step]) -> List[Step]:
 
 
 def group_try_family(steps: List[Step]) -> List[Step]:
-    """把平级的 doTry / doCatch / doFinally 归成 doTry 的 children。
+    """Group sibling doTry / doCatch / doFinally steps as children of doTry.
 
-    Java DSL 里它们是链上的平级调用（靠 .end() 收口），解析出来不是父子关系。
-    不归组会生成裸 try 或孤立的 catch，编译不过。
+    In the Java DSL these are sibling chain calls (closed by .end()), so they do not parse as parent/child.
+    Without grouping, the generated code has a bare try or an orphan catch and does not compile.
     """
     out: List[Step] = []
     i = 0
@@ -589,7 +589,7 @@ def parse_java_file(text: str, rel: str) -> Tuple[List[Route], List[GlobalChain]
             comp = uri.split(":", 1)[0] if ":" in uri else "unknown"
             http = None
             if comp == "rest":
-                # from("rest:get:/orders/{id}") 形态
+                # form: from("rest:get:/orders/{id}")
                 m = re.match(r"rest:([a-z]+):(.*)$", uri)
                 if m:
                     http = (m.group(1), m.group(2) or "/")
@@ -609,7 +609,7 @@ def parse_java_file(text: str, rel: str) -> Tuple[List[Route], List[GlobalChain]
 
 
 # --------------------------------------------------------------------------
-# XML DSL 解析
+# XML DSL parsing
 # --------------------------------------------------------------------------
 @dataclass
 class XNode:
@@ -658,7 +658,7 @@ def fqcn_to_class(t: str) -> str:
 
 
 def xml_child_expr(node: XNode) -> str:
-    """把 <setBody><header>id</header></setBody> 归一成 header("id") 形态。"""
+    """Normalize <setBody><header>id</header></setBody> into a header("id") expression."""
     if not node.children:
         txt = node.text.strip()
         if not txt:
@@ -791,7 +791,7 @@ def parse_xml_file(text: str, rel: str) -> Tuple[List[Route], List[GlobalChain]]
 
 
 # --------------------------------------------------------------------------
-# Bean / Processor 索引
+# Bean / Processor indexes
 # --------------------------------------------------------------------------
 CLASS_RE = re.compile(
     r"(?:@(?P<ann>Component|Service|Repository|Controller|RestController)\s*"
@@ -852,7 +852,7 @@ def index_beans(repo: Path, files: List[Path]) -> Dict[str, BeanInfo]:
 
 
 def index_types(repo: Path, files: List[Path]) -> Dict[str, str]:
-    """简单类名 -> 全限定名。用于给 cast / @RequestBody 补 import。"""
+    """Simple class name -> fully qualified name. Used to add imports for casts / @RequestBody."""
     out: Dict[str, str] = {}
     for p in files:
         raw = p.read_text(encoding="utf-8", errors="replace")
@@ -865,12 +865,12 @@ def index_types(repo: Path, files: List[Path]) -> Dict[str, str]:
 
 
 def extract_members(text: str, process_pos: int) -> str:
-    """取 process(Exchange) 之外的类级成员：常量、字段、辅助方法。
+    """Extract class-level members outside process(Exchange): constants, fields, helper methods.
 
-    Processor 里的 private static final 常量被方法体引用（OrderValidator.LIMIT），
-    只搬方法体会编译不过。
+    Constants like private static final in a Processor may be referenced by the method body (OrderValidator.LIMIT);
+    moving only the method body would fail to compile.
     """
-    # 类体范围：从 class 声明的 { 到文件末尾最后一个 }
+    # Class body range: from the { of the class declaration to the last } in the file
     cm = CLASS_RE.search(text)
     if not cm:
         return ""
@@ -878,7 +878,7 @@ def extract_members(text: str, process_pos: int) -> str:
         cls_body, _ = read_balanced(text, text.index("{", cm.end() - 1))
     except (ValueError, IndexError):
         return ""
-    # 去掉 process 方法本身
+    # Remove the process method itself
     out: List[str] = []
     i = 0
     while i < len(cls_body):
@@ -896,7 +896,7 @@ def extract_members(text: str, process_pos: int) -> str:
             break
         i = nxt
     cleaned = "".join(out)
-    # Processor 接口已经不存在，@Override / @SuppressWarnings 会编译不过
+    # The Processor interface no longer exists; @Override / @SuppressWarnings would fail to compile
     cleaned = re.sub(r"^\s*@Override\s*\n", "", cleaned, flags=re.M)
     cleaned = re.sub(r"^\s*@SuppressWarnings\s*\([^)]*\)\s*\n", "", cleaned, flags=re.M)
     return cleaned.strip("\n")
@@ -923,7 +923,7 @@ def index_processors(repo: Path, files: List[Path]) -> Dict[str, ProcessorInfo]:
         bean_name = unquote(name_attr) if name_attr else lower_camel(cls)
         pkg_m = PACKAGE_RE.search(text)
         pkg = pkg_m.group(1) if pkg_m else ""
-        # 取 process 方法体：从 { 之后到配对的 }
+        # Extract the process method body: from after { to the matching }
         try:
             body, _ = read_balanced(text, pm.end() - 1)
         except ValueError:
@@ -953,7 +953,7 @@ def analyze_processor(info: ProcessorInfo) -> None:
     body = info.body
     ex = "exchange"
     m = PROCESS_METHOD_RE.search("public void process(Exchange exchange) {")
-    # 参数列表：body / header 读
+    # Parameter list: body / header reads
     params: List[Tuple[str, str, str]] = []
     seen = set()
 
@@ -981,7 +981,7 @@ def analyze_processor(info: ProcessorInfo) -> None:
         params.append((typ, pname, f'getHeader("{hname}")'))
         seen.add(pname)
 
-    # 参数名不能和方法体里的局部变量撞名，否则改写后会出现 `Object id = id;`
+    # Parameter names must not collide with local variables in the body, or rewriting yields `Object id = id;`
     local_vars = set(re.findall(r"\b(?:final\s+)?[\w.<>,\[\]\s]+?\s+(\w+)\s*=",
                                 body))
     local_vars |= set(re.findall(r"for\s*\(\s*(?:final\s+)?[\w.<>,\[\]\s]+?\s+(\w+)\s*:",
@@ -1010,7 +1010,7 @@ def analyze_processor(info: ProcessorInfo) -> None:
         headers.append(unquote(mm.group(1)))
     info.write_headers = list(OrderedDict.fromkeys(headers))
 
-    # 未覆盖的 Exchange API
+    # Unsupported Exchange APIs
     unresolved = []
     for mm in re.finditer(r"\b(\w+)\.(getIn|getOut|getMessage|getProperty|setProperty|"
                           r"getContext|getExchangeId|getPattern|getException|getUnitOfWork)\b",
@@ -1033,13 +1033,13 @@ def analyze_processor(info: ProcessorInfo) -> None:
 
 
 def rewrite_processor_body(info: ProcessorInfo) -> Tuple[str, List[str]]:
-    """把 process(Exchange) 的方法体机械改写成普通方法体。
+    """Mechanically rewrite the process(Exchange) method body into a plain method body.
 
-    返回 (新方法体, 未能改写的语句列表)。
-    做法：先按「exchange.getIn().<op>(...)」定位每个调用点，
-    读操作（getBody/getHeader）替换成参数名，写操作（setBody/setHeader）
-    连同前面的 `变量.` 与后面的 `;` 整条语句一起替换。
-    覆盖不到的 Exchange API 整条语句换成 TODO 抛错，绝不静默丢逻辑。
+    Returns (new method body, list of statements that could not be rewritten).
+    Approach: locate each call site matching "exchange.getIn().<op>(...)";
+    read operations (getBody/getHeader) become parameter names; write operations (setBody/setHeader)
+    replace the whole statement including the leading `var.` and trailing `;`.
+    Any unsupported Exchange API statement is replaced by a TODO that throws — logic is never silently dropped.
     """
     body = info.body
     out: List[str] = []
@@ -1060,10 +1060,10 @@ def rewrite_processor_body(info: ProcessorInfo) -> Tuple[str, List[str]]:
         return info.param_rename.get(orig, orig)
 
     def rewrite_expr(expr: str) -> str:
-        """表达式内部可能还嵌着读调用，递归替换掉。
+        """Replace read calls nested inside the expression recursively.
 
-        setHeader("orderId", "CSV-" + exchange.getIn().getHeader("CamelFileName"))
-        里第二个参数本身就是一个读调用，只替换外层会漏掉。
+        In setHeader("orderId", "CSV-" + exchange.getIn().getHeader("CamelFileName"))
+        the second argument is itself a read call; replacing only the outer call would miss it.
         """
         out: List[str] = []
         pos = 0
@@ -1115,8 +1115,8 @@ def rewrite_processor_body(info: ProcessorInfo) -> Tuple[str, List[str]]:
             unresolved.append(stmt)
             out.append(body[i:stmt_start])
             out.append(
-                "        // TODO(L3) Processor 里未覆盖的 Exchange API，脚本不猜语义\n"
-                f"        //      原语句: {stmt[:160]}\n"
+                "        // TODO(L3) Unsupported Exchange API in Processor; the script never guesses semantics\n"
+                f"        //      original statement: {stmt[:160]}\n"
                 "        if (ScaffoldTodoException.enabled()) {\n"
                 f"            throw new ScaffoldTodoException({jstr(info.class_name + ': ' + stmt[:80])});\n"
                 "        }\n"
@@ -1128,7 +1128,7 @@ def rewrite_processor_body(info: ProcessorInfo) -> Tuple[str, List[str]]:
         var = m.group("var")
         is_write = op in ("setBody", "setHeader")
 
-        # 调用起点：写操作要把前面的 `变量.` 一起吃掉
+        # Call start: write operations consume the leading `var.` as well
         start = m.start()
         if is_write and var:
             start = m.start("var")
@@ -1150,11 +1150,11 @@ def rewrite_processor_body(info: ProcessorInfo) -> Tuple[str, List[str]]:
             unresolved.append(" ".join(body[start:nxt].split()))
             out.append(
                 "if (ScaffoldTodoException.enabled()) { "
-                f'throw new ScaffoldTodoException({jstr("setHeader 参数不足")}); }}'
+                f'throw new ScaffoldTodoException({jstr("setHeader has too few arguments")}); }}'
             )
             i = nxt
             continue
-        # 吃掉紧随其后的分号；不吞掉同一行后面的其它内容（可能还有读操作要处理）
+        # Consume the trailing semicolon only; do not swallow later content on the same line (more reads may follow)
         j = nxt
         while j < n and body[j] in " \t":
             j += 1
@@ -1167,7 +1167,7 @@ def rewrite_processor_body(info: ProcessorInfo) -> Tuple[str, List[str]]:
 
 
 # --------------------------------------------------------------------------
-# 代码生成上下文
+# Code-generation context
 # --------------------------------------------------------------------------
 class Gen:
     def __init__(self, rules: Rules, beans: Dict[str, BeanInfo],
@@ -1177,21 +1177,21 @@ class Gen:
         self.beans = beans
         self.processors = processors
         self.types = types or {}
-        self.used_types: set = set()      # 生成过程中引用到的简单类名
+        self.used_types: set = set()      # Simple class names referenced during generation
         self.todos: List[dict] = []
         self.unknown: List[dict] = []
         self.stats = Counter()
         self.notes: List[str] = []
-        self.dry = False          # 第一遍只收集依赖，不记 TODO / 统计
+        self.dry = False          # First pass only collects dependencies; no TODOs / stats
         self._route_index: Dict[str, Tuple[str, str]] = {}   # uri -> (class, method)
-        self.self_class = ""      # 当前生成的类名，用于识别自调用
-        self.route_props: Dict[str, bool] = {}   # uri -> 是否需要 props 参数
+        self.self_class = ""      # Name of the class being generated, for self-call detection
+        self.route_props: Dict[str, bool] = {}   # uri -> whether a props parameter is required
 
-    # ---- TODO / 统计 ----
+    # ---- TODO / stats ----
     def todo(self, route: Optional[Route], step: Step, reason: str,
              kind: Optional[str] = None, ind: str = "", token: Optional[str] = None) -> str:
-        # token 允许覆盖 step.name：marshal(gzipDeflater) 该按 gzipDeflater 查规则，
-        # 否则落点提示会是通用的 marshal 语义，掩盖真实差异（压缩级别、换行策略）
+        # token may override step.name: marshal(gzipDeflater) must be looked up as gzipDeflater,
+        # otherwise the target hint would be the generic marshal semantics, masking real differences (compression level, line-ending policy)
         lookup = token or step.name
         entry = self.rules.lookup(lookup, kind)
         if entry is None:
@@ -1199,7 +1199,7 @@ class Gen:
                 self.unknown.append({"token": lookup, "file": route.file if route else "",
                                      "line": step.line,
                                      "routeId": route.route_id if route else ""})
-            risk, spring, rule, camel = "?", "映射表未收录，需先补 references/camel-mvc-mapping.json", "", ""
+            risk, spring, rule, camel = "?", "Not in the mapping table; add it to references/camel-mvc-mapping.json first", "", ""
         else:
             risk, spring, rule, camel = entry["risk"], entry["spring"], entry["rule"], entry["camel"]
         rid = route.route_id if route else "(global)"
@@ -1220,12 +1220,12 @@ class Gen:
             self.stats["l3"] += 1
         arg_repr = ", ".join(step.args)[:120]
         lines = [
-            f"// TODO(L3) [{lookup}] risk={risk}  原 DSL: .{step.name}({arg_repr})",
-            f"//   落点: {spring}",
-            f"//   规则: {rule}",
-            f"//   原因: {reason}",
-            # 用运行时开关包住：直接 throw 会让后续语句在编译期变成 unreachable，
-            # 骨架就编译不过了。开关恒为 true，行为上仍然第一次回放就失败。
+            f"// TODO(L3) [{lookup}] risk={risk}  original DSL: .{step.name}({arg_repr})",
+            f"//   Target: {spring}",
+            f"//   Rule: {rule}",
+            f"//   Reason: {reason}",
+            # Wrap in a runtime switch: a bare throw would make following statements unreachable at compile time,
+            # breaking the skeleton. The switch is always true, so behavior still fails on the first replay.
             f"if (ScaffoldTodoException.enabled()) {{",
             f'    throw new ScaffoldTodoException({jstr(rid + ":" + step.name)});',
             f"}}",
@@ -1240,7 +1240,7 @@ class Gen:
         if msg not in self.notes:
             self.notes.append(msg)
 
-    # ---- 表达式 / 谓词 ----
+    # ---- Expressions / predicates ----
     def predicate(self, expr: str) -> Optional[str]:
         e = " ".join(expr.split())
         m = re.fullmatch(r'body\(\)\.isNull\(\)', e)
@@ -1296,7 +1296,7 @@ class Gen:
             return unquote(r)
         return None
 
-    # ---- 单步翻译 ----
+    # ---- Single-step translation ----
     def step_lines(self, route: Route, step: Step, ctx: Dict[str, Any], ind: str) -> List[str]:
         n = step.name
         a = step.args
@@ -1307,25 +1307,25 @@ class Gen:
 
         if n == "streamCaching":
             self.l2()
-            return [f"{ind}// streamCaching(): MVC 无等价物，改为按需流式读取；确认无副作用后删除"]
+            return [f"{ind}// streamCaching(): no MVC equivalent; read as a stream on demand, and remove after confirming no side effects"]
 
         if n == "setHeader" and len(a) >= 2:
             hname = self.header_name(a[0])
             if hname is None:
-                return [ind + self.todo(route, step, f"header 名无法静态解析: {a[0]}")]
+                return [ind + self.todo(route, step, f"header name cannot be resolved statically: {a[0]}")]
             val = self.value_expr(a[1])
             if val is None:
-                return [ind + self.todo(route, step, f"值表达式需人工翻译: {a[1]}")]
+                return [ind + self.todo(route, step, f"value expression requires manual translation: {a[1]}")]
             self.l2()
             return [f"{ind}headers.put({jstr(hname)}, {val});"]
 
         if n == "setProperty" and len(a) >= 2:
             pname = self.header_name(a[0])
             if pname is None:
-                return [ind + self.todo(route, step, f"property 名无法静态解析: {a[0]}")]
+                return [ind + self.todo(route, step, f"property name cannot be resolved statically: {a[0]}")]
             val = self.value_expr(a[1])
             if val is None:
-                return [ind + self.todo(route, step, f"值表达式需人工翻译: {a[1]}")]
+                return [ind + self.todo(route, step, f"value expression requires manual translation: {a[1]}")]
             ctx["props"] = True
             self.l2()
             return [f"{ind}props.put({jstr(pname)}, {val});"]
@@ -1333,7 +1333,7 @@ class Gen:
         if n == "setBody" and a:
             val = self.value_expr(a[0])
             if val is None:
-                return [ind + self.todo(route, step, f"值表达式需人工翻译: {a[0]}")]
+                return [ind + self.todo(route, step, f"value expression requires manual translation: {a[0]}")]
             self.l2()
             return [f"{ind}body = {val};"]
 
@@ -1354,7 +1354,7 @@ class Gen:
             msg = unquote(msg_arg)
             fmt, args, bad = self.render_log(msg)
             if bad:
-                return [ind + self.todo(route, step, f"日志模板含未覆盖表达式: {bad}")]
+                return [ind + self.todo(route, step, f"log template contains unsupported expression: {bad}")]
             self.l2()
             arglist = (", " + ", ".join(args)) if args else ""
             return [f'{ind}log.{level}({jstr(fmt)}{arglist});']
@@ -1364,11 +1364,11 @@ class Gen:
             if t in ("String", "java.lang.String"):
                 self.l2()
                 return [f"{ind}body = String.valueOf(body);"]
-            return [ind + self.todo(route, step, f"目标类型 {t} 的转换规则需人工确认")]
+            return [ind + self.todo(route, step, f"conversion rule for target type {t} requires manual confirmation")]
 
         if n in ("marshal", "unmarshal"):
-            # args[0] 是数据格式名：Java 由 fold_dataformat 折叠而来，
-            # XML 由 xml_step 从子节点归一而来。
+            # args[0] is the data format name: in Java it comes from fold_dataformat,
+            # in XML it is normalized from child nodes by xml_step.
             df = a[0] if a else ""
             if n == "marshal":
                 if df.startswith("json"):
@@ -1376,23 +1376,23 @@ class Gen:
                     ctx["objectMapper"] = True
                     return [f"{ind}body = ScaffoldJson.write(objectMapper, body);"]
                 return [ind + self.todo(route, step,
-                                        f"marshal 的数据格式 {df or '未识别'} 需人工映射",
+                                        f"marshal data format {df or 'unrecognized'} requires manual mapping",
                                         kind="dataformat", token=df or None)]
             return [ind + self.todo(route, step,
-                                    f"unmarshal({df or '未识别'}) 需要目标类型，脚本无法从 DSL 推断",
+                                    f"unmarshal({df or 'unrecognized'}) requires a target type, which the script cannot infer from the DSL",
                                     kind="dataformat", token=df or None)]
 
         if n in ("json", "jaxb", "xml", "csv", "base64", "gzipDeflater", "string", "zip",
                  "protobuf", "avro", "soap", "yaml") and not a:
-            return [ind + self.todo(route, step, "数据格式步骤未挂在 marshal/unmarshal 下，"
-                                             "需确认序列化方向与目标类型", kind="dataformat")]
+            return [ind + self.todo(route, step, "data format step is not attached to marshal/unmarshal; "
+                                             "confirm serialization direction and target type", kind="dataformat")]
 
         if n == "to" and len(a) == 1:
             uri = unquote(a[0])
             return self.to_lines(route, step, uri, ctx, ind)
 
         if n == "to" and len(a) > 1:
-            return [ind + self.todo(route, step, "多目标 to() 等价于 multicast，需确认串行/并行与聚合策略")]
+            return [ind + self.todo(route, step, "multi-target to() is equivalent to multicast; confirm serial/parallel execution and aggregation strategy")]
 
         if n == "process" and a:
             return self.process_lines(route, step, a[0], ctx, ind)
@@ -1403,7 +1403,7 @@ class Gen:
         if n == "filter":
             cond = self.predicate(a[0]) if a else None
             if cond is None:
-                return [ind + self.todo(route, step, f"filter 条件需人工翻译: {a[0] if a else ''}")]
+                return [ind + self.todo(route, step, f"filter condition requires manual translation: {a[0] if a else ''}")]
             self.l2()
             out = [f"{ind}if ({cond}) {{"]
             for c in step.children:
@@ -1415,30 +1415,30 @@ class Gen:
             return self.try_lines(route, step, ctx, ind)
 
         if n == "throwException" and a:
-            return [ind + self.todo(route, step, "throwException 需确认异常类型与消息")]
+            return [ind + self.todo(route, step, "throwException requires confirmation of exception type and message")]
 
         if n == "handled":
-            return []  # 由 onException 生成器处理
+            return []  # Handled by the onException generator
 
-        # 其余一律 L3
-        return [ind + self.todo(route, step, "块级/有状态 EIP，需按业务语义选型")]
+        # Everything else is L3
+        return [ind + self.todo(route, step, "block-level / stateful EIP; choose an implementation based on business semantics")]
 
     # ---- to() ----
     def to_lines(self, route: Route, step: Step, uri: str, ctx: Dict[str, Any],
                  ind: str) -> List[str]:
         if uri.startswith("{{"):
-            return [ind + self.todo(route, step, "端点 URI 是占位符，需先解析配置")]
+            return [ind + self.todo(route, step, "endpoint URI is a placeholder; resolve configuration first")]
         comp = uri.split(":", 1)[0]
         rest = uri.split(":", 1)[1] if ":" in uri else ""
 
         if comp in ("direct", "direct-vm", "vm", "seda"):
             target = self._route_index.get(uri)
             if target is None:
-                # 映射表里 direct 是有的，缺的是目标 route 的定义 —— 属于语义缺口，
-                # 按 direct 规则登记 TODO，不能算「映射表未收录」
+                # direct exists in the mapping table; what is missing is the target route definition — a semantic gap.
+                # Register the TODO using the direct rule rather than reporting "not in mapping table".
                 entry = self.rules.lookup(comp, "endpoint")
                 if entry is None:
-                    return [ind + self.todo(route, step, f"找不到 {uri} 对应的 route，无法生成调用")]
+                    return [ind + self.todo(route, step, f"no route found for {uri}; cannot generate the call")]
                 if not self.dry:
                     self.todos.append({
                         "routeId": route.route_id, "step": f"to({comp})", "args": [uri],
@@ -1446,24 +1446,24 @@ class Gen:
                         "ruleToken": self.rules.token_of(entry), "risk": entry["risk"],
                         "spring": entry["spring"], "rule": entry["rule"],
                         "camel": entry["camel"],
-                        "reason": f"找不到 {uri} 对应的 route 定义，无法生成调用",
+                        "reason": f"no route definition found for {uri}; cannot generate the call",
                     })
                     self.stats["l3"] += 1
                 return [ind + ln for ln in (
-                    f"// TODO(L3) [to:{comp}] risk={entry['risk']}  原 DSL: .to(\"{uri}\")",
-                    f"//   落点: {entry['spring']}",
-                    f"//   规则: {entry['rule']}",
-                    f"//   原因: 找不到 {uri} 对应的 route 定义，无法生成调用",
+                    f"// TODO(L3) [to:{comp}] risk={entry['risk']}  original DSL: .to(\"{uri}\")",
+                    f"//   Target: {entry['spring']}",
+                    f"//   Rule: {entry['rule']}",
+                    f"//   Reason: no route definition found for {uri}; cannot generate the call",
                     "if (ScaffoldTodoException.enabled()) {",
                     f'    throw new ScaffoldTodoException({jstr(route.route_id + ":to:" + uri)});',
                     "}",
                 )]
             cls, meth = target
             self.l2()
-            # 被调方是否带 props 参数，取决于它自己的 route 是否用 setProperty
+            # Whether the callee takes a props parameter depends on whether its own route uses setProperty
             need_props = self.route_props.get(uri, False)
             if need_props:
-                # 调用方自己没有 props 参数时传 null，由被调方方法体兜底成空 map
+                # Pass null when the caller has no props parameter; the callee falls back to an empty map
                 arg_tail = "body, headers, " + ("props" if ctx.get("props") else "null")
             else:
                 arg_tail = "body, headers"
@@ -1474,15 +1474,15 @@ class Gen:
                 call = f"{lower_camel(cls)}.{meth}({arg_tail})"
             if comp == "seda":
                 if not self.dry:
-                    self.note("seda: 异步语义丢失 —— 生成的是同步调用，需改为 @Async 或消息队列")
-                return [f"{ind}// TODO(L3) [seda] 原为异步队列，脚本按同步调用生成，需改 @Async/消息",
+                    self.note("seda: async semantics lost — generated as a synchronous call; switch to @Async or a message queue")
+                return [f"{ind}// TODO(L3) [seda] originally an async queue; generated as a synchronous call; switch to @Async / messaging",
                         f"{ind}body = {call};"]
             return [f"{ind}body = {call};"]
 
         if comp == "bean":
             m = re.match(r"([\w.\-]+)(?:\?(.*))?$", rest)
             if not m:
-                return [ind + self.todo(route, step, f"bean URI 无法解析: {uri}")]
+                return [ind + self.todo(route, step, f"cannot parse bean URI: {uri}")]
             bname = m.group(1)
             query = m.group(2) or ""
             method = ""
@@ -1491,12 +1491,12 @@ class Gen:
                     method = kv[len("method="):]
             bean = self.beans.get(bname)
             if bean is None:
-                return [ind + self.todo(route, step, f"找不到 bean `{bname}` 的定义，无法推断签名")]
+                return [ind + self.todo(route, step, f"no definition found for bean `{bname}`; cannot infer the signature")]
             if not method:
-                return [ind + self.todo(route, step, "bean URI 未指定 method，需人工确认调用哪个方法")]
+                return [ind + self.todo(route, step, "bean URI does not specify a method; confirm which method to call")]
             bm = bean.methods.get(method)
             if bm is None:
-                return [ind + self.todo(route, step, f"`{bname}` 上找不到方法 `{method}`")]
+                return [ind + self.todo(route, step, f"method `{method}` not found on `{bname}`")]
             ctx["bean_deps"][bname] = bean
             self.l2()
             if len(bm.params) == 0:
@@ -1509,30 +1509,30 @@ class Gen:
                 call = f"{bname}.{method}({cast}body)"
             else:
                 return [ind + self.todo(route, step,
-                                        f"`{bname}.{method}` 有 {len(bm.params)} 个参数，body 只能填一个")]
+                                        f"`{bname}.{method}` takes {len(bm.params)} parameters; body can only fill one")]
             if bm.ret in ("void",):
                 return [f"{ind}{call};"]
             return [f"{ind}body = {call};"]
 
-        # 映射表按 component 名登记（file / http / jms / sql ...），不是按 to 这个方法名。
-        # 直接拿 step.name="to" 查会误报 unknown。
+        # The mapping table is keyed by component name (file / http / jms / sql ...), not by the method name "to".
+        # Looking up step.name="to" directly would falsely report unknown.
         entry = self.rules.lookup(comp, "endpoint")
         if entry is None:
-            return [ind + self.todo(route, step, f"非 direct/bean 端点（{comp}），需要外部驱动组件")]
+            return [ind + self.todo(route, step, f"non-direct/bean endpoint ({comp}) requires an externally driven component")]
         if not self.dry:
             self.todos.append({
                 "routeId": route.route_id, "step": f"to({comp})", "args": [uri],
                 "file": route.file, "line": step.line,
                 "ruleToken": self.rules.token_of(entry), "risk": entry["risk"],
                 "spring": entry["spring"], "rule": entry["rule"], "camel": entry["camel"],
-                "reason": f"非 direct/bean 端点（{comp}），需要外部驱动组件",
+                "reason": f"non-direct/bean endpoint ({comp}) requires an externally driven component",
             })
             self.stats["l3"] += 1
         return [ind + ln for ln in (
-            f"// TODO(L3) [to:{comp}] risk={entry['risk']}  原 DSL: .to(\"{uri}\")",
-            f"//   落点: {entry['spring']}",
-            f"//   规则: {entry['rule']}",
-            f"//   原因: 非 direct/bean 端点（{comp}），需要外部驱动组件",
+            f"// TODO(L3) [to:{comp}] risk={entry['risk']}  original DSL: .to(\"{uri}\")",
+            f"//   Target: {entry['spring']}",
+            f"//   Rule: {entry['rule']}",
+            f"//   Reason: non-direct/bean endpoint ({comp}) requires an externally driven component",
             "if (ScaffoldTodoException.enabled()) {",
             f'    throw new ScaffoldTodoException({jstr(route.route_id + ":to:" + comp)});',
             "}",
@@ -1552,10 +1552,10 @@ class Gen:
             elif re.fullmatch(r"\w+", arg.strip()):
                 key = arg.strip()
         if key is None:
-            return [ind + self.todo(route, step, f"process 参数无法静态解析: {arg}")]
+            return [ind + self.todo(route, step, f"process argument cannot be resolved statically: {arg}")]
         proc = self.processors.get(key)
         if proc is None:
-            return [ind + self.todo(route, step, f"找不到 Processor `{key}` 的源码，无法生成 Service")]
+            return [ind + self.todo(route, step, f"source for Processor `{key}` not found; cannot generate Service")]
         svc = f"{proc.class_name}Service"
         ctx["proc_deps"][proc.class_name] = proc
         self.l2()
@@ -1575,7 +1575,7 @@ class Gen:
                 cond = self.predicate(child.args[0]) if child.args else None
                 if cond is None:
                     out.append(ind + self.todo(route, child,
-                                               f"when 条件需人工翻译: {child.args[0] if child.args else ''}"))
+                                               f"when condition requires manual translation: {child.args[0] if child.args else ''}"))
                     continue
                 self.l2()
                 kw = "if" if first else "} else if"
@@ -1603,18 +1603,18 @@ class Gen:
     def try_lines(self, route: Route, step: Step, ctx: Dict[str, Any],
                   ind: str) -> List[str]:
         if step.name != "doTry":
-            return [ind + self.todo(route, step, "doCatch/doFinally 应挂在 doTry 下")]
+            return [ind + self.todo(route, step, "doCatch/doFinally must be nested under doTry")]
         handlers = [c for c in step.children if c.name in ("doCatch", "doFinally")]
         if not handlers:
-            # 裸 try 编译不过；没有 catch/finally 的 doTry 语义上也不成立
-            return [ind + self.todo(route, step, "doTry 没有 doCatch/doFinally，无法生成合法 try")]
+            # A bare try does not compile; a doTry without catch/finally is semantically invalid too
+            return [ind + self.todo(route, step, "doTry has no doCatch/doFinally; cannot generate a valid try")]
         self.l2()
         out = [f"{ind}try {{"]
         for c in step.children:
             if c.name in ("doCatch", "doFinally"):
                 continue
             out.extend(self.step_lines(route, c, ctx, ind + "    "))
-        # catch 必须排在 finally 前，且 finally 只能有一个
+        # Catch blocks must precede finally, and only one finally is allowed
         catches = [c for c in step.children if c.name == "doCatch"]
         finallies = [c for c in step.children if c.name == "doFinally"]
         for c in catches:
@@ -1627,11 +1627,11 @@ class Gen:
             for cc in finallies[0].children:
                 out.extend(self.step_lines(route, cc, ctx, ind + "    "))
             if len(finallies) > 1:
-                out.append(f"{ind}    // 多个 doFinally 已合并到第一个，其余需人工确认")
+                out.append(f"{ind}    // Multiple doFinally blocks merged into the first; confirm the rest manually")
         out.append(f"{ind}}}")
         return out
 
-    # ---- log 模板 ----
+    # ---- log templates ----
     def render_log(self, msg: str) -> Tuple[str, List[str], str]:
         args: List[str] = []
         bad = ""
@@ -1670,14 +1670,14 @@ class Gen:
                     "routeId": "(global)", "step": "onException", "args": ch.args,
                     "file": ch.file, "line": ch.line, "ruleToken": "onException",
                     "risk": "B", "spring": "@ExceptionHandler / @ControllerAdvice",
-                    "rule": "未 handled(true) 的 onException 会继续抛出，语义与 @ExceptionHandler 不同",
-                    "camel": "onException(...)", "reason": "未 handled(true)，不能直接映射成 @ExceptionHandler",
+                    "rule": "onException without handled(true) keeps throwing; semantics differ from @ExceptionHandler",
+                    "camel": "onException(...)", "reason": "not handled(true); cannot map directly to @ExceptionHandler",
                 })
                 self.stats["l3"] += 1
                 out.append(
-                    f"    // TODO(L3) [onException] risk=B  原 DSL: onException({exc}.class) 未 handled(true)\n"
-                    f"    //   落点: @ExceptionHandler / @ControllerAdvice\n"
-                    f"    //   原因: 未 handled(true) 时异常会继续传播，不能直接映射成 @ExceptionHandler\n"
+                    f"    // TODO(L3) [onException] risk=B  original DSL: onException({exc}.class) without handled(true)\n"
+                    f"    //   Target: @ExceptionHandler / @ControllerAdvice\n"
+                    f"    //   Reason: without handled(true) the exception keeps propagating and cannot map directly to @ExceptionHandler\n"
                     f'    // if (ScaffoldTodoException.enabled()) throw new ScaffoldTodoException("onException:{exc}");'
                 )
                 continue
@@ -1696,7 +1696,7 @@ class Gen:
                     tpl = unquote(s.args[0][len("simple("):-1])
                     expr = self.exception_template(tpl)
                     if expr is None:
-                        lines.append("        " + self.todo(fake, s, f"异常消息模板需人工翻译: {tpl}"))
+                        lines.append("        " + self.todo(fake, s, f"exception message template requires manual translation: {tpl}"))
                     else:
                         self.l2()
                         lines.append(f"        body = {expr};")
@@ -1713,7 +1713,7 @@ class Gen:
         return out
 
     def exception_template(self, tpl: str) -> Optional[str]:
-        """把 simple("{\"error\":\"${exception.message}\"}") 变成字符串拼接。"""
+        """Turn simple("{\"error\":\"${exception.message}\"}") into string concatenation."""
         parts: List[str] = []
         pos = 0
         for m in re.finditer(r"\$\{([^}]*)\}", tpl):
@@ -1737,7 +1737,7 @@ class Gen:
 
 
 # --------------------------------------------------------------------------
-# 产物生成
+# Output generation
 # --------------------------------------------------------------------------
 def method_name_for(route: Route) -> str:
     if route.route_id:
@@ -1781,7 +1781,7 @@ def build_route_index(routes: List[Route], class_of: Dict[int, str]) -> Dict[str
 
 def _collect_and_render(gen: Gen, routes: List[Route], self_class: str) -> Tuple[
         List[str], Dict[str, BeanInfo], Dict[str, ProcessorInfo], set, bool, List[List[str]]]:
-    """两遍：先 dry 收集依赖，再正式渲染（避免字段漏注入）。"""
+    """Two passes: first dry-run to collect dependencies, then render for real (so fields are not left uninjected)."""
     def run(dry: bool):
         gen.dry = dry
         gen.self_class = self_class
@@ -1870,12 +1870,12 @@ def emit_service(gen: Gen, cls_name: str, pkg: str, routes: List[Route]) -> str:
             sig.append("Map<String, Object> props")
         body.append("    /**")
         body.append(f"     * Camel route `{route.route_id}` ← `{route.entry}`")
-        body.append(f"     * 来源: {route.file}:{route.line}")
+        body.append(f"     * Source: {route.file}:{route.line}")
         body.append("     */")
         body.append(f'    @RouteRef("{route.route_id}")')
         body.append(f"    public Object {method_name_for(route)}({', '.join(sig)}) {{")
         if route_uses_props(route):
-            # 调用方可能没传 props（被调方自己用 setProperty 时），兜底给个空 map
+            # The caller may not pass props (when the callee uses setProperty itself); fall back to an empty map
             body.append("        if (props == null) {")
             body.append("            props = new HashMap<>();")
             body.append("        }")
@@ -1883,8 +1883,8 @@ def emit_service(gen: Gen, cls_name: str, pkg: str, routes: List[Route]) -> str:
             body.append("        return body;")
         else:
             body.extend(lines)
-            # 只认真正的 return 语句：注释里的 "return \"ok\"" 不能算，
-            # 否则会漏掉结尾 return，编译报 missing return statement
+            # Only real return statements count: "return \"ok\"" inside a comment does not,
+            # otherwise the trailing return is omitted and compilation fails with missing return statement
             if not any(re.match(r"\s*return\b", ln) for ln in lines):
                 body.append("        return body;")
         body.append("    }")
@@ -1898,11 +1898,11 @@ def emit_service(gen: Gen, cls_name: str, pkg: str, routes: List[Route]) -> str:
     head += [
         "",
         "/**",
-        " * 由 camel_scaffold.py 从 Camel DSL 机械生成，请勿手工大改结构。",
+        " * Mechanically generated by camel_scaffold.py from Camel DSL; do not restructure by hand.",
         " *",
-        " * <p>签名统一为 (Object body, Map<String,Object> headers)：",
-        " * Camel 的 Exchange 是弱类型消息容器，脚本无法推断真实类型。",
-        " * 收敛成强类型签名是 L3 工作，scaffold.json 里每条 TODO 都标了位置。",
+        " * <p>Signatures are uniformly (Object body, Map<String,Object> headers):",
+        " * Camel's Exchange is a weakly typed message container, so the script cannot infer real types.",
+        " * Narrowing to strongly typed signatures is L3 work; every TODO is located in scaffold.json.",
         " */",
         "@Service",
         f"public class {cls_name} {{",
@@ -1957,7 +1957,7 @@ def emit_controller(gen: Gen, cls_name: str, pkg: str, base_path: str,
         ann = {"get": "GetMapping", "post": "PostMapping", "put": "PutMapping",
                "delete": "DeleteMapping", "patch": "PatchMapping"}.get(verb, "GetMapping")
         imports.add(f"org.springframework.web.bind.annotation.{ann}")
-        # 类上已有 @RequestMapping(base)，方法上只写相对路径，否则路径会重复
+        # The class already has @RequestMapping(base); write only the relative path on methods, otherwise paths duplicate
         sub = full_path[len(base_path):] if base_path != "/" and full_path.startswith(base_path) else full_path
         sub = sub or ""
         path_vars = re.findall(r"\{(\w+)\}", sub)
@@ -1974,7 +1974,7 @@ def emit_controller(gen: Gen, cls_name: str, pkg: str, base_path: str,
 
         body.append("    /**")
         body.append(f"     * Camel `{route.entry}` · routeId `{route.route_id}`")
-        body.append(f"     * 来源: {route.file}:{route.line}")
+        body.append(f"     * Source: {route.file}:{route.line}")
         body.append("     */")
         body.append(f'    @RouteRef("{route.route_id}")')
         body.append(f"    @{ann}({jstr(sub)})")
@@ -1991,10 +1991,10 @@ def emit_controller(gen: Gen, cls_name: str, pkg: str, base_path: str,
     head += [
         "",
         "/**",
-        " * 由 camel_scaffold.py 从 Camel rest DSL 机械生成。",
+        " * Mechanically generated by camel_scaffold.py from Camel rest DSL.",
         " *",
-        " * <p>状态码与 Content-Type 由 ScaffoldResponses.respond 从 headers 还原，",
-        " * 与 Camel 的 setHeader(HTTP_RESPONSE_CODE) 一一对应。",
+        " * <p>Status code and Content-Type are restored from headers by ScaffoldResponses.respond,",
+        " * matching Camel's setHeader(HTTP_RESPONSE_CODE) one-to-one.",
         " */",
         "@RestController",
         f"@RequestMapping({jstr(base_path)})",
@@ -2023,7 +2023,7 @@ def emit_listener(gen: Gen, cls_name: str, pkg: str, routes: List[Route]) -> str
         entry = self_rules_hint(gen, route)
         body.append("    /**")
         body.append(f"     * Camel `{route.entry}` · routeId `{route.route_id}`")
-        body.append(f"     * 来源: {route.file}:{route.line}")
+        body.append(f"     * Source: {route.file}:{route.line}")
         body.append("     */")
         body.append(f'    @RouteRef("{route.route_id}")')
         body.append(f"    public void {method_name_for(route)}(Object body, "
@@ -2036,10 +2036,10 @@ def emit_listener(gen: Gen, cls_name: str, pkg: str, routes: List[Route]) -> str
         head.append(f"import {imp};")
     head.append("")
     head.append("/**")
-    head.append(" * 由 camel_scaffold.py 生成：非 HTTP / 非 direct 的外部驱动入口。")
+    head.append(" * Generated by camel_scaffold.py: externally driven entrypoints that are neither HTTP nor direct.")
     head.append(" *")
-    head.append(" * <p>这些入口的触发方式（@JmsListener / @KafkaListener / @Scheduled /")
-    head.append(" * WatchService）必须按部署形态选型，脚本只保留路由体。")
+    head.append(" * <p>How these entrypoints are triggered (@JmsListener / @KafkaListener / @Scheduled /")
+    head.append(" * WatchService) must be chosen per deployment model; the script only preserves the route body.")
     head.append(" */")
     head.append("@Component")
     head.append(f"public class {cls_name} {{")
@@ -2051,21 +2051,21 @@ def emit_listener(gen: Gen, cls_name: str, pkg: str, routes: List[Route]) -> str
 
 def self_rules_hint(gen: Gen, route: Route) -> str:
     entry = gen.rules.lookup(route.component, "endpoint")
-    spring = entry["spring"] if entry else "映射表未收录"
+    spring = entry["spring"] if entry else "Not in the mapping table"
     risk = entry["risk"] if entry else "?"
     rule = entry["rule"] if entry else ""
     gen.todos.append({
         "routeId": route.route_id, "step": f"from({route.component})", "args": [route.entry],
         "file": route.file, "line": route.line,
         "ruleToken": route.component, "risk": risk, "spring": spring, "rule": rule,
-        "camel": route.entry, "reason": "外部驱动入口，触发方式需按部署形态选型",
+        "camel": route.entry, "reason": "externally driven entrypoint; trigger mechanism must be chosen per deployment model",
     })
     gen.stats["l3"] += 1
     return (
-        f"// TODO(L3) [from:{route.component}] risk={risk}  原 DSL: from(\"{route.entry}\")\n"
-        f"        //   落点: {spring}\n"
-        f"        //   规则: {rule}\n"
-        f"        //   原因: 外部驱动入口，触发方式需按部署形态选型\n"
+        f"// TODO(L3) [from:{route.component}] risk={risk}  original DSL: from(\"{route.entry}\")\n"
+        f"        //   Target: {spring}\n"
+        f"        //   Rule: {rule}\n"
+        f"        //   Reason: externally driven entrypoint; trigger mechanism must be chosen per deployment model\n"
         f"        if (ScaffoldTodoException.enabled()) {{\n"
         f'            throw new ScaffoldTodoException({jstr(route.route_id + ":from")});\n'
         f"        }}"
@@ -2099,22 +2099,22 @@ def emit_processor_service(gen: Gen, proc: ProcessorInfo, pkg: str) -> Tuple[str
         lines.append(f"import {imp};")
     lines.append("")
     lines.append("/**")
-    lines.append(f" * 由 Camel Processor `{proc.class_name}` 机械改写。")
-    lines.append(f" * 来源: {proc.source}:{proc.body_line}")
+    lines.append(f" * Mechanically rewritten from Camel Processor `{proc.class_name}`.")
+    lines.append(f" * Source: {proc.source}:{proc.body_line}")
     lines.append(" *")
-    lines.append(" * <p>Exchange 的 body/header 读写已改成方法参数与返回值；")
-    lines.append(" * 字段类型一律用 Object，收敛成真实类型是 L3 工作。")
+    lines.append(" * <p>Exchange body/header reads and writes have been converted to method parameters and return values;")
+    lines.append(" * Field types are always Object; narrowing to real types is L3 work.")
     lines.append(" */")
     lines.append("@Service")
     lines.append(f"public class {proc.class_name}Service {{")
     lines.append("")
     if proc.members:
-        lines.append("    // ---- 原 Processor 的类级成员，原样保留 ----")
+        lines.append("    // ---- Original Processor class-level members, preserved verbatim ----")
         for ln in proc.members.splitlines():
             lines.append(ln if ln.strip() else "")
         lines.append("")
     if proc.ret_type.endswith("Result"):
-        lines.append(f"    /** Processor 的输出建模：body + {len(proc.write_headers)} 个 header。 */")
+        lines.append(f"    /** Output model of the Processor: body + {len(proc.write_headers)} headers. */")
         lines.append(f"    public static class {proc.ret_type} {{")
         lines.append("        public Object body;")
         for h in proc.write_headers:
@@ -2122,9 +2122,9 @@ def emit_processor_service(gen: Gen, proc: ProcessorInfo, pkg: str) -> Tuple[str
         lines.append("    }")
         lines.append("")
     lines.append("    /**")
-    lines.append(f"     * 目标签名。读: {', '.join(f'{t} {n}' for t, n, _ in proc.params) or '无'}")
-    lines.append(f"     * 写: body={'是' if proc.write_body else '否'} "
-                 f"headers={proc.write_headers or '无'}")
+    lines.append(f"     * Target signature. Reads: {', '.join(f'{t} {n}' for t, n, _ in proc.params) or 'none'}")
+    lines.append(f"     * Writes: body={'yes' if proc.write_body else 'no'} "
+                 f"headers={proc.write_headers or 'none'}")
     lines.append("     */")
     lines.append(f"    public {proc.ret_type} {proc.method_name}({sig_params}) {{")
     if proc.ret_type.endswith("Result"):
@@ -2135,12 +2135,12 @@ def emit_processor_service(gen: Gen, proc: ProcessorInfo, pkg: str) -> Tuple[str
     if proc.ret_type.endswith("Result"):
         lines.append("        return result;")
     elif proc.ret_type == "Object" and not re.search(r"\breturn\b", new_body):
-        # setBody 已经改写成 return，后面再补 return 会变成 unreachable statement
+        # setBody has already been rewritten to return; adding another return would be unreachable
         lines.append("        return body;")
     lines.append("    }")
     lines.append("")
     lines.append("    /**")
-    lines.append("     * L2 桥接：供 route 骨架调用。签名收敛成强类型后应删除本方法。")
+    lines.append("     * L2 bridge for route skeletons to call. Delete this method once signatures are strongly typed.")
     lines.append("     */")
     lines.append("    public Object apply(Object body, Map<String, Object> headers) {")
     call_args: List[str] = []
@@ -2180,9 +2180,9 @@ def emit_processor_service(gen: Gen, proc: ProcessorInfo, pkg: str) -> Tuple[str
                 "routeId": f"(processor:{proc.class_name})", "step": "process",
                 "args": [u], "file": proc.source, "line": proc.body_line,
                 "ruleToken": "process", "risk": "B",
-                "spring": "方法参数 / 返回值 / 请求上下文",
-                "rule": "Processor 里未覆盖的 Exchange API，脚本不猜语义",
-                "camel": u, "reason": "未覆盖的 Exchange API",
+                "spring": "method parameters / return values / request context",
+                "rule": "unsupported Exchange API in Processor; the script never guesses semantics",
+                "camel": u, "reason": "unsupported Exchange API",
             })
     return "\n".join(lines) + "\n", meta
 
@@ -2196,10 +2196,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 标记这个 Controller/Service 方法对应哪个 Camel routeId。
+ * Marks which Camel routeId this Controller/Service method corresponds to.
  *
- * <p>RUNTIME 保留，供 camel_diff_report.py 做代码级对照，
- * 也供 camel_parity.py 的 trace 关联原 route。
+ * <p>RUNTIME retention, used by camel_diff_report.py for code-level comparison,
+ * and by camel_parity.py traces to associate the original route.
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({{ElementType.METHOD, ElementType.TYPE}})
@@ -2210,20 +2210,20 @@ public @interface RouteRef {{
     todo_ex = f"""package {pkg}.support;
 
 /**
- * 骨架里 L3 语义的占位异常。
+ * Placeholder exception for L3 semantics in the skeleton.
  *
- * <p>凡是没有把握的语义，脚本一律抛这个而不是猜一个「看起来对」的实现 ——
- * 猜错会静默改变行为，抛错会在第一次回放时暴露。
+ * <p>Whenever the script is not certain about semantics it throws this instead of guessing a "looks right" implementation —
+ * a wrong guess silently changes behavior; throwing exposes it on the first replay.
  */
 public class ScaffoldTodoException extends UnsupportedOperationException {{
 
     public ScaffoldTodoException(String what) {{
-        super("scaffold TODO 未实现: " + what);
+        super("scaffold TODO not implemented: " + what);
     }}
 
     /**
-     * 恒为 true。TODO 位置的 throw 用它包住，
-     * 这样编译器不会把后续语句判成 unreachable，骨架仍能编译。
+     * Always true. TODO throws are wrapped in this so the compiler
+     * does not treat following statements as unreachable and the skeleton still compiles.
      */
     public static boolean enabled() {{
         return true;
@@ -2237,14 +2237,14 @@ import java.util.Map;
 import org.springframework.http.ResponseEntity;
 
 /**
- * 把 Camel 的 header 语义还原成 HTTP 响应。
+ * Restores Camel header semantics into HTTP responses.
  *
- * <p>对应关系：CamelHttpResponseCode -> 状态码；Content-Type -> 响应头；
- * body 为 null -> 空响应体（对应 setBody(constant(null))）。
+ * <p>Mapping: CamelHttpResponseCode -> status code; Content-Type -> response header;
+ * null body -> empty response body (corresponds to setBody(constant(null))).
  *
- * <p>注意：除状态码与 Content-Type 外，其余 header 一律不外泄。
- * Camel 的 servlet 组件对 header 的外泄规则比 Spring 宽松，
- * 如果原工程依赖某个自定义 header 透传，需要在 scaffold.json 登记并手工补。
+ * <p>Note: apart from status code and Content-Type, no other header is exposed.
+ * Camel's servlet component leaks headers more liberally than Spring;
+ * if the original project relies on a custom header being passed through, register it in scaffold.json and add it by hand.
  */
 public final class ScaffoldResponses {{
 
@@ -2269,11 +2269,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * marshal().json() 的落点。
+ * Target of marshal().json().
  *
- * <p>Camel 的 marshal 失败会走 onException，Spring 的
- * ObjectMapper.writeValueAsString 抛受检异常 —— 这里统一包成运行时异常，
- * 让上层 @ExceptionHandler 能按原语义接住。
+ * <p>Camel marshalling failures go to onException; Spring's
+ * ObjectMapper.writeValueAsString throws checked exceptions — wrap them in a runtime exception here
+ * so an upper @ExceptionHandler can catch them with the original semantics.
  */
 public final class ScaffoldJson {{
 
@@ -2301,22 +2301,22 @@ public final class ScaffoldJson {{
 # main
 # --------------------------------------------------------------------------
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Camel DSL -> Spring MVC 骨架生成器")
-    ap.add_argument("--repo", required=True, help="Camel 工程根目录")
-    ap.add_argument("--package", required=True, dest="pkg", help="生成代码的根包名")
-    ap.add_argument("--out", default=".camel-migration/scaffold", help="输出目录")
-    ap.add_argument("--mapping", default=str(DEFAULT_MAPPING), help="映射表 JSON")
+    ap = argparse.ArgumentParser(description="Camel DSL -> Spring MVC skeleton generator")
+    ap.add_argument("--repo", required=True, help="Camel project root")
+    ap.add_argument("--package", required=True, dest="pkg", help="Root package name for generated code")
+    ap.add_argument("--out", default=".camel-migration/scaffold", help="Output directory")
+    ap.add_argument("--mapping", default=str(DEFAULT_MAPPING), help="Mapping table JSON")
     ap.add_argument("--strict", action="store_true",
-                    help="存在映射表未收录的 step 或 XML 解析降级时退出码 2")
+                    help="Exit with code 2 when unmapped steps or degraded XML parsing exist")
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve()
     if not repo.is_dir():
-        print(f"[error] --repo 不是目录: {repo}", file=sys.stderr)
+        print(f"[error] --repo is not a directory: {repo}", file=sys.stderr)
         return 1
     mapping_path = Path(args.mapping)
     if not mapping_path.is_file():
-        print(f"[error] 映射表不存在: {mapping_path}", file=sys.stderr)
+        print(f"[error] mapping table does not exist: {mapping_path}", file=sys.stderr)
         return 1
     mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
     rules = Rules(mapping)
@@ -2349,7 +2349,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             r, g = parse_xml_file(raw, rel)
         except Exception as exc:
             degraded.append({"file": rel, "reason": f"{type(exc).__name__}: {exc}"[:200],
-                             "impact": "XML 结构化解析失败，该文件的 route 全部未生成骨架"})
+                             "impact": "XML structural parsing failed; no skeleton generated for any route in this file"})
             continue
         routes.extend(r)
         globals_.extend(g)
@@ -2360,7 +2360,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     gen = Gen(rules, beans, processors, types)
 
-    # 分组：controller 按 base path，service / listener 按源文件
+    # Grouping: controllers by base path, services / listeners by source file
     ctrl_groups: "OrderedDict[str, List[Route]]" = OrderedDict()
     svc_groups: "OrderedDict[str, List[Route]]" = OrderedDict()
     lis_groups: "OrderedDict[str, List[Route]]" = OrderedDict()
@@ -2434,10 +2434,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"package {pkg}.web;", "",
             *[f"import {i};" for i in sorted(imports)], "",
             "/**",
-            " * 由 Camel onException 机械生成。",
+            " * Mechanically generated from Camel onException.",
             " *",
-            " * <p>只处理 handled(true) 的分支；未 handled 的会继续抛出，",
-            " * 语义与 @ExceptionHandler 不同，已在方法上留 TODO。",
+            " * <p>Only handled(true) branches are processed; unhandled ones keep propagating,",
+            " * which differs from @ExceptionHandler and is left as a TODO on the method.",
             " */",
             "@RestControllerAdvice",
             "public class GlobalExceptionAdvice {", "",
@@ -2449,7 +2449,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         ])
         write(f"{pkg_path}/web/GlobalExceptionAdvice.java", text)
 
-    # onException 里引用的异常类型需要 import：从源码里找
+    # Exception types referenced by onException need imports: look them up in the source
     fix_exception_imports(out, pkg, globals_, java_files, repo)
 
     steps_total = gen.stats["steps"]
@@ -2488,12 +2488,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     (out / "scaffold.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # mapping.json 初稿：camel_diff_report.py 直接能吃
+    # mapping.json draft: directly consumable by camel_diff_report.py
     mapping_draft = {
         "version": 1,
         "groups": [
-            {"id": "scaffold", "title": "camel_scaffold.py 生成的骨架",
-             "note": "L1+L2 自动生成，L3 位置见 scaffold.json 的 todos"}
+            {"id": "scaffold", "title": "Skeleton generated by camel_scaffold.py",
+             "note": "L1+L2 auto-generated; see todos in scaffold.json for L3 sites"}
         ],
         "pairs": [],
     }
@@ -2507,23 +2507,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         seen_pairs.add(key)
         mapping_draft["pairs"].append({
             "group": "scaffold", "camel": camel, "mvc": mvc_rel,
-            "note": f"{r.route_id} 等 · {target_kind(r)}",
+            "note": f"{r.route_id} et al. · {target_kind(r)}",
         })
     for meta in proc_meta:
         mapping_draft["pairs"].append({
             "group": "scaffold", "camel": meta["camel"], "mvc": meta["mvc"],
-            "note": "Processor -> Service 机械改写",
+            "note": "Mechanical Processor -> Service rewrite",
         })
     (out / "mapping.draft.json").write_text(
         json.dumps(mapping_draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # review.json 初稿：每个 TODO 一条 error/warn，AI 审查意见的起点
+    # review.json draft: one error/warn per TODO, a starting point for AI review comments
     review_draft = {
         "version": 1,
-        "summary": (f"骨架由 camel_scaffold.py 生成：L2 已落 {l2} 处，"
-                    f"L3 待人工 {l3} 处（{report['stats']['l3Ratio']:.1%}）。"
-                    f"所有 L3 位置在生成代码里都是 ScaffoldTodoException，"
-                    f"未实现前回放必然失败 —— 这是预期行为，不是回归。"),
+        "summary": (f"Skeleton generated by camel_scaffold.py: L2 resolved {l2} sites, "
+                    f"L3 awaiting manual work {l3} sites ({report['stats']['l3Ratio']:.1%}). "
+                    f"All L3 sites are ScaffoldTodoException in the generated code, "
+                    f"so replay will fail before implementation — this is expected, not a regression."),
         "pairs": [],
     }
     by_file: "OrderedDict[str, List[dict]]" = OrderedDict()
@@ -2536,23 +2536,23 @@ def main(argv: Optional[List[str]] = None) -> int:
                 "side": "new", "from": 0, "to": 0,
                 "severity": "error" if td["risk"] in ("B", "C") else "warn",
                 "title": f"[{td['ruleToken']}] {td['reason']}",
-                "comment": (f"事实：Camel 侧 `{td['camel']}`（{camel_file}:{td['line']}）"
-                            f"未自动转换，生成代码里是 ScaffoldTodoException。"
-                            f"影响：route `{td['routeId']}` 当前不可用。"
-                            f"落点：{td['spring']}。规则：{td['rule']}"),
+                "comment": (f"Fact: Camel side `{td['camel']}` ({camel_file}:{td['line']}) "
+                            f"was not converted automatically; the generated code has ScaffoldTodoException. "
+                            f"Impact: route `{td['routeId']}` is currently unavailable. "
+                            f"Target: {td['spring']}. Rule: {td['rule']}"),
             })
         review_draft["pairs"].append({"camel": camel_file, "mvc": "", "fileComment": "", "items": items})
     (out / "review.draft.json").write_text(
         json.dumps(review_draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    print(f"route {len(routes)} 条 · DSL step {steps_total} 个")
-    print(f"L2 已生成 {l2} · L3 待人工 {l3} · L3 占比 {report['stats']['l3Ratio']:.1%}")
-    print(f"Processor -> Service {len(proc_meta)} 个")
-    print(f"TODO {len(gen.todos)} 条 · 未收录 step {len(gen.unknown)} 个 · 解析降级 {len(degraded)} 个")
-    print(f"产物: {out}")
+    print(f"{len(routes)} routes · {steps_total} DSL steps")
+    print(f"L2 generated {l2} · L3 manual {l3} · L3 share {report['stats']['l3Ratio']:.1%}")
+    print(f"Processor -> Service: {len(proc_meta)}")
+    print(f"{len(gen.todos)} TODOs · {len(gen.unknown)} unmapped steps · {len(degraded)} degraded parses")
+    print(f"Artifacts: {out}")
 
     if args.strict and (gen.unknown or degraded):
-        print("[strict] 存在未收录 step 或解析降级，退出码 2", file=sys.stderr)
+        print("[strict] unmapped steps or degraded parsing present; exit code 2", file=sys.stderr)
         return 2
     if gen.unknown or degraded:
         return 2
@@ -2561,7 +2561,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 def fix_exception_imports(out: Path, pkg: str, globals_: List[GlobalChain],
                           java_files: List[Path], repo: Path) -> None:
-    """给 GlobalExceptionAdvice 补上 onException 引用的异常类型 import。"""
+    """Add imports for exception types referenced by onException to GlobalExceptionAdvice."""
     target = out / "src/main/java" / pkg.replace(".", "/") / "web/GlobalExceptionAdvice.java"
     if not target.is_file():
         return
@@ -2571,7 +2571,7 @@ def fix_exception_imports(out: Path, pkg: str, globals_: List[GlobalChain],
             needed.add(ch.args[0].replace(".class", "").strip())
     if not needed:
         return
-    # 在源码里找这些类的全限定名
+    # Find fully qualified names of these classes in the source
     fq: Dict[str, str] = {}
     for p in java_files:
         raw = p.read_text(encoding="utf-8", errors="replace")

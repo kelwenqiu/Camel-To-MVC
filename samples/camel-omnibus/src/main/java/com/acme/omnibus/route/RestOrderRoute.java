@@ -13,10 +13,10 @@ import org.apache.camel.model.rest.RestBindingMode;
 import org.springframework.stereotype.Component;
 
 /**
- * REST 入口。对应 Spring MVC 里的 @RestController —— 一个 rest() 块 = 一个 Controller。
+ * REST entrypoint. Corresponds to @RestController in Spring MVC — one rest() block = one Controller.
  *
- * <p>覆盖点：GET/POST/PUT/DELETE、路径参数、query 参数、请求/响应类型绑定、
- * 全局 onException 到 HTTP 状态码的映射。
+ * <p>Coverage: GET/POST/PUT/DELETE, path params, query params, request/response type binding,
+ * global onException to HTTP status mapping.
  */
 @Component
 public class RestOrderRoute extends RouteBuilder {
@@ -24,7 +24,7 @@ public class RestOrderRoute extends RouteBuilder {
     @Override
     public void configure() {
 
-        // 所有 REST 入口统一留痕，等价于 Spring 的 HandlerInterceptor
+        // All REST entrypoints leave a trace uniformly, equivalent to Spring's HandlerInterceptor
         interceptFrom("servlet:*").to("direct:traceLog");
 
         restConfiguration()
@@ -33,7 +33,7 @@ public class RestOrderRoute extends RouteBuilder {
                 .dataFormatProperty("prettyPrint", "true")
                 .enableCORS(true);
 
-        // 校验失败 → 400，对应 Spring 的 @ExceptionHandler(ValidationException)
+        // Validation failure → 400, corresponding to Spring's @ExceptionHandler(ValidationException)
         onException(ValidationException.class)
                 .handled(true)
                 .log(LoggingLevel.WARN, "bad request: ${exception.message}")
@@ -41,7 +41,7 @@ public class RestOrderRoute extends RouteBuilder {
                 .setHeader(Exchange.CONTENT_TYPE, constant("application/json"))
                 .setBody(simple("{\"error\":\"${exception.message}\"}"));
 
-        // 订单不存在 → 404
+        // Order not found → 404
         onException(OrderNotFoundException.class)
                 .handled(true)
                 .log(LoggingLevel.WARN, "not found: ${exception.message}")
@@ -63,7 +63,7 @@ public class RestOrderRoute extends RouteBuilder {
                 .delete("/{id}").routeId("rest-order-delete")
                     .to("direct:deleteOrder");
 
-        // ---- 读路径 ----
+        // ---- read paths ----
         from("direct:loadOrder").routeId("order-load")
                 .setBody(header("id"))
                 .to("bean:orderRepository?method=findById")
@@ -79,7 +79,7 @@ public class RestOrderRoute extends RouteBuilder {
                         .to("bean:orderRepository?method=list")
                 .end();
 
-        // ---- 写路径 ----
+        // ---- write paths ----
         from("direct:updateStatus").routeId("order-status")
                 .process(new StatusIdBinder())
                 .to("bean:orderRepository?method=setStatus")

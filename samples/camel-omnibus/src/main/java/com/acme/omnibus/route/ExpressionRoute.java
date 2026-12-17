@@ -9,11 +9,11 @@ import org.springframework.stereotype.Component;
 import static org.apache.camel.language.xpath.XPathBuilder.xpath;
 
 /**
- * 四种表达式的典型用法：xpath / jsonpath / spel / method。
+ * Typical usage of four expressions: xpath / jsonpath / spel / method.
  *
- * <p>转换难点不在语法，而在「表达式里藏着的业务规则」：
- * `/order/total > 10000` 是一条阈值规则，Spring 里必须变成显式的常量或配置项，
- * 不能继续藏在字符串里。
+ * <p>The conversion challenge is not syntax but the "business rules hidden in expressions":
+ * `/order/total > 10000` is a threshold rule that must become an explicit constant or config in Spring,
+ * not stay buried in a string.
  */
 @Component
 public class ExpressionRoute extends RouteBuilder {
@@ -21,7 +21,7 @@ public class ExpressionRoute extends RouteBuilder {
     @Override
     public void configure() {
 
-        // XML 入口：body 是 XML 字符串
+        // XML entrypoint: body is an XML string
         from("direct:xmlOrderImport").routeId("expr-xml-import")
                 .unmarshal().jaxb("com.acme.omnibus.model")
                 .choice()
@@ -31,7 +31,7 @@ public class ExpressionRoute extends RouteBuilder {
                         .to("direct:persistOrder")
                 .end();
 
-        // JSON 入口：先用 jsonpath 判断，再反序列化
+        // JSON entrypoint: check with jsonpath first, then deserialize
         from("direct:jsonOrderImport").routeId("expr-json-import")
                 .setHeader("needsReview", jsonpath("$.total > 100"))
                 .filter(header("needsReview").isEqualTo(true))
@@ -39,13 +39,13 @@ public class ExpressionRoute extends RouteBuilder {
                 .end()
                 .unmarshal().json(JsonLibrary.Jackson, Order.class);
 
-        // method 表达式：调用 Spring bean 的方法
+        // method expression: call a Spring bean method
         from("direct:resolveCustomer").routeId("expr-method")
                 .setBody(header("customerId"))
                 .setHeader("customer", method("customerService", "findById"))
                 .log("customer resolved: ${header.customer.name} (${header.customer.tier})");
 
-        // SpEL：简单算术，真实项目里多为规则计算
+        // SpEL: simple arithmetic; real projects mostly use it for rule computation
         from("direct:evaluateSpel").routeId("expr-spel")
                 .setHeader("discounted", spel("100 * 0.95"))
                 .log("spel result: ${header.discounted}");

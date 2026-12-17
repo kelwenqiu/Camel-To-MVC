@@ -6,7 +6,7 @@ import org.apache.camel.Exchange;
 import org.apache.camel.Processor;
 
 /**
- * 把 path 里的 id 塞进 body，让 bean 方法保持单参数。
+ * Put the path id into the body so bean methods keep a single parameter.
  */
 public class StatusIdBinder implements Processor {
 

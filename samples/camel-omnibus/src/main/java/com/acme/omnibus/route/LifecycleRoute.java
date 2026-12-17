@@ -4,9 +4,9 @@ import org.apache.camel.builder.RouteBuilder;
 import org.springframework.stereotype.Component;
 
 /**
- * 生命周期：autoStartup / startupOrder / routeGroup / controlbus 手工启停。
+ * Lifecycle: autoStartup / startupOrder / routeGroup / manual start-stop via controlbus.
  *
- * <p>转换后通常落到 @ConditionalOnProperty + Actuator 端点，不会有对应的 Controller。
+ * <p>After conversion this usually becomes @ConditionalOnProperty + Actuator endpoints, with no corresponding Controller.
  */
 @Component
 public class LifecycleRoute extends RouteBuilder {
@@ -18,7 +18,7 @@ public class LifecycleRoute extends RouteBuilder {
                 .autoStartup(false)
                 .startupOrder(100)
                 .routeGroup("maintenance")
-                .routeDescription("手工启停的维护任务")
+                .routeDescription("Manually started maintenance task")
                 .log("lifecycle tick at ${date:now:HH:mm:ss}");
 
         from("direct:startLifecycle").routeId("control-start")

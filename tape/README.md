@@ -1,53 +1,51 @@
-# Tape：本地 record 行为录制 Agent
+# Tape: A Local Record-Only Behavior Recording Agent
 
-> 本目录位于 Camel-To-MVC 仓库的 `tape/`，是多 Agent 协作流程的录制运行时；OpenCode 的 agent 与 skill 位于上级目录 `.opencode/`，配套流程见根目录 README 的「OpenCode 多 Agent 协作（Tape 录制验收）」。
+Tape is a Java Agent (`-javaagent`) that launches your application locally (especially Spring Boot) while you run API tests, and **records every API's inputs and all side-effect outputs to disk**:
 
-Tape 是一个 Java Agent（`-javaagent`），用于在本地启动应用（尤其 Spring Boot）并跑 API 测试时，**把每一次 API 的输入以及所有副作用输出记录到磁盘文件**：
+- Inbound API requests / responses (`http-server`)
+- Outbound HTTP calls (`http-client`)
+- Database SQL and result sets (`sql`)
+- File reads and writes (`file`)
+- Messages / events (`message`: Spring events, Kafka, RabbitMQ, and custom integration points)
 
-- 入站 API 请求 / 响应（`http-server`）
-- 出站 HTTP 调用（`http-client`）
-- 数据库 SQL 与结果集（`sql`）
-- 文件读写（`file`）
-- 消息 / 事件（`message`：Spring 事件、Kafka、RabbitMQ，及自定义接入点）
-
-Agent 只做**记录**，不做断言、不对比、不回放、不阻断业务。产物是结构化的 JSONL + blob 文件，方便人工查看或交给其他工具消费。
+The agent only **records** — it does not assert, compare, replay, or interfere with business logic. The output is structured JSONL + blob files, easy to inspect manually or consume with other tools.
 
 ---
 
-## 目录结构
+## Layout
 
 ```
-tape/
-├── tape-runtime/    零依赖运行时（bootstrap 加载）：配置、事件落盘、blob、trace 上下文
-├── tape-agent/      Java Agent 入口、ByteBuddy 埋点、JDBC 代理、框架适配
+tape-agent/
+├── tape-runtime/    Zero-dependency runtime (bootstrap-loaded): config, event persistence, blobs, trace context
+├── tape-agent/      Java Agent entry point, ByteBuddy instrumentation, JDBC proxies, framework adapters
 ├── examples/
-│   └── sample-springboot/   Spring Boot 3.3.5 示例（HTTP + RestTemplate + H2 + 文件 + 领域事件）
-├── scripts/demo.sh   录制演示脚本
-└── docs/design.md    实现设计与扩展说明
+│   └── sample-springboot/   Spring Boot 3.3.5 sample (HTTP + RestTemplate + H2 + files + domain events)
+├── scripts/demo.sh   Recording demo script
+└── docs/design.md    Implementation design and extension guide
 ```
 
-## 构建
+## Build
 
-需要 JDK 17+ 与 Maven 3.9+。
+Requires JDK 17+ and Maven 3.9+.
 
 ```bash
-cd tape                  # 在仓库根目录执行
-mvn -q package           # 产出 tape/tape-agent/target/tape-agent.jar
-mvn test                 # 运行 runtime 单元测试（落盘、脱敏、blob、message）
+cd tape-agent
+mvn -q package          # produces tape-agent/target/tape-agent.jar
+mvn test                # runs runtime unit tests (persistence, redaction, blobs, messages)
 ```
 
-## 快速演示
+## Quick Demo
 
 ```bash
-./scripts/demo.sh          # 首次会自动构建 agent 与示例应用
-./scripts/demo.sh --build  # 强制重新构建
+./scripts/demo.sh          # builds the agent and sample app on first run
+./scripts/demo.sh --build  # force a rebuild
 ```
 
-脚本用 Agent 启动示例应用，执行 7 个 API 请求（查商品、两次下单、查订单、读确认文件、RestClient 出站调用），然后把录制产物写入 `recordings/baseline/`（每次请求一个格式化 JSON：`requests/*.json`，以及 `background.json`、`blobs/`、`manifest.json`）并打印摘要。仓库中已保留一份完整示例产物。
+The script launches the sample application with the agent, runs 7 API requests (get product, create two orders, get order, read confirmation files, RestClient outbound call), then writes the recordings to `recordings/baseline/` (one formatted JSON per request under `requests/*.json`, plus `background.json`, `blobs/`, and `manifest.json`) and prints a summary. A complete sample recording is checked into the repository.
 
-## 使用方式
+## Usage
 
-### 1. 启动应用并挂载 Agent
+### 1. Launch the Application with the Agent
 
 ```bash
 java -javaagent:/abs/path/tape-agent.jar=@/abs/path/tape.properties \
@@ -57,47 +55,47 @@ java -javaagent:/abs/path/tape-agent.jar=@/abs/path/tape.properties \
      -jar target/app.jar
 ```
 
-Agent 参数有三种写法（后者覆盖前者，`-Dtape.*` 优先级最高）：
+Agent options can be supplied in three ways (later sources override earlier ones; `-Dtape.*` has the highest precedence):
 
-- `key=value,key=value`（如 `-javaagent:tape-agent.jar=dir=./runs,run=before,jdbc=true`）
-- `@/abs/path/tape.properties`（properties 文件，key 不带 `tape.` 前缀）
-- `-Dtape.<key>=<value>` 系统属性
+- `key=value,key=value` (e.g. `-javaagent:tape-agent.jar=dir=./runs,run=before,jdbc=true`)
+- `@/abs/path/tape.properties` (properties file; keys without the `tape.` prefix)
+- `-Dtape.<key>=<value>` system properties
 
-### 2. 配置项
+### 2. Configuration
 
-| key | 默认 | 说明 |
+| Key | Default | Description |
 | --- | --- | --- |
-| `dir` | `./tape-runs` | 输出根目录，每次启动创建一个 `<run>` 子目录 |
-| `run` | 时间戳 | run 名称；目录已存在时追加 `-2`、`-3` 等后缀 |
-| `enabled` | `true` | 总开关，`false` 时完全不埋点 |
-| `httpServer` | `true` | 录制入站 HTTP（Spring MVC `DispatcherServlet`） |
-| `httpClient` | `true` | 录制出站 HTTP（`RestTemplate`） |
-| `jdbc` | `true` | 录制 JDBC SQL 与参数 / 结果集 |
-| `file` | `true` | 录制文件读写 |
-| `message` | `true` | 录制消息 / 事件（Spring 事件、Kafka、RabbitMQ） |
-| `maxInlineBytes` | `262144` | 超过此大小的 body / 文件内容 / 消息体写入 `blobs/<sha256>.bin`，事件里只留 `*Ref` 与 hash |
-| `maxSqlRows` | `10000` | 单次查询最多记录的行数，超出置 `rowsTruncated=true` |
-| `fileRoot` | 空（全部） | 只记录此目录下的文件操作，路径转为相对路径（强烈建议设置，避免 JDK/临时文件噪音） |
-| `redactHeaders` | `authorization,cookie,set-cookie,proxy-authorization` | 值替换为 `<redacted>` 的 header（大小写不敏感，同时作用于消息 headers） |
-| `excludePaths` | 空 | 入站请求路径正则，逗号分隔，命中的请求不记录（如 `^/actuator(/.*)?$`） |
-| `debug` | `false` | 打印 ByteBuddy 转换日志与内部错误堆栈 |
+| `dir` | `./tape-runs` | Output root directory; each launch creates a `<run>` subdirectory |
+| `run` | timestamp | Run name; if the directory exists, `-2`, `-3`, etc. are appended |
+| `enabled` | `true` | Master switch; when `false`, no instrumentation is installed |
+| `httpServer` | `true` | Record inbound HTTP (Spring MVC `DispatcherServlet`) |
+| `httpClient` | `true` | Record outbound HTTP (`RestTemplate`) |
+| `jdbc` | `true` | Record JDBC SQL, parameters, and result sets |
+| `file` | `true` | Record file reads and writes |
+| `message` | `true` | Record messages/events (Spring events, Kafka, RabbitMQ) |
+| `maxInlineBytes` | `262144` | Bodies/file contents/message payloads above this size go to `blobs/<sha256>.bin`; events keep only `*Ref` and hash |
+| `maxSqlRows` | `10000` | Maximum rows recorded per query; beyond this `rowsTruncated=true` |
+| `fileRoot` | empty (all) | Record file operations only under this directory, with paths made relative (strongly recommended to avoid JDK/temp-file noise) |
+| `redactHeaders` | `authorization,cookie,set-cookie,proxy-authorization` | Headers whose values are replaced with `<redacted>` (case-insensitive; also applies to message headers) |
+| `excludePaths` | empty | Comma-separated regexes of inbound request paths to skip (e.g. `^/actuator(/.*)?$`) |
+| `debug` | `false` | Print ByteBuddy transformation logs and internal error stack traces |
 
-### 3. 录制产物
+### 3. Recorded Artifacts
 
-**按一次请求一个 JSON 文件存放**，并做了缩进格式化（pretty JSON，2 空格），方便直接阅读和 diff：
+**One JSON file per request**, pretty-printed (2-space indentation) for easy reading and diffing:
 
 ```
 runs/my-run/
-├── manifest.json                run 元信息、配置、状态（running / finished）、计数、layout 说明
+├── manifest.json                Run metadata, config, status (running / finished), counts, layout notes
 ├── requests/
-│   ├── 0022-POST-api-orders.json     每次入站 HTTP 请求一个文件（文件名 = seq-方法-路径 slug）
+│   ├── 0022-POST-api-orders.json     One file per inbound HTTP request (filename = seq-method-path slug)
 │   ├── 0025-GET-api-orders-1.json
 │   └── ...
-├── background.json              没有入站请求归属的事件（启动阶段 SQL、定时任务、无 trace 的文件/消息等）
-└── blobs/<sha256>.bin           超过 maxInlineBytes 的 body / 文件内容 / 消息体原文
+├── background.json              Events not attributable to an inbound request (startup SQL, scheduled jobs, traceless file/message events, etc.)
+└── blobs/<sha256>.bin           Raw bodies / file contents / message payloads above maxInlineBytes
 ```
 
-每个 `requests/*.json` 的结构（格式化后）：
+Structure of each `requests/*.json` (formatted):
 
 ```json
 {
@@ -139,97 +137,97 @@ runs/my-run/
 }
 ```
 
-- `request` / `response` 就是该次 API 的输入与输出；`events` 是该请求内按 `seq` 顺序发生的所有副作用事件（`sql` / `http_client` / `file` / `message`）。
-- 每个事件文件在事件发生时即时重写（先写 `.tmp` 再原子替换），进程异常退出也能保留已完成的事件；`background.json` 结构为 `{"runId": "...", "events": [...]}`。
-- `manifest.json` 记录 `requestFiles`（请求数）、`backgroundEvents`（后台事件数）、`counts`（各类别事件总数）以及 `layout` 说明。
-- 公共 payload 字段：`body*` / `content*` / `payload*` 包含内联内容（文本 UTF-8 或 base64）、`*Encoding`、`*Size`、`*Sha256`、`*Truncated`、`*Ref`。
-- headers 统一小写，`redactHeaders` 命中的值替换为 `<redacted>`（HTTP 请求/响应与消息 headers 都适用）。
+- `request` / `response` are the API's input and output; `events` are all side-effect events within that request in `seq` order (`sql` / `http_client` / `file` / `message`).
+- Each request file is rewritten immediately when an event occurs (write `.tmp`, then atomic replace), so completed events survive an abnormal process exit; `background.json` has the shape `{"runId": "...", "events": [...]}`.
+- `manifest.json` records `requestFiles` (request count), `backgroundEvents` (background event count), `counts` (total events per category), and `layout` notes.
+- Common payload fields: `body*` / `content*` / `payload*` hold inline content (UTF-8 text or base64), `*Encoding`, `*Size`, `*Sha256`, `*Truncated`, `*Ref`.
+- Header names are lowercased; values matching `redactHeaders` are replaced with `<redacted>` (applies to HTTP request/response and message headers).
 
-**Trace 关联**：入站请求读取 `X-Tape-Trace-Id` 头（没有则生成），在该请求线程内通过 ThreadLocal 传递给出站 HTTP、SQL、文件、消息事件；出站 `RestTemplate` 会把 trace 头透传到下游。没有入站 trace 的事件（如启动阶段）进入 `background.json`。每个入站请求缺少 trace 时自动生成，保证一次请求一个文件。
+**Trace correlation**: an inbound request reads the `X-Tape-Trace-Id` header (generating one if absent) and propagates it via ThreadLocal to outbound HTTP, SQL, file, and message events within that request thread; outbound `RestTemplate` forwards the trace header downstream. Events without an inbound trace (e.g. at startup) go to `background.json`. Every inbound request gets a trace even if the header is missing, guaranteeing one file per request.
 
-### 4. 记录的消息类型
+### 4. Recorded Message Types
 
-| channel | 拦截点 | 说明 |
+| Channel | Interception point | Description |
 | --- | --- | --- |
-| `spring-event` | `AbstractApplicationContext#publishEvent(Object, ResolvableType)` | 进程内 Spring 事件；`target` 为事件类名，`payload` 为事件 `toString()`（示例应用中的 `OrderCreatedEvent` 即通过此方式记录） |
-| `kafka` | Spring Kafka `KafkaTemplate#doSend(ProducerRecord)` | 记录 topic、partition、key、headers、value；异步发送失败回调里的异常不在此捕获 |
-| `rabbitmq` | Spring AMQP `RabbitTemplate#doSend(String, String, Message, CorrelationData)` | 记录 exchange、routingKey、消息 headers、content-type、body |
+| `spring-event` | `AbstractApplicationContext#publishEvent(Object, ResolvableType)` | In-process Spring events; `target` is the event class name, `payload` is the event's `toString()` (`OrderCreatedEvent` in the sample app is recorded this way) |
+| `kafka` | Spring Kafka `KafkaTemplate#doSend(ProducerRecord)` | Records topic, partition, key, headers, value; exceptions in async send failure callbacks are not captured here |
+| `rabbitmq` | Spring AMQP `RabbitTemplate#doSend(String, String, Message, CorrelationData)` | Records exchange, routingKey, message headers, content-type, body |
 
-其他消息中间件（JMS、MQ、邮件等）可在业务代码或自己的 Agent 中直接调用运行时公开方法接入（见下文"自定义事件"）。
+Other messaging middleware (JMS, MQ, mail, etc.) can integrate directly by calling the runtime's public API from business code or your own agent (see "Custom Events" below).
 
-### 5. 自定义事件
+### 5. Custom Events
 
-`TapeRuntime.recordMessage` 是公开 API（bootstrap 可见），可直接在应用代码或自定义 Advice 中调用：
+`TapeRuntime.recordMessage` is a public API (visible to the bootstrap classloader) and can be called directly from application code or custom Advice:
 
 ```java
 TapeRuntime.recordMessage(
     TapeRuntime.currentTraceId(),      // traceId
-    System.nanoTime(),                  // 开始时间（用于 durationMs）
+    System.nanoTime(),                  // start time (for durationMs)
     "jms",                              // channel
     "send",                             // operation
     "queue:orders",                     // target
-    Map.of("correlation-id", "abc"),    // headers（自动脱敏）
+    Map.of("correlation-id", "abc"),    // headers (redacted automatically)
     "application/json",                 // contentType
-    payloadBytes,                       // byte[]，可空
-    null);                              // error（异常信息，成功传 null）
+    payloadBytes,                       // byte[], may be null
+    null);                              // error (exception message, null on success)
 ```
 
-应用若未依赖 `tape-runtime`，也可以只通过反射调用，或直接扩展 `TapeInstrumentation` 添加 Advice（步骤见 `docs/design.md`）。
+If the application does not depend on `tape-runtime`, it can call the method reflectively, or you can extend `TapeInstrumentation` with a new Advice (steps in `docs/design.md`).
 
-## 示例应用
+## Sample Application
 
-`examples/sample-springboot` 是一个最小 Spring Boot 应用，一次下单链路同时覆盖五类录制事件：
+`examples/sample-springboot` is a minimal Spring Boot application whose order flow exercises all five event categories:
 
-- `GET /api/products/{sku}` → H2 查询
-- `POST /api/orders` → 校验 → 查产品 → `RestTemplate` 调内部"第三方定价服务"（`/quote`）→ 插入订单 → `Files.writeString` 写确认文件 → 发布 `OrderCreatedEvent`
-- `POST /api/echo` → 通过 Spring 6 `RestClient` POST 调用内部"第三方" `/echo`，演示 RestClient 请求体/响应体录制
-- `GET /api/orders/{id}`、`GET /api/orders/{id}/confirmation` → 查询数据库 / `Files.readString` 读文件
+- `GET /api/products/{sku}` → H2 query
+- `POST /api/orders` → validate → look up product → call internal "third-party pricing service" (`/quote`) via `RestTemplate` → insert order → write confirmation file with `Files.writeString` → publish `OrderCreatedEvent`
+- `POST /api/echo` → POST to internal "third-party" `/echo` via Spring 6 `RestClient`, demonstrating RestClient request/response body recording
+- `GET /api/orders/{id}`, `GET /api/orders/{id}/confirmation` → database query / file read via `Files.readString`
 
-运行 `scripts/demo.sh` 可看到一次 run 中每类事件的实际 JSON 样例。
+Run `scripts/demo.sh` to see real JSON examples for every event category in one run.
 
-## OpenCode skill：Camel → MVC 一致性录制
+## OpenCode Skill: Camel → MVC Parity Recording
 
-仓库（上级目录）内置 `.opencode/skills/camel-mvc-parity/`，把"Camel 迁移到 Spring MVC 前后的功能确定性测试"固化成可复用流程：
+The repository ships `.opencode/skills/camel-mvc-parity/`, which packages "deterministic functional testing before and after a Camel to Spring MVC migration" into a reusable workflow:
 
-1. `scripts/scan_routes.py` 扫描代码生成 `<project>/parity-tests/api-inventory.json`
-2. `scripts/generate_cases.py` 根据清单与源码（DTO 字段、seed、状态码、鉴权注解）生成 `parity-tests/cases/all.json` 骨架（happy / validation / not-found / unauthorized / MQ trigger 草稿），再按 `references/test-design.md` 审查补齐
-3. `scripts/run_with_tape.sh` 挂 Tape agent 启动应用、执行用例、优雅停止并校验
-4. `scripts/verify_run.py` 校验录制完整性（manifest 状态、用例覆盖率、类别计数）
+1. `scripts/scan_routes.py` scans the code and produces `<project>/parity-tests/api-inventory.json`
+2. `scripts/generate_cases.py` generates the `parity-tests/cases/all.json` skeleton from the inventory and source (DTO fields, seed data, status codes, authorization annotations — happy / validation / not-found / unauthorized / MQ trigger drafts), which is then reviewed and completed per `references/test-design.md`
+3. `scripts/run_with_tape.sh` launches the app with the Tape agent, runs the cases, stops gracefully, and verifies
+4. `scripts/verify_run.py` verifies recording integrity (manifest status, case coverage, category counts)
 
-把上级目录的 `.opencode/skills/camel-mvc-parity/` 复制到目标项目根目录的 `.opencode/skills/` 或用户级 `~/.config/opencode/skills/` 即可被 OpenCode 发现。流程、参数与注意事项见该目录下的 `SKILL.md`；Camel 栈的埋点覆盖与缺口见 `references/tape-coverage.md`。
+Copy `.opencode/skills/camel-mvc-parity/` into the target project's `.opencode/skills/` or the user-level `~/.config/opencode/skills/` to make it discoverable by OpenCode. Workflow, parameters, and caveats are in that directory's `SKILL.md`; Camel stack coverage and gaps are in `references/tape-coverage.md`.
 
-### 多 Agent 协作（OpenCode Agents）
+### Multi-Agent Collaboration (OpenCode Agents)
 
-上级目录 `.opencode/agents/` 下定义了 5 个 agent，由 `camel-mvc-orchestrator`（primary）统一编排：
+`.opencode/agents/` defines 5 agents orchestrated by `camel-mvc-orchestrator` (primary):
 
-| Agent | 模式 | 职责 |
+| Agent | Mode | Responsibility |
 | --- | --- | --- |
-| `camel-mvc-orchestrator` | primary | 六步流程编排、gate 检查、失败回退、最终汇报（不直接改代码/跑命令） |
-| `camel-mvc-test` | subagent | 第 1 步扫描代码并生成全覆盖用例脚本；第 3 步录制 before；第 5 步用同一脚本录制 after |
-| `camel-mvc-stub` | subagent | 第 2 步根据代码识别的 HTTP/MQ 下游生成确定性 stub、compose、MQ 发送脚本、reset.sh |
-| `camel-to-spring-mvc` | subagent | 第 4 步执行 Camel → Spring MVC 转换。本体来自 [Camel-To-MVC](https://github.com/kelwenqiu/Camel-To-MVC)，配套 skill `camel-to-spring-mvc` 提供 333 条映射表与盘点/骨架/三列报告脚本；行为基线改用 Tape `recordings/before` |
-| `camel-mvc-qa` | subagent | 第 6 步运行对比、逐条 review 差异、输出 `parity-tests/qa/qa-report.md`（PASS/FAIL/NEEDS_REVIEW） |
+| `camel-mvc-orchestrator` | primary | Six-step orchestration, gate checks, failure routing, final report (does not edit code or run commands directly) |
+| `camel-mvc-test` | subagent | Step 1: scan code and generate the full-coverage test suite; Step 3: record before; Step 5: record after with the same suite |
+| `camel-mvc-stub` | subagent | Step 2: generate deterministic stubs for HTTP/MQ downstreams identified in the code, plus compose, MQ send scripts, and reset.sh |
+| `camel-to-spring-mvc` | subagent | Step 4: perform the Camel → Spring MVC conversion. Based on [Camel-To-MVC](https://github.com/kelwenqiu/Camel-To-MVC); its companion skill `camel-to-spring-mvc` provides the 333-entry mapping table plus inventory/scaffold/three-column-report scripts; the behavioral baseline is Tape's `recordings/before` |
+| `camel-mvc-qa` | subagent | Step 6: run the comparison, review each difference, and produce `parity-tests/qa/qa-report.md` (PASS/FAIL/NEEDS_REVIEW) |
 
-流程：
+Flow:
 
 ```
-test(生成脚本) → stub(生成 stub) → test(录制 before) → camel-to-spring-mvc(代码转换) → test(录制 after) → qa(对比评审)
+test (generate cases) → stub (generate stubs) → test (record before) → camel-to-spring-mvc (convert code) → test (record after) → qa (compare and review)
 ```
 
-使用方法：在目标项目根目录保留上级目录 `.opencode/agents/` 与 `.opencode/skills/camel-mvc-parity/`、`.opencode/skills/camel-to-spring-mvc/`，在 OpenCode 中切换到 `camel-mvc-orchestrator`（或直接说"用 camel-mvc-orchestrator 做 Camel→MVC 迁移的录制验收"），提供项目路径、app jar、端口、健康检查、`tape-agent.jar` 与 `tape.properties` 等参数即可。产物目录（`parity-tests/` 与 `recordings/`）及 gate 详见 `.opencode/skills/camel-mvc-parity/references/workflow.md`，stub 与 QA 规范见 `stub-guide.md`、`qa-review.md`。
+Usage: keep `.opencode/agents/`, `.opencode/skills/camel-mvc-parity/`, and `.opencode/skills/camel-to-spring-mvc/` in the target project root, switch to `camel-mvc-orchestrator` in OpenCode (or simply say "use camel-mvc-orchestrator to run the recorded acceptance for the Camel→MVC migration"), and provide the project path, app jar, port, health check, `tape-agent.jar`, and `tape.properties`. Artifact layout (`parity-tests/` and `recordings/`) and gates are documented in `.opencode/skills/camel-mvc-parity/references/workflow.md`; stub and QA guidelines are in `stub-guide.md` and `qa-review.md`.
 
-转换 agent 额外要求（详见上级目录 `.opencode/agents/camel-to-spring-mvc.md`）：阶段 0–2 先盘点（`camel_inventory.py --strict`，unmapped 必须为 0）并产出 `docs/camel-migration-plan.md` + `.camel-migration/mapping.json`；阶段 3 用 `camel_scaffold.py` 生成 L1/L2 骨架再补 L3；阶段 5 用 `camel_diff_report.py --fail-under 0.9 --strict-unmapped` 出三列报告；行为比对仍由 QA 用 `compare_runs.py` 对 Tape 前后录制完成。迁移时下游 HTTP 必须保持 `RestTemplate`/`RestClient`、MQ 生产使用 `KafkaTemplate`/`RabbitTemplate`（JMS 需先补 Tape 埋点），并保留 stub 注入的配置键名。
+Additional requirements for the conversion agent (see `.opencode/agents/camel-to-spring-mvc.md`): stages 0–2 run the inventory first (`camel_inventory.py --strict`, `unmapped` must be 0) and produce `docs/camel-migration-plan.md` + `.camel-migration/mapping.json`; stage 3 uses `camel_scaffold.py` to generate L1/L2 skeletons before filling in L3; stage 5 uses `camel_diff_report.py --fail-under 0.9 --strict-unmapped` to produce the three-column report; behavioral comparison is still performed by QA with `compare_runs.py` over the Tape before/after recordings. During migration, downstream HTTP must keep using `RestTemplate`/`RestClient`, MQ production must use `KafkaTemplate`/`RabbitTemplate` (JMS requires adding Tape instrumentation first), and configuration keys injected by the stubs must be preserved.
 
-## 已知限制
+## Known Limitations
 
-- HTTP 入站只覆盖 Spring MVC `DispatcherServlet`（含 Spring Boot 3 fat jar）；WebFlux、Servlet 过滤器中直接返回的响应不在范围内。
-- HTTP 出站覆盖 `RestTemplate`（Spring 6.1 的 `execute` 4 参 / 5 参 `doExecute` 路径）与 `RestClient` 等 Spring `ClientHttpRequest` 体系客户端；未覆盖 `WebClient`（Reactive）、JDK `HttpClient` 直接调用、OkHttp、Apache HttpClient 原生调用等。
-- JDBC 通过包装 `Driver.connect` 返回代理实现，依赖 `Connection.createStatement`/`prepareStatement`、`ResultSet` 常见 getter；批量 `addBatch` 的 SQL 文本无法被代理拿到时只记录参数与执行结果。
-- 文件覆盖 `FileInputStream`/`FileOutputStream(File)`（`FileReader`/`FileWriter` 底层走这两个流）、`Files.readAllBytes`/`Files.write(Path, byte[], OpenOption[])`、`Files.readString`/`Files.writeString`；未覆盖 NIO `FileChannel`、`RandomAccessFile`、`Files.newBufferedReader`/`newBufferedWriter` 等直接通道用法。未设置 `fileRoot` 时会产生较多噪音。
-- 消息只内置 Spring 事件、Spring Kafka `KafkaTemplate`、Spring AMQP `RabbitTemplate`；Kafka 异步发送失败回调中的异常不会回填到事件；JMS / 其他 MQ 需自定义接入。
-- 多线程/异步请求中下游事件归属依赖线程上下文传递；未显式传递 trace 的异步任务 `traceId` 可能为 `null` 或最近一次入站 trace。
-- 仅支持 Java 17+（编译目标 17）；需要 `-javaagent` 权限，不支持 native image。
+- Inbound HTTP covers only Spring MVC `DispatcherServlet` (including Spring Boot 3 fat jars); WebFlux and responses written directly from Servlet filters are out of scope.
+- Outbound HTTP covers `RestTemplate` (the 4-arg / 5-arg `doExecute` paths in Spring 6.1) and Spring `ClientHttpRequest`-based clients such as `RestClient`; `WebClient` (reactive), direct JDK `HttpClient` calls, OkHttp, and native Apache HttpClient calls are not covered.
+- JDBC works by wrapping `Driver.connect` and returning a proxy, relying on `Connection.createStatement`/`prepareStatement` and common `ResultSet` getters; for batched `addBatch` statements where the proxy cannot obtain the SQL text, only parameters and execution results are recorded.
+- Files cover `FileInputStream`/`FileOutputStream(File)` (`FileReader`/`FileWriter` go through these streams), `Files.readAllBytes`/`Files.write(Path, byte[], OpenOption[])`, and `Files.readString`/`Files.writeString`; NIO `FileChannel`, `RandomAccessFile`, and `Files.newBufferedReader`/`newBufferedWriter` are not covered. Without `fileRoot` set, expect considerable noise.
+- Messages cover only Spring events, Spring Kafka `KafkaTemplate`, and Spring AMQP `RabbitTemplate`; exceptions in Kafka async send failure callbacks are not recorded on the event; JMS and other MQ systems require custom integration.
+- In multi-threaded or asynchronous flows, event attribution depends on thread context propagation; async tasks that do not explicitly propagate the trace may have a `null` `traceId` or inherit the most recent inbound trace.
+- Java 17+ only (compiled for 17); requires `-javaagent` permission and does not support native images.
 
-## 扩展
+## Extending
 
-见 [docs/design.md](docs/design.md)（bootstrap 类加载隔离、埋点位置、运行时数据流、新增埋点类别 / 框架适配的步骤）。
+See [docs/design.md](docs/design.md) (bootstrap classloader isolation, instrumentation points, runtime data flow, and steps for adding new event categories or framework adapters).

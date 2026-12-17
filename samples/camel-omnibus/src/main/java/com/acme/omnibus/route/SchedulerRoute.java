@@ -5,10 +5,10 @@ import org.apache.camel.model.dataformat.JsonLibrary;
 import org.springframework.stereotype.Component;
 
 /**
- * 调度入口：timer / quartz(cron) / pollEnrich / resequence。
+ * Scheduling entrypoints: timer / quartz(cron) / pollEnrich / resequence.
  *
- * <p>timer 与 quartz 在转换后的落点都是 @Scheduled，但触发语义不同：
- * timer 的 period 是「上一次结束后再等」，fixedRate 是「固定频率」——报告里会作为差异项。
+ * <p>timer and quartz both map to @Scheduled after conversion, but trigger semantics differ:
+ * timer's period waits after the previous run finishes, fixedRate is fixed frequency — the report flags this as a difference.
  */
 @Component
 public class SchedulerRoute extends RouteBuilder {
@@ -37,7 +37,7 @@ public class SchedulerRoute extends RouteBuilder {
                 .setHeader("ratesUpdatedAt", simple("${date:now:yyyy-MM-dd HH:mm:ss}"))
                 .log("rates applied: ${body}");
 
-        // 乱序事件重排：batch + timeout，转换后对应「按 seq 排序后分批处理」
+        // Reorder out-of-order events: batch + timeout; after conversion, sort by seq and process in batches
         from("direct:resequenceEvents").routeId("event-resequence")
                 .resequence(header("seq")).batch().size(10).timeout(1000)
                 .to("direct:traceLog");

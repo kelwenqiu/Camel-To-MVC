@@ -514,10 +514,10 @@ def build_report(before, after, cfg, ignored=None):
 
 def render_markdown(report, cfg):
     lines = []
-    lines.append("# QA 对比报告（before vs after）")
+    lines.append("# QA Comparison Report (before vs after)")
     lines.append("")
     verdict = report["verdict"]
-    lines.append(f"- **结论**: {verdict}")
+    lines.append(f"- **Verdict**: {verdict}")
     lines.append(f"- **before**: `{report['before']['dir']}` — status={report['before']['status']}, "
                  f"requests={report['before']['requestFiles']}, background={report['before']['backgroundEvents']}")
     lines.append(f"- **after**: `{report['after']['dir']}` — status={report['after']['status']}, "
@@ -525,20 +525,20 @@ def render_markdown(report, cfg):
     lines.append("")
 
     s = report["summary"]
-    lines.append("## 概览")
+    lines.append("## Overview")
     lines.append("")
-    lines.append("| 指标 | 值 |")
+    lines.append("| Metric | Value |")
     lines.append("| --- | --- |")
-    lines.append(f"| 配对的请求数 | {s['pairedRequests']} |")
-    lines.append(f"| 完全一致的请求数 | {s['identicalRequests']} |")
-    lines.append(f"| 有差异的请求数 | {s['differentRequests']} |")
-    lines.append(f"| 差异总条数 | {s['totalDifferences']} |")
-    lines.append(f"| before 缺失 / after 多出 | {len(s['missingInAfter'])} / {len(s['extraInAfter'])} |")
+    lines.append(f"| Paired requests | {s['pairedRequests']} |")
+    lines.append(f"| Identical requests | {s['identicalRequests']} |")
+    lines.append(f"| Requests with differences | {s['differentRequests']} |")
+    lines.append(f"| Total differences | {s['totalDifferences']} |")
+    lines.append(f"| Missing in after / extra in after | {len(s['missingInAfter'])} / {len(s['extraInAfter'])} |")
     lines.append("")
 
-    lines.append("### 事件计数")
+    lines.append("### Event Counts")
     lines.append("")
-    lines.append("| 类别 | before | after |")
+    lines.append("| Category | before | after |")
     lines.append("| --- | --- | --- |")
     cats = sorted(set(report["before"]["eventCounts"]) | set(report["after"]["eventCounts"]))
     for c in cats:
@@ -548,12 +548,12 @@ def render_markdown(report, cfg):
     lines.append("")
 
     if report["differencesByRequest"]:
-        lines.append("## 按请求的差异明细")
+        lines.append("## Differences by Request")
         lines.append("")
         for tid, diffs in report["differencesByRequest"].items():
-            lines.append(f"### `{tid}` — {len(diffs)} 处差异")
+            lines.append(f"### `{tid}` — {len(diffs)} difference(s)")
             lines.append("")
-            lines.append("| 字段路径 | 类型 | before | after |")
+            lines.append("| Field path | Type | before | after |")
             lines.append("| --- | --- | --- | --- |")
             for d in diffs:
                 b = format_cell(d.get("before"), cfg)
@@ -562,7 +562,7 @@ def render_markdown(report, cfg):
             lines.append("")
 
     if report["unpaired"]:
-        lines.append("## 未配对请求")
+        lines.append("## Unpaired Requests")
         lines.append("")
         for item in report["unpaired"]:
             lines.append(f"- `{item['traceId']}`: {item['kind']} — {item['message']}")
@@ -570,16 +570,16 @@ def render_markdown(report, cfg):
 
     ignored = report.get("ignoredNonCase") or {}
     if ignored.get("before") or ignored.get("after"):
-        lines.append("## 不属于任何用例的请求（已忽略）")
+        lines.append("## Requests Not Matching Any Case (ignored)")
         lines.append("")
         lines.append(f"- before: {', '.join(ignored.get('before') or []) or '(none)'}")
         lines.append(f"- after: {', '.join(ignored.get('after') or []) or '(none)'}")
         lines.append("")
 
     if report["verdict"] == "IDENTICAL":
-        lines.append("## 结果")
+        lines.append("## Result")
         lines.append("")
-        lines.append("所有配对请求的 API 输入/输出及副作用事件在归一化后一致。")
+        lines.append("All paired requests have identical API inputs/outputs and side-effect events after normalization.")
         lines.append("")
     return "\n".join(lines)
 

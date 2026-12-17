@@ -163,10 +163,10 @@
     "src/main/resources/camel/rests.xml"
    ],
    "risk": "A",
-   "spring": "同类私有方法 / 注入 Service 直接调用",
-   "rule": "direct 是同步进程内调用，语义等价于方法调用",
+   "spring": "Private method in the same class / injected Service call",
+   "rule": "direct is a synchronous in-process call, semantically equivalent to a method call",
    "camel": ".to(\"direct:validate\")",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "kind": "expression",
@@ -177,10 +177,10 @@
     "src/main/resources/camel/route-context.xml"
    ],
    "risk": "A",
-   "spring": "方法参数 / 局部变量",
-   "rule": "${header.x}→参数，${body}→入参，${exchangeProperty.x}→局部变量",
+   "spring": "Method parameter / local variable",
+   "rule": "${header.x}→parameter, ${body}→input parameter, ${exchangeProperty.x}→local variable",
    "camel": "simple(\"${header.id}\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "eip",
@@ -191,10 +191,10 @@
     "src/main/resources/camel/orders.xml"
    ],
    "risk": "A",
-   "spring": "局部变量 / DTO 字段",
-   "rule": "不要用 request.setAttribute 模拟 Header",
+   "spring": "Local variable / DTO field",
+   "rule": "Do not simulate headers with request.setAttribute",
    "camel": ".setHeader(\"k\", constant(\"v\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "endpoint",
@@ -206,10 +206,10 @@
     "src/main/resources/camel/route-context.xml"
    ],
    "risk": "A",
-   "spring": "注入后直接调用",
-   "rule": "method 名保持，参数按类型匹配",
+   "spring": "Direct call after injection",
+   "rule": "Keep the method name; match arguments by type",
    "camel": ".to(\"bean:orderService?method=create\")",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "kind": "eip",
@@ -220,10 +220,10 @@
     "src/main/resources/camel/orders.xml"
    ],
    "risk": "A",
-   "spring": "return \"ok\" / 赋值",
-   "rule": "常量、表达式、方法引用三种形态分别处理",
+   "spring": "return \"ok\" / assignment",
+   "rule": "Handle constants, expressions, and method references separately",
    "camel": ".setBody(constant(\"ok\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -235,9 +235,9 @@
    ],
    "risk": "A",
    "spring": "log.info(\"received {}\", body)",
-   "rule": "保留原消息措辞与关键字段；level 映射到日志级别",
+   "rule": "Keep original wording and key fields; map level to log level",
    "camel": ".log(\"received ${body}\")",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -248,9 +248,9 @@
    ],
    "risk": "A",
    "spring": "if / else if / switch",
-   "rule": "分支顺序、条件表达式逐条对应，不合并条件、不调整顺序",
+   "rule": "Branch order and conditions map one-to-one; do not merge conditions or reorder",
    "camel": ".choice()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -260,10 +260,10 @@
     "src/main/resources/camel/orders.xml"
    ],
    "risk": "A",
-   "spring": "if (条件)",
-   "rule": "simple/xpath 表达式要能直译成 Java 布尔表达式",
+   "spring": "if (condition)",
+   "rule": "simple/xpath expressions must translate directly into Java boolean expressions",
    "camel": ".when(simple(\"${header.type} == 'A'\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -274,9 +274,9 @@
    ],
    "risk": "A",
    "spring": "else",
-   "rule": "Camel 的 otherwise 覆盖其余全部情况，MVC 要保证没有遗漏分支",
+   "rule": "Camel's otherwise covers all remaining cases; MVC must guarantee no branch is missed",
    "camel": ".otherwise()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "config",
@@ -287,10 +287,10 @@
     "src/main/java/com/acme/xmlapp/processor/ValidateProcessor.java"
    ],
    "risk": "A",
-   "spring": "方法入参",
-   "rule": "同上",
+   "spring": "Method input parameter",
+   "rule": "Same as above",
    "camel": "getIn().getBody()",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "dataformat",
@@ -302,9 +302,9 @@
    ],
    "risk": "A",
    "spring": "Jackson ObjectMapper",
-   "rule": "命名策略、日期格式、null 处理、未知字段策略",
+   "rule": "Naming strategy, date format, null handling, unknown-field policy",
    "camel": ".json()",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "kind": "eip",
@@ -316,9 +316,9 @@
    ],
    "risk": "A",
    "spring": "@ResponseBody + Jackson",
-   "rule": "ObjectMapper 配置（命名策略、日期格式）要与原 dataFormat 一致",
+   "rule": "ObjectMapper configuration (naming strategy, date format) must match the original dataFormat",
    "camel": ".marshal().json()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -330,9 +330,9 @@
    ],
    "risk": "B",
    "spring": "for / Stream.flatMap",
-   "rule": "并行度、streaming、聚合策略必须显式",
+   "rule": "Parallelism, streaming, and aggregation strategy must be explicit",
    "camel": ".split(body())",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "endpoint",
@@ -342,10 +342,10 @@
     "src/main/resources/camel/orders.xml"
    ],
    "risk": "A",
-   "spring": "@Service 方法",
-   "rule": "无状态 Processor → Service 方法；有成员变量 → 独立 Bean，状态改显式参数",
+   "spring": "@Service method",
+   "rule": "Stateless Processor → Service method; with member state → standalone Bean with explicit state parameters",
    "camel": ".process(new OrderProcessor())",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "kind": "endpoint",
@@ -356,9 +356,9 @@
    ],
    "risk": "B",
    "spring": "@Async + ThreadPoolTaskExecutor / ApplicationEventPublisher",
-   "rule": "seda 是异步队列：线程、队列容量、拒绝策略必须显式声明",
+   "rule": "seda is an async queue: threads, queue capacity, and rejection policy must be declared explicitly",
    "camel": ".to(\"seda:x\")",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "kind": "endpoint",
@@ -369,9 +369,9 @@
    ],
    "risk": "B",
    "spring": "@Scheduled(fixedRate=5000)",
-   "rule": "period→fixedRate；delay→initialDelay；fixedRate 与 fixedDelay 语义不同，按原意选",
+   "rule": "period→fixedRate; delay→initialDelay; fixedRate and fixedDelay differ semantically — choose per original intent",
    "camel": "from(\"timer:foo?period=5000\")",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "kind": "config",
@@ -381,10 +381,10 @@
     "src/main/java/com/acme/xmlapp/processor/StatusBinder.java"
    ],
    "risk": "A",
-   "spring": "@RequestHeader / 参数",
-   "rule": "同上",
+   "spring": "@RequestHeader / parameter",
+   "rule": "Same as above",
    "camel": "getIn().getHeader(\"x\")",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "config",
@@ -395,9 +395,9 @@
    ],
    "risk": "A",
    "spring": "${placeholder}",
-   "rule": "Camel 用 {{}}，Spring 用 ${}，批量替换要防误伤",
+   "rule": "Camel uses {{}}, Spring uses ${}; batch replacement must avoid false matches",
    "camel": "{{placeholder}}",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "config",
@@ -407,10 +407,10 @@
     "src/main/resources/camel/route-context.xml"
    ],
    "risk": "A",
-   "spring": "@Configuration 内按组注册 RouteBuilder / 分组 Service",
-   "rule": "同一 routeContext 的路由在 MVC 里保持同组，不拆散",
+   "spring": "RouteBuilder per group inside @Configuration / grouped Services",
+   "rule": "Routes in the same routeContext stay grouped in MVC; do not split them",
    "camel": "<routeContext id=\"x\">",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   },
   {
    "kind": "eip",
@@ -420,10 +420,10 @@
     "src/main/resources/camel/orders.xml"
    ],
    "risk": "A",
-   "spring": "类型化方法参数 / ObjectMapper.convertValue",
-   "rule": "隐式转换显式化，转换失败异常类型要对齐",
+   "spring": "Typed method parameter / ObjectMapper.convertValue",
+   "rule": "Make implicit conversion explicit; conversion failure exception types must align",
    "camel": ".convertBodyTo(Order.class)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -433,10 +433,10 @@
     "src/main/resources/camel/orders.xml"
    ],
    "risk": "A",
-   "spring": "@ExceptionHandler（@RestControllerAdvice）",
-   "rule": "仅当异常在 HTTP 边界处理；Service 内部消化用 try/catch + 领域异常",
+   "spring": "@ExceptionHandler (@RestControllerAdvice)",
+   "rule": "Only for exceptions handled at the HTTP boundary; internal Service handling uses try/catch + domain exceptions",
    "camel": "onException(IllegalArgumentException.class)",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "endpoint",
@@ -446,10 +446,10 @@
     "src/main/resources/camel/route-context.xml"
    ],
    "risk": "B",
-   "spring": "@Scheduled 轮询 + Files.move",
-   "rule": "幂等（idempotentRepository）、move/预移动、readLock 必须还原；否则会重复处理或读到半截文件",
+   "spring": "@Scheduled polling + Files.move",
+   "rule": "Must restore idempotency (idempotentRepository), move/pre-move, and readLock; otherwise files get processed twice or read half-written",
    "camel": "from(\"file:inbox?move=.done\")",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "kind": "endpoint",
@@ -460,9 +460,9 @@
    ],
    "risk": "A",
    "spring": "@RestController + @RequestMapping(\"/orders\")",
-   "rule": "一个 rest() 配置段 → 一个 Controller；子资源用嵌套 @RequestMapping",
+   "rule": "One rest() block → one Controller; nest @RequestMapping for sub-resources",
    "camel": "rest(\"/orders\")",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "kind": "endpoint",
@@ -473,9 +473,9 @@
    ],
    "risk": "B",
    "spring": "server.* / spring.jackson.* / server.servlet.context-path",
-   "rule": "port→server.port；bindingMode(json)→Jackson；component(servlet|jetty|undertow|netty-http)→对应 starter；contextPath→context-path",
+   "rule": "port→server.port; bindingMode(json)→Jackson; component(servlet|jetty|undertow|netty-http)→corresponding starter; contextPath→context-path",
    "camel": "restConfiguration()",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   }
  ],
  "byRisk": {
@@ -484,5 +484,7 @@
   "C": 0
  },
  "unmapped": [],
+ "unmappedKinds": 0,
+ "degraded": [],
  "coverage": 1.0
 }

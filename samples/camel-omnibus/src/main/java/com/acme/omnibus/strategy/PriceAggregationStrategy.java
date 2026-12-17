@@ -6,7 +6,7 @@ import org.apache.camel.AggregationStrategy;
 import java.math.BigDecimal;
 
 /**
- * enrich 的聚合策略：不改主链路 body，只把定价结果写进 header。
+ * Aggregation strategy for enrich: do not modify the main-path body; only write the pricing result into a header.
  */
 public class PriceAggregationStrategy implements AggregationStrategy {
 

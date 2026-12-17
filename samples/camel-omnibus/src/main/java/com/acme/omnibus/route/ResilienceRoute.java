@@ -8,11 +8,11 @@ import org.springframework.stereotype.Component;
 import javax.sql.DataSource;
 
 /**
- * 可靠性：事务 / 幂等 / 重试 / 死信 / 负载均衡 / doTry-doCatch-doFinally。
+ * Reliability: transactions / idempotency / retries / dead letter / load balancing / doTry-doCatch-doFinally.
  *
- * <p>这一组是转换中最容易「编译通过但语义变了」的部分：
- * transacted() 落到 @Transactional 时，异常类型决定回滚与否；
- * onException 的 maximumRedeliveries 在 Spring 里没有直接等价物，必须显式实现。
+ * <p>This group is the part most likely to "compile but change semantics" during conversion:
+ * when transacted() maps to @Transactional, exception type determines rollback;
+ * onException maximumRedeliveries has no direct Spring equivalent and must be implemented explicitly.
  */
 @Component
 public class ResilienceRoute extends RouteBuilder {
@@ -26,21 +26,21 @@ public class ResilienceRoute extends RouteBuilder {
     @Override
     public void configure() {
 
-        // 全局死信通道：重试 2 次后进 ORDER_DLQ
+        // Global dead-letter channel: enter ORDER_DLQ after 2 retries
         errorHandler(deadLetterChannel("jms:queue:ORDER_DLQ")
                 .maximumRedeliveries(2)
                 .redeliveryDelay(500)
                 .useExponentialBackOff()
                 .backOffMultiplier(2));
 
-        // 支付失败重试 3 次，退避 200ms 起
+        // Payment failure retries 3 times, starting with 200ms backoff
         onException(IllegalStateException.class)
                 .maximumRedeliveries(3)
                 .redeliveryDelay(200)
                 .useExponentialBackOff()
                 .backOffMultiplier(2);
 
-        // 幂等：同一个 paymentId 只处理一次，JDBC 仓储保证重启后仍生效
+        // Idempotency: process each paymentId once; JDBC repository survives restarts
         from("direct:paymentSweep").routeId("payment-sweep")
                 .idempotentConsumer(header("paymentId"), new JdbcMessageIdRepository(dataSource, "paymentSweep"))
                     .to("direct:processPayment")
@@ -61,7 +61,7 @@ public class ResilienceRoute extends RouteBuilder {
                 .end()
                 .setBody(exchangeProperty("payment"));
 
-        // doTry/doCatch/doFinally：失败进重试队列，finally 一定要记账
+        // doTry/doCatch/doFinally: failures go to retry queue; finally must always record the audit entry
         from("direct:paymentFallback").routeId("payment-fallback")
                 .doTry()
                     .to("direct:processPayment")
@@ -75,7 +75,7 @@ public class ResilienceRoute extends RouteBuilder {
         from("direct:paymentAudit").routeId("payment-audit")
                 .log("payment attempt finished for ${header.paymentId}");
 
-        // 双收单行轮询
+        // Round-robin across two acquirer routes
         from("direct:captureBalanced").routeId("capture-balanced")
                 .loadBalance().roundRobin()
                     .to("direct:acquirerA")

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 与 Camel 版 Order 字段同名同序 —— 字段顺序不影响语义比较，但影响可读性。
+ * Same field names and order as the Camel version of Order — field order does not affect semantic comparison but improves readability.
  */
 public class Order {
 

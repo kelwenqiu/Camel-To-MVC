@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-camel_diff_report.py — 从 git diff 生成 Camel → Spring Boot MVC 三列审查报告。
+camel_diff_report.py — Generate a three-column Camel → Spring Boot MVC review report from git diff.
 
-三列：原代码（Camel）/ 新代码（Spring MVC）/ AI 审查意见。
+Columns: original code (Camel) / new code (Spring MVC) / AI review comments.
 
-用法：
+Usage:
   python tools/camel_diff_report.py \
       --repo . \
       --base camel-baseline \
@@ -13,10 +13,10 @@ camel_diff_report.py — 从 git diff 生成 Camel → Spring Boot MVC 三列审
       --review  .camel-migration/review.json \
       --out docs/migration-report.html
 
-退出码：
-  0  正常
-  1  审查覆盖率低于 --fail-under
-  2  存在未登记进 mapping.json 的变更文件（仅在 --strict-unmapped 时）
+Exit codes:
+  0  success
+  1  review coverage below --fail-under
+  2  changed files not registered in mapping.json (only with --strict-unmapped)
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 # --------------------------------------------------------------------------- #
-# 基础工具
+# Utilities
 # --------------------------------------------------------------------------- #
 
 DEFAULT_IGNORE = [
@@ -45,9 +45,9 @@ DEFAULT_IGNORE = [
     ".camel-migration/*", "docs/*", ".github/*", ".gitignore", "*.html", "*.css", "*.js",
 ]
 
-# *.xml 默认忽略（logback.xml、jpa-persistence.xml 这类与路由无关），
-# 但**含 Camel 路由标记的 XML 一律要登记**：Camel XML DSL 的路由全在 .xml 里，
-# 整类忽略等于让 --strict-unmapped 对 XML 工程完全失效。判定见 is_reportable()。
+# *.xml is ignored by default (logback.xml, jpa-persistence.xml, etc. are unrelated to routes),
+# but **any XML containing Camel route markers must be registered**: Camel XML DSL routes live entirely in .xml files,
+# so ignoring the whole class would make --strict-unmapped completely ineffective for XML projects. See is_reportable().
 XML_CAMEL_MARKERS = (
     "camel.apache.org/schema/spring", "<routes", "<camelContext", "<routeContext",
     "<rests", "<restConfiguration", "<routeTemplate", "<route ", "<route\t", "<route\n",
@@ -62,10 +62,10 @@ def looks_like_camel_xml(text: Optional[str]) -> bool:
 
 
 def split_path_spec(spec: str) -> Tuple[str, Optional[int], Optional[int]]:
-    """把 `camel/orders.xml:45-52` 拆成 (path, from, to)。
+    """Split `camel/orders.xml:45-52` into (path, from, to).
 
-    agent.md 允许在 mapping.json 里用行区间只对照一段 XML；没有这个解析，
-    git show base:camel/orders.xml:45-52 必然失败，左列会整列空白而门禁不报错。
+    agent.md allows mapping.json to use line ranges to review just a slice of an XML file; without this parser,
+    `git show base:camel/orders.xml:45-52` would always fail, leaving the left column blank while the gate reports nothing.
     """
     m = re.match(r"^(?P<path>.+?):(?P<from>\d+)(?:-(?P<to>\d+))?$", spec.strip())
     if not m:
@@ -92,7 +92,7 @@ def run_git(repo: Path, args: Sequence[str], check: bool = True) -> subprocess.C
         errors="replace",
     )
     if check and proc.returncode != 0:
-        sys.stderr.write(f"[git] git {' '.join(args)} 失败：{proc.stderr.strip()}\n")
+        sys.stderr.write(f"[git] git {' '.join(args)} failed: {proc.stderr.strip()}\n")
         raise SystemExit(3)
     return proc
 
@@ -116,7 +116,7 @@ def read_json(path: Optional[str], default):
         return default
     p = Path(path)
     if not p.exists():
-        sys.stderr.write(f"[warn] 找不到 {p}，按空处理\n")
+        sys.stderr.write(f"[warn] {p} not found; treating as empty\n")
         return default
     with p.open(encoding="utf-8") as f:
         return json.load(f)
@@ -125,7 +125,7 @@ def read_json(path: Optional[str], default):
 def split_lines(text: Optional[str]) -> List[str]:
     if not text:
         return []
-    # 只按 \n 切，保留行内空白；去掉末尾换行产生的空行
+    # Split on \n only to preserve inline whitespace; drop the trailing empty line from the final newline
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     if lines and lines[-1] == "":
         lines.pop()
@@ -137,12 +137,12 @@ def esc(s: str) -> str:
 
 
 def path_html(p: str) -> str:
-    """路径优先在 / 处换行，避免类名被从中间劈开。"""
+    """Prefer line breaks at / so class names are not split in the middle."""
     return esc(p).replace("/", "/\u200b")
 
 
 def inline_md(text: str) -> str:
-    """极简 inline markdown：**粗体**、`代码`、换行。先转义再替换，防注入。"""
+    """Minimal inline markdown: **bold**, `code`, and line breaks. Escape first, then replace, to prevent injection."""
     raw = esc(text)
     parts = raw.split("`")
     balanced = len(parts) % 2 == 1
@@ -163,7 +163,7 @@ def inline_md(text: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# 数据结构
+# Data structures
 # --------------------------------------------------------------------------- #
 
 @dataclass
@@ -198,11 +198,11 @@ class Pair:
 
     @property
     def title_old(self) -> str:
-        return Path(self.camel).name if self.camel else "（新增文件）"
+        return Path(self.camel).name if self.camel else "(new file)"
 
     @property
     def title_new(self) -> str:
-        return Path(self.mvc).name if self.mvc else "（已删除）"
+        return Path(self.mvc).name if self.mvc else "(deleted)"
 
     @property
     def change_count(self) -> int:
@@ -229,7 +229,7 @@ class Pair:
 
 
 # --------------------------------------------------------------------------- #
-# diff → 行块
+# diff → line blocks
 # --------------------------------------------------------------------------- #
 
 def _merge_ranges(ranges: Iterable[Tuple[int, int]]) -> List[Tuple[int, int]]:
@@ -251,7 +251,7 @@ def _split_equal(
     ctx: int,
     forced: List[Tuple[int, int]],
 ) -> List[Row]:
-    """把 equal 区段切成「上下文块 + 折叠省略」，被审查意见命中的行强制展开。"""
+    """Split an equal region into context blocks and collapsed ellipses; lines covered by review comments are force-expanded."""
     rows: List[Row] = []
     n = i2 - i1
     if n == 0:
@@ -293,7 +293,7 @@ def _split_equal(
 
 
 def _line_flags(old_part: List[str], new_part: List[str]) -> Tuple[List[str], List[str]]:
-    """块内再做一次行级 diff，只给真正增删的行上色。"""
+    """Run a line-level diff inside the block so only truly added/deleted lines are highlighted."""
     old_flags = [""] * len(old_part)
     new_flags = [""] * len(new_part)
     if not old_part:
@@ -312,7 +312,7 @@ def _line_flags(old_part: List[str], new_part: List[str]) -> Tuple[List[str], Li
 
 
 def _cluster_ops(ops: List[Tuple], merge_gap: int, max_span: int = 60) -> List[List[Tuple]]:
-    """把「变更 + 少量相同行 + 变更」合并成一个审查块，避免 import/花括号级别的碎片行。"""
+    """Merge change + a few unchanged lines + change into one review block to avoid import/brace-level fragments."""
     clusters: List[List[Tuple]] = []
     i = 0
     while i < len(ops):
@@ -351,7 +351,7 @@ def build_rows(
     for cluster in _cluster_ops(sm.get_opcodes(), merge_gap, max_span):
         tag, i1, i2, j1, j2 = cluster[0]
         if len(cluster) == 1 and tag == "equal":
-            # equal 区段新旧行一一对应，把新侧行号换算成旧侧行号后一起参与展开
+            # In an equal region old and new lines map 1:1; translate new-side line numbers to old-side before expanding
             forced = list(forced_old)
             for a, b in forced_new:
                 if j1 < a <= j2:
@@ -407,11 +407,11 @@ def attach_comments(rows: List[Row], items: List[dict]) -> List[dict]:
 
 
 # --------------------------------------------------------------------------- #
-# 变更文件统计
+# Changed-file statistics
 # --------------------------------------------------------------------------- #
 
 def changed_files(repo: Path, base: str) -> List[Tuple[str, str]]:
-    """返回 [(status, path)]，包含未跟踪文件。"""
+    """Returns [(status, path)], including untracked files."""
     out: List[Tuple[str, str]] = []
     proc = run_git(repo, ["diff", "--name-status", "-M", base], check=False)
     if proc.returncode == 0:
@@ -450,7 +450,7 @@ def diff_stat(repo: Path, base: str) -> Tuple[int, int]:
 
 
 def untracked_line_count(repo: Path, base: str, patterns: Sequence[str]) -> int:
-    """git diff 不包含未跟踪文件，报告统计里补上它们的新增行。"""
+    """git diff excludes untracked files; add their added line counts to the report statistics."""
     proc = run_git(repo, ["ls-files", "--others", "--exclude-standard"], check=False)
     if proc.returncode != 0:
         return 0
@@ -475,10 +475,10 @@ def is_ignored(path: str, patterns: Sequence[str]) -> bool:
 
 
 def is_reportable(repo: Path, base: str, path: str, patterns: Sequence[str]) -> bool:
-    """是否需要登记进 mapping.json。
+    """Whether the file must be registered in mapping.json.
 
-    XML 走内容判断：含 Camel 路由标记的 XML 一律要登记（哪怕命中忽略规则），
-    否则 XML DSL 工程的路由变更可以完全绕过 --strict-unmapped。
+    XML files are judged by content: any XML containing Camel route markers must be registered (even if it matches an ignore rule),
+    otherwise route changes in XML DSL projects could completely bypass --strict-unmapped.
     """
     if path.lower().endswith(".xml"):
         if looks_like_camel_xml(read_disk(repo / path)) or \
@@ -488,7 +488,7 @@ def is_reportable(repo: Path, base: str, path: str, patterns: Sequence[str]) -> 
 
 
 # --------------------------------------------------------------------------- #
-# HTML 渲染
+# HTML rendering
 # --------------------------------------------------------------------------- #
 
 CSS = """
@@ -677,7 +677,7 @@ def render_comment(it: dict) -> str:
     loc = ""
     f, t = it.get("from"), it.get("to")
     if f:
-        side = "原" if (it.get("side") or "new").lower() == "old" else "新"
+        side = "old" if (it.get("side") or "new").lower() == "old" else "new"
         loc = f'<span class="loc">{side} L{f}' + (f'–{t}' if t and t != f else "") + "</span>"
     title = it.get("title") or ""
     title_html = f'<span class="ttl">{esc(str(title))}</span>' if title else ""
@@ -692,7 +692,7 @@ def render_rows(rows: List[Row]) -> str:
     for row in rows:
         if row.kind == "ellipsis":
             out.append(
-                f'<tr class="ellipsis"><td colspan="3">⋯ 未变更 {row.hidden} 行 ⋯</td></tr>'
+                f'<tr class="ellipsis"><td colspan="3">⋯ {row.hidden} unchanged lines ⋯</td></tr>'
             )
             continue
         row_cls = {"change": "changerow", "delete": "delrow", "insert": "insrow"}.get(row.kind, "context")
@@ -700,7 +700,7 @@ def render_rows(rows: List[Row]) -> str:
         if row.comments:
             cmt = "".join(render_comment(c) for c in row.comments)
         elif row.is_change:
-            cmt = '<div class="cmt none"><p>（未审查）</p></div>'
+            cmt = '<div class="cmt none"><p>(not reviewed)</p></div>'
         else:
             cmt = ""
         out.append(
@@ -715,29 +715,29 @@ def render_rows(rows: List[Row]) -> str:
 
 def render_pair(idx: int, pair: Pair) -> str:
     stat = pair.severities()
-    meta = [f'<span>{esc(pair.group or "未分组")}</span>']
+    meta = [f'<span>{esc(pair.group or "Ungrouped")}</span>']
     if pair.note:
         meta.append(f"<span>{esc(pair.note)}</span>")
-    meta.append(f"<span>{pair.change_count} 个变更块</span>")
-    meta.append(f"<span>{pair.comment_count} 条审查意见</span>")
-    meta.append(f"<span>覆盖率 {pair.coverage:.0%}</span>")
+    meta.append(f"<span>{pair.change_count} change blocks</span>")
+    meta.append(f"<span>{pair.comment_count} review comments</span>")
+    meta.append(f"<span>Coverage {pair.coverage:.0%}</span>")
     for k in ("error", "warn"):
         if stat.get(k):
             meta.append(f'<span style="color:var(--{k})">{stat[k]} {k}</span>')
 
     note = ""
     if not pair.mvc:
-        note += '<div class="notice warn" style="margin:0 18px 14px">该类在迁移中被删除，逻辑应已并入其他目标文件；请逐行核对是否有遗漏。</div>'
+        note += '<div class="notice warn" style="margin:0 18px 14px">This class was deleted during migration and its logic should have been merged into another target file; verify line by line that nothing was missed.</div>'
     if pair.is_new:
-        note += '<div class="notice ok" style="margin:0 18px 14px">新增文件，无 Camel 对应物；审查重点为「是否必要 / 是否与迁移语义一致」。</div>'
+        note += '<div class="notice ok" style="margin:0 18px 14px">New file with no Camel counterpart; review whether it is necessary and consistent with the migration semantics.</div>'
     if not pair.old_exists:
-        note += '<div class="notice warn" style="margin:0 18px 14px">基线中未找到原文件，左侧按空内容处理（可能是新增的 MVC 文件未登记，或 baseline 打晚了）。</div>'
+        note += '<div class="notice warn" style="margin:0 18px 14px">Original file not found at baseline; the left column is treated as empty (the MVC file may be new and unregistered, or the baseline tag was created too early).</div>'
     if not pair.new_exists:
-        note += '<div class="notice warn" style="margin:0 18px 14px">目标文件不存在，右侧按空内容处理（可能尚未转换或路径写错）。</div>'
+        note += '<div class="notice warn" style="margin:0 18px 14px">Target file does not exist; the right column is treated as empty (not yet converted, or the path is wrong).</div>'
     if pair.unmapped_comments:
-        note += '<div class="notice warn" style="margin:0 18px 14px">有 %d 条审查意见的行号落在 diff 之外，未能定位：%s</div>' % (
+        note += '<div class="notice warn" style="margin:0 18px 14px">%d review comments have line numbers outside the diff and could not be placed: %s</div>' % (
             len(pair.unmapped_comments),
-            "；".join(esc(str(c.get("title") or c.get("comment", ""))[:40]) for c in pair.unmapped_comments[:3]),
+            "; ".join(esc(str(c.get("title") or c.get("comment", ""))[:40]) for c in pair.unmapped_comments[:3]),
         )
     file_comment = f'<p class="file-comment">{inline_md(pair.file_comment)}</p>' if pair.file_comment else ""
 
@@ -755,9 +755,9 @@ def render_pair(idx: int, pair: Pair) -> str:
   <table class="diff">
     <colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>
     <thead><tr>
-      <th>原代码 · Camel<span class="p">{esc(pair.camel)}</span></th>
-      <th>新代码 · Spring MVC<span class="p">{esc(pair.mvc)}</span></th>
-      <th>AI 审查意见</th>
+      <th>Original · Camel<span class="p">{esc(pair.camel)}</span></th>
+      <th>New · Spring MVC<span class="p">{esc(pair.mvc)}</span></th>
+      <th>AI review comments</th>
     </tr></thead>
     <tbody>{render_rows(pair.rows)}</tbody>
   </table>
@@ -765,7 +765,7 @@ def render_pair(idx: int, pair: Pair) -> str:
 
 
 def render_inventory(inv: dict, pairs: List[Pair]) -> str:
-    """Camel 特性覆盖：这个工程到底用了哪些 Camel 元素，各自落到哪、风险多高。"""
+    """Camel feature coverage: which Camel elements this project uses, where each lands, and how risky it is."""
     usages = inv.get("usages") or []
     if not usages:
         return ""
@@ -773,7 +773,7 @@ def render_inventory(inv: dict, pairs: List[Pair]) -> str:
     scanned = inv.get("scanned") or {}
     routes = inv.get("routes") or []
 
-    # Camel 文件 → MVC 目标文件，用于 route 清单里的定位
+    # Camel file → MVC target files, used to locate migration targets in the route list
     tgt: dict = {}
     for p in pairs:
         if p.camel and p.mvc:
@@ -781,22 +781,22 @@ def render_inventory(inv: dict, pairs: List[Pair]) -> str:
 
     kpi = (
         f'<div class="cards" style="margin-bottom:14px">'
-        f'<div class="card"><div class="k">识别 Camel 元素</div><div class="v">{len(usages)}</div>'
-        f'<div class="h">扫描 {scanned.get("files", 0)} 个文件</div></div>'
-        f'<div class="card"><div class="k">A · 可直接转</div><div class="v">{risk_cnt.get("A", 0)}</div>'
-        f'<div class="h">语义一一对应</div></div>'
-        f'<div class="card"><div class="k">B · 需确认</div><div class="v">{risk_cnt.get("B", 0)}</div>'
-        f'<div class="h">有语义偏移，逐条看意见</div></div>'
-        f'<div class="card"><div class="k">C · 建议保留</div><div class="v">{risk_cnt.get("C", 0)}</div>'
-        f'<div class="h">硬转会「看着对跑着不对」</div></div>'
+        f'<div class="card"><div class="k">Camel elements detected</div><div class="v">{len(usages)}</div>'
+        f'<div class="h">Scanned {scanned.get("files", 0)} files</div></div>'
+        f'<div class="card"><div class="k">A · Direct conversion</div><div class="v">{risk_cnt.get("A", 0)}</div>'
+        f'<div class="h">One-to-one semantics</div></div>'
+        f'<div class="card"><div class="k">B · Needs confirmation</div><div class="v">{risk_cnt.get("B", 0)}</div>'
+        f'<div class="h">Semantic drift; review comments case by case</div></div>'
+        f'<div class="card"><div class="k">C · Keep as-is recommended</div><div class="v">{risk_cnt.get("C", 0)}</div>'
+        f'<div class="h">Forcing a conversion looks right but behaves wrong</div></div>'
         f"</div>"
     )
 
     rows = []
     for h in usages:
-        files = "、".join(Path(f).name for f in (h.get("files") or [])[:3])
+        files = ", ".join(Path(f).name for f in (h.get("files") or [])[:3])
         if len(h.get("files") or []) > 3:
-            files += f" 等 {len(h['files'])} 个文件"
+            files += f" and {len(h['files'])} files in total"
         rows.append(
             f"<tr><td class='mono'>{esc(h['token'])}</td>"
             f"<td><span class='risk {h['risk']}'>{h['risk']}</span></td>"
@@ -810,34 +810,34 @@ def render_inventory(inv: dict, pairs: List[Pair]) -> str:
     if routes:
         trs = []
         for r in routes:
-            dest = "、".join(tgt.get(r["file"], [])) or "—"
+            dest = ", ".join(tgt.get(r["file"], [])) or "—"
             trs.append(
-                f"<tr><td class='mono'>{esc(r.get('routeId') or '(未命名)')}</td>"
+                f"<tr><td class='mono'>{esc(r.get('routeId') or '(unnamed)')}</td>"
                 f"<td class='mono'>{esc(r.get('from') or '')}</td>"
                 f"<td class='mono'>{esc(dest)}</td>"
                 f"<td class='mono'>{esc(Path(r['file']).name)}:{r.get('line', '')}</td></tr>"
             )
         route_rows = (
-            '<h3 class="sub">route 清单</h3>'
+            '<h3 class="sub">Route list</h3>'
             '<div class="overview"><table class="grid">'
             '<colgroup><col style="width:22%"><col style="width:32%"><col style="width:26%"><col style="width:20%"></colgroup>'
-            "<thead><tr><th>routeId</th><th>入口</th><th>迁移目标</th><th>原位置</th></tr></thead>"
+            "<thead><tr><th>routeId</th><th>Entry</th><th>Migration target</th><th>Original location</th></tr></thead>"
             f"<tbody>{''.join(trs)}</tbody></table></div>"
         )
 
     lead = (
-        '<p class="lead">转换前对该工程做的一次盘点：把源码里出现的每个 Camel 元素都去映射表里查了落点和风险等级。'
-        '<b>A 类可以直接生成，B 类必须逐条看审查意见，C 类应当在计划里进入保留清单</b>。'
-        '这张表能证明「没有悄悄漏掉某条路由的某个步骤」。</p>'
+        '<p class="lead">An inventory performed before conversion: every Camel element found in the source was looked up in the mapping table for its target and risk level.'
+        '<b>Class A can be generated directly, class B requires reading each review comment, and class C should be added to the keep list in the plan</b>.'
+        'This table proves no step of any route was silently dropped.</p>'
     )
     return f"""
-<h2 class="section">Camel 特性覆盖</h2>
+<h2 class="section">Camel feature coverage</h2>
 {lead}
 {kpi}
 <div class="overview">
   <table class="grid">
     <colgroup><col style="width:16%"><col style="width:6%"><col style="width:24%"><col style="width:26%"><col style="width:5%"><col style="width:23%"></colgroup>
-    <thead><tr><th>元素</th><th>风险</th><th>Camel 写法</th><th>Spring 落点</th><th class="n">次数</th><th>出现位置</th></tr></thead>
+    <thead><tr><th>Element</th><th>Risk</th><th>Camel syntax</th><th>Spring target</th><th class="n">Count</th><th>Locations</th></tr></thead>
     <tbody>{''.join(rows)}</tbody>
   </table>
 </div>
@@ -863,24 +863,24 @@ def render_report(
 
     cards = f"""
     <div class="cards">
-      <div class="card"><div class="k">转换文件对</div><div class="v">{len(pairs)}</div><div class="h">{len({p.group for p in pairs})} 个路由分组</div></div>
-      <div class="card"><div class="k">变更块</div><div class="v">{total_change}</div><div class="h">+{meta['added']} / −{meta['deleted']} 行</div></div>
-      <div class="card"><div class="k">审查意见</div><div class="v">{total_comments}</div>
+      <div class="card"><div class="k">File pairs</div><div class="v">{len(pairs)}</div><div class="h">{len({p.group for p in pairs})} route groups</div></div>
+      <div class="card"><div class="k">Change blocks</div><div class="v">{total_change}</div><div class="h">+{meta['added']} / −{meta['deleted']} lines</div></div>
+      <div class="card"><div class="k">Review comments</div><div class="v">{total_comments}</div>
         <div class="h"><span style="color:var(--error)">{sev['error']} error</span> · <span style="color:var(--warn)">{sev['warn']} warn</span> · {sev['info']} info · {sev['ok']} ok</div></div>
-      <div class="card"><div class="k">审查覆盖率</div><div class="v">{coverage:.0%}</div><div class="h">{total_covered}/{total_change} 个变更块有意见</div></div>
+      <div class="card"><div class="k">Review coverage</div><div class="v">{coverage:.0%}</div><div class="h">{total_covered}/{total_change} change blocks commented</div></div>
     </div>"""
 
     notice = ""
     if unmapped:
         items = "".join(f"<li><code>{esc(u)}</code></li>" for u in sorted(unmapped)[:30])
-        more = f"<li>… 另有 {len(unmapped) - 30} 个</li>" if len(unmapped) > 30 else ""
+        more = f"<li>… and {len(unmapped) - 30} more</li>" if len(unmapped) > 30 else ""
         notice = (
-            '<div class="notice warn"><b>有 %d 个变更文件未登记进 mapping.json</b>，'
-            "报告无法把它们与 Camel 源文件配对，审查时容易漏看：<ul>%s%s</ul></div>"
+            '<div class="notice warn"><b>%d changed files are not registered in mapping.json</b>; '
+            "the report cannot pair them with Camel source files, so they are easy to miss during review:<ul>%s%s</ul></div>"
             % (len(unmapped), items, more)
         )
     elif total_change and coverage >= 1.0:
-        notice = '<div class="notice ok">所有变更块均已登记映射并有审查意见。</div>'
+        notice = '<div class="notice ok">All change blocks are mapped and have review comments.</div>'
 
     overview_rows = "".join(
         f"<tr><td>{esc(p.group or '—')}</td>"
@@ -894,7 +894,7 @@ def render_report(
     toc = "".join(
         f'<a href="#pair-{i}"><span class="i">{i:02d}</span>'
         f'<span class="t">{esc(p.title_old)} → {esc(p.title_new)}</span>'
-        f'<span class="c">{p.change_count} 块 · {p.comment_count} 意见</span></a>'
+        f'<span class="c">{p.change_count} blocks · {p.comment_count} comments</span></a>'
         for i, p in enumerate(pairs, start=1)
     )
 
@@ -902,45 +902,45 @@ def render_report(
 
     summary_html = ""
     if overall_summary:
-        summary_html = f'<div class="notice ok" style="margin-top:16px"><b>总体结论</b><br>{inline_md(overall_summary)}</div>'
+        summary_html = f'<div class="notice ok" style="margin-top:16px"><b>Overall conclusion</b><br>{inline_md(overall_summary)}</div>'
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(meta['title'])}</title>
 <style>{CSS}</style></head>
 <body><div class="wrap">
 
 <div class="hero">
-  <div class="eyebrow">Camel → Spring Boot MVC · 迁移审查报告</div>
+  <div class="eyebrow">Camel → Spring Boot MVC · Migration Review Report</div>
   <h1>{esc(meta['title'])}</h1>
-  <p class="sub">左：迁移前的 Camel 路由；中：迁移后的 Spring MVC 实现；右：逐块 AI 审查意见（事实 → 影响 → 建议）。</p>
+  <p class="sub">Left: Camel routes before migration; middle: Spring MVC implementation after migration; right: block-by-block AI review comments (fact → impact → recommendation).</p>
   <div class="meta">
-    <span>基线 <b>{esc(meta['base'])}</b></span>
+    <span>Baseline <b>{esc(meta['base'])}</b></span>
     <span>HEAD <b>{esc(meta['head'])}</b></span>
-    <span>生成时间 <b>{esc(meta['generated'])}</b></span>
-    <span>仓库 <b>{esc(meta['repo'])}</b></span>
+    <span>Generated at <b>{esc(meta['generated'])}</b></span>
+    <span>Repository <b>{esc(meta['repo'])}</b></span>
   </div>
   {cards}
   {summary_html}
   {notice}
 </div>
 
-<h2 class="section">映射总览</h2>
+<h2 class="section">Mapping overview</h2>
 <div class="overview">
   <table class="grid">
     <colgroup><col style="width:15%"><col style="width:25%"><col style="width:25%"><col style="width:23%"><col style="width:4%"><col style="width:4%"><col style="width:4%"></colgroup>
-    <thead><tr><th>分组</th><th>Camel 源文件</th><th>MVC 目标文件</th><th>转换说明</th><th class="n">变更块</th><th class="n">意见</th><th class="n">覆盖率</th></tr></thead>
+    <thead><tr><th>Group</th><th>Camel source</th><th>MVC target</th><th>Conversion note</th><th class="n">Change blocks</th><th class="n">Comments</th><th class="n">Coverage</th></tr></thead>
     <tbody>{overview_rows}</tbody>
   </table>
 </div>
 
 {render_inventory(inventory, pairs) if inventory else ""}
 
-<h2 class="section">逐文件对照</h2>
+<h2 class="section">File-by-file comparison</h2>
 <div class="toolbar">
-  <label><input type="checkbox" id="onlyCmt"> 只看有审查意见的变更块</label>
-  <span class="chip">共 {total_change} 个变更块</span>
+  <label><input type="checkbox" id="onlyCmt"> Show only change blocks with review comments</label>
+  <span class="chip">{total_change} change blocks</span>
   <span class="chip">error {sev['error']} · warn {sev['warn']} · info {sev['info']} · ok {sev['ok']}</span>
 </div>
 <div class="toc">{toc}</div>
@@ -948,8 +948,8 @@ def render_report(
 {sections}
 
 <footer>
-  由 <code>tools/camel_diff_report.py</code> 基于 <code>git diff {esc(meta['base'])}</code> 生成 ·
-  报告与代码必须同一次提交 · 三列为空说明该变更块未被审查
+  Generated by <code>tools/camel_diff_report.py</code> from <code>git diff {esc(meta['base'])}</code> ·
+  The report must match the code commit · An empty three-column row means the change block was not reviewed
 </footer>
 </div><script>{JS}</script></body></html>"""
 
@@ -959,32 +959,32 @@ def render_report(
 # --------------------------------------------------------------------------- #
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="生成 Camel → Spring MVC 三列审查报告")
-    ap.add_argument("--repo", default=".", help="仓库路径")
-    ap.add_argument("--base", default="camel-baseline", help="git diff 基线（默认 camel-baseline）")
-    ap.add_argument("--mapping", default=".camel-migration/mapping.json", help="映射清单 JSON")
-    ap.add_argument("--review", default=".camel-migration/review.json", help="审查意见 JSON")
+    ap = argparse.ArgumentParser(description="Generate a three-column Camel → Spring MVC review report")
+    ap.add_argument("--repo", default=".", help="Repository path")
+    ap.add_argument("--base", default="camel-baseline", help="git diff baseline (default: camel-baseline)")
+    ap.add_argument("--mapping", default=".camel-migration/mapping.json", help="Mapping manifest JSON")
+    ap.add_argument("--review", default=".camel-migration/review.json", help="Review comments JSON")
     ap.add_argument("--inventory", default=".camel-migration/inventory.json",
-                    help="阶段 1 的 Camel 盘点结果，用于「特性覆盖」一节；不存在则跳过")
-    ap.add_argument("--out", default="docs/migration-report.html", help="输出 HTML")
-    ap.add_argument("--context", type=int, default=3, help="未变更上下文行数（默认 3）")
-    ap.add_argument("--merge-gap", type=int, default=2, help="变更块之间小于等于该行数的相同行会被合并（默认 2）")
-    ap.add_argument("--max-block", type=int, default=60, help="单个审查块的最大跨度行数，超过则断开（默认 60）")
-    ap.add_argument("--title", default="Camel → Spring Boot MVC 迁移审查报告")
-    ap.add_argument("--repo-label", default="", help="报告页眉显示的仓库名（默认取目录名，避免暴露绝对路径）")
-    ap.add_argument("--fail-under", type=float, default=0.0, help="覆盖率下限，低于则以退出码 1 结束")
-    ap.add_argument("--strict-unmapped", action="store_true", help="存在未登记变更文件时以退出码 2 结束")
-    ap.add_argument("--ignore", action="append", default=None, help="额外忽略的变更文件 glob，可重复")
+                    help="Stage 1 Camel inventory result, used for the Feature coverage section; skipped if absent")
+    ap.add_argument("--out", default="docs/migration-report.html", help="Output HTML")
+    ap.add_argument("--context", type=int, default=3, help="Number of unchanged context lines (default: 3)")
+    ap.add_argument("--merge-gap", type=int, default=2, help="Unchanged lines between change blocks are merged when the gap is at most this many lines (default: 2)")
+    ap.add_argument("--max-block", type=int, default=60, help="Maximum line span of a single review block; split when exceeded (default: 60)")
+    ap.add_argument("--title", default="Camel → Spring Boot MVC Migration Review Report")
+    ap.add_argument("--repo-label", default="", help="Repository name shown in the report header (defaults to the directory name to avoid exposing absolute paths)")
+    ap.add_argument("--fail-under", type=float, default=0.0, help="Minimum coverage; exit with code 1 if below")
+    ap.add_argument("--strict-unmapped", action="store_true", help="Exit with code 2 when unmapped changed files exist")
+    ap.add_argument("--ignore", action="append", default=None, help="Additional glob patterns of changed files to ignore; repeatable")
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve()
     if not (repo / ".git").exists():
-        sys.stderr.write(f"[fatal] {repo} 不是 git 仓库\n")
+        sys.stderr.write(f"[fatal] {repo} is not a git repository\n")
         return 3
 
     base = args.base
     if run_git(repo, ["rev-parse", "--verify", base], check=False).returncode != 0:
-        sys.stderr.write(f"[fatal] 基线 {base} 不存在。先 `git tag {base}` 或传 --base <ref>\n")
+        sys.stderr.write(f"[fatal] baseline {base} does not exist. Run `git tag {base}` first or pass --base <ref>\n")
         return 3
 
     head = run_git(repo, ["rev-parse", "--short", "HEAD"], check=False).stdout.strip()
@@ -994,7 +994,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     group_titles = {g.get("id"): g.get("title", "") for g in mapping.get("groups", [])}
 
-    # review 索引
+    # Review index
     rev_by_pair: Dict[Tuple[str, str], dict] = {}
     rev_by_camel: Dict[str, List[dict]] = {}
     for entry in review.get("pairs", []):
@@ -1004,7 +1004,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             rev_by_pair[(c, m)] = entry
         if c:
             rev_by_camel.setdefault(c, []).append(entry)
-            # review 里可能只写文件路径（不带行区间），按裸路径再建一份索引
+            # review may list only the file path (without a line range); index it under the bare path as well
             bare = split_path_spec(c)[0]
             if bare != c:
                 rev_by_camel.setdefault(bare, []).append(entry)
@@ -1019,7 +1019,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         pair = Pair(group=group_titles.get(grp, grp), camel=camel, mvc=mvc,
                     note=raw.get("note") or "", is_new=not camel)
 
-        # camel 允许写成 `camel/orders.xml:45-52`：只对照原文件的一段
+        # camel may be written as `camel/orders.xml:45-52` to compare only a slice of the original file
         camel_path, c_from, c_to = split_path_spec(camel) if camel else ("", None, None)
         mvc_path, m_from, m_to = split_path_spec(mvc) if mvc else ("", None, None)
 
@@ -1031,18 +1031,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         new_lines = slice_lines(split_lines(new_text), m_from, m_to)
         if camel_path and c_from is not None and not old_lines:
             sys.stderr.write(
-                f"[warn] {camel}：基线里取不到第 {c_from}-{c_to} 行（文件共 "
-                f"{len(split_lines(old_text))} 行），左列会是空的。检查行区间是否写错。\n")
-            # 行区间取不到内容等于这条配对没有可对照的原代码，按「取不到原文件」处理
+                f"[warn] {camel}: lines {c_from}-{c_to} not found at baseline ("
+                f"{len(split_lines(old_text))} lines in file); the left column will be empty. Check the line range.\n")
+            # An empty line range means this pair has no original code to compare; treat it as "original file missing"
             pair.old_exists = False
         if mvc_path and m_from is not None and not new_lines:
             sys.stderr.write(
-                f"[warn] {mvc}：工作区取不到第 {m_from}-{m_to} 行"
-                f"（文件共 {len(split_lines(new_text))} 行）。\n")
+                f"[warn] {mvc}: lines {m_from}-{m_to} not found in the workspace "
+                f"({len(split_lines(new_text))} lines in file).\n")
 
         entry = rev_by_pair.get((camel, mvc))
         if entry is None:
-            # 同一 Camel 文件对应多个目标文件时，允许按 camel 回退匹配、按 mvc 名再筛
+            # When one Camel file maps to multiple targets, fall back to matching by camel and filter by mvc name
             candidates = rev_by_camel.get(camel, []) or rev_by_camel.get(camel_path, [])
             if len(candidates) == 1:
                 entry = candidates[0]
@@ -1070,9 +1070,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         pair.unmapped_comments = attach_comments(pair.rows, items)
         pairs.append(pair)
 
-    # 未登记的变更文件
+    # Unmapped changed files
     ignore = list(DEFAULT_IGNORE) + list(args.ignore or [])
-    # 行区间写法（orders.xml:45-52）登记的是整个文件，不能因为带行号就算未登记
+    # A line-range spec (orders.xml:45-52) registers the whole file; it must not be treated as unmapped just because it has line numbers
     mapped_paths = {split_path_spec(p.camel)[0] for p in pairs if p.camel} | \
                    {split_path_spec(p.mvc)[0] for p in pairs if p.mvc}
     unmapped: List[str] = []
@@ -1119,33 +1119,33 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     coverage = 1.0 if total_change == 0 else total_covered / total_change
     comments = sum(p.comment_count for p in pairs)
 
-    print(f"报告已生成：{out_path}")
-    print(f"  文件对 {len(pairs)} · 变更块 {total_change} · 审查意见 {comments} · 覆盖率 {coverage:.0%}")
+    print(f"Report generated: {out_path}")
+    print(f"  File pairs {len(pairs)} · change blocks {total_change} · review comments {comments} · coverage {coverage:.0%}")
     if unmapped:
-        print(f"  [warn] {len(unmapped)} 个变更文件未登记：")
+        print(f"  [warn] {len(unmapped)} changed files are not registered:")
         for u in unmapped[:10]:
             print(f"    - {u}")
         if len(unmapped) > 10:
-            print(f"    ... 另有 {len(unmapped) - 10} 个")
+            print(f"    ... and {len(unmapped) - 10} more")
     for p in pairs:
         if p.unmapped_comments:
-            print(f"  [warn] {p.camel} → {p.mvc}：{len(p.unmapped_comments)} 条意见未定位到行")
+            print(f"  [warn] {p.camel} → {p.mvc}: {len(p.unmapped_comments)} comments could not be placed on a line")
 
-    # 左列取不到原文件 = 这条配对根本没有可比对的原代码，不能算「审过了」
+    # Empty left column = no original code to compare; this pair cannot count as "reviewed"
     broken = [p for p in pairs if not p.is_new and not p.old_exists]
     if broken:
-        print(f"  [fail] {len(broken)} 条配对在基线 {base} 里取不到原文件（左列为空）：")
+        print(f"  [fail] {len(broken)} pairs have no original file at baseline {base} (left column empty):")
         for p in broken[:10]:
             print(f"    - {p.camel}")
         if len(broken) > 10:
-            print(f"    ... 另有 {len(broken) - 10} 条")
-        print("    检查 mapping.json 的 camel 路径是否存在、是否误带行区间。")
+            print(f"    ... and {len(broken) - 10} more")
+        print("    Check that camel paths in mapping.json exist and do not have stray line ranges.")
         return 2
 
     if args.strict_unmapped and unmapped:
         return 2
     if coverage < args.fail_under:
-        print(f"  [fail] 覆盖率 {coverage:.0%} < 下限 {args.fail_under:.0%}")
+        print(f"  [fail] coverage {coverage:.0%} < threshold {args.fail_under:.0%}")
         return 1
     return 0
 

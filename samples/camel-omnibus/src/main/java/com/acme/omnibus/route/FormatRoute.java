@@ -7,10 +7,10 @@ import org.apache.camel.model.dataformat.JsonLibrary;
 import org.springframework.stereotype.Component;
 
 /**
- * JAXB / gzip / base64 数据格式链。
+ * JAXB / gzip / base64 data format chain.
  *
- * <p>转换时这三个是最容易被「顺手删掉」的：JAXB 换成 Jackson 会丢 XML 命名空间，
- * gzip+base64 换成「直接存字符串」会改变存储体积与兼容性。
+ * <p>These three are the easiest to "casually delete" during conversion: replacing JAXB with Jackson loses XML namespaces,
+ * replacing gzip+base64 with "store the string directly" changes storage size and compatibility.
  */
 @Component
 public class FormatRoute extends RouteBuilder {
@@ -31,14 +31,14 @@ public class FormatRoute extends RouteBuilder {
                 .setHeader(Exchange.FILE_NAME, simple("order-${header.id}.b64"))
                 .to("file:{{omnibus.outbox.dir}}");
 
-        // 反向：解压 → 反序列化，验证往返一致
+        // Reverse: decompress → deserialize to verify round-trip equality
         from("direct:readArchivedOrder").routeId("format-read")
                 .unmarshal().base64()
                 .unmarshal().gzipDeflater()
                 .unmarshal().jaxb("com.acme.omnibus.model")
                 .to("direct:orderAsJson");
 
-        // 纯字符串转换：用于「只关心文本」的通道
+        // Plain string conversion: for channels that only care about text
         from("direct:toPlainText").routeId("format-string")
                 .convertBodyTo(String.class);
     }

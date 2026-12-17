@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 审计。被 wireTap、onCompletion、intercept 三处调用，用于验证「旁路不影响主链路」。
+ * Audit. Called from wireTap, onCompletion, and intercept to verify "side channels do not affect the main path".
  */
 @Service
 public class AuditService {

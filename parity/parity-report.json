@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2026-12-08T15:12:19+08:00",
+    "generatedAt": "2026-12-17T17:45:57+08:00",
     "total": 16,
     "pass": 2,
     "known": 14,
@@ -10,22 +10,22 @@
     "strictRate": 0.125,
     "dims": {
       "status": {
-        "label": "状态码",
+        "label": "HTTP status",
         "match": 16,
         "total": 16
       },
       "bodyContent": {
-        "label": "响应体语义",
+        "label": "Body semantics",
         "match": 16,
         "total": 16
       },
       "bodyEncoding": {
-        "label": "响应体编码",
+        "label": "Body encoding",
         "match": 9,
         "total": 16
       },
       "headers": {
-        "label": "响应头契约",
+        "label": "Header contract",
         "match": 2,
         "total": 16
       }
@@ -48,15 +48,15 @@
           "baseline": "NOPE",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]
@@ -70,7 +70,7 @@
           "baseline": "true",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.",
           "explained": true
         },
         {
@@ -78,15 +78,15 @@
           "baseline": "empty order",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message).",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]
@@ -100,7 +100,7 @@
           "baseline": "true",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.",
           "explained": true
         },
         {
@@ -108,7 +108,7 @@
           "baseline": "0",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total).",
           "explained": true
         },
         {
@@ -116,15 +116,15 @@
           "baseline": "qty must be positive: SKU-ZERO",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message).",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]
@@ -138,7 +138,7 @@
           "baseline": "true",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.",
           "explained": true
         },
         {
@@ -146,7 +146,7 @@
           "baseline": "120000.0",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total).",
           "explained": true
         },
         {
@@ -154,15 +154,15 @@
           "baseline": "order amount exceeds limit",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message).",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]
@@ -176,7 +176,7 @@
           "baseline": "STANDARD",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 enrich 写入的客户等级。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the customer tier written by enrich.",
           "explained": true
         },
         {
@@ -184,7 +184,7 @@
           "baseline": "false",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.",
           "explained": true
         },
         {
@@ -192,7 +192,7 @@
           "baseline": "39.80",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total).",
           "explained": true
         }
       ]
@@ -206,7 +206,7 @@
           "baseline": "ORD-{seq}",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         }
       ]
@@ -225,7 +225,7 @@
           "baseline": "NEW",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 queryParam status 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the query parameter status is echoed back.",
           "explained": true
         }
       ]
@@ -239,7 +239,7 @@
           "baseline": "SHIPPED",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 queryParam status 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the query parameter status is echoed back.",
           "explained": true
         }
       ]
@@ -253,7 +253,7 @@
           "baseline": "ORD-{seq}",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         }
       ]
@@ -267,7 +267,7 @@
           "baseline": "ORD-{seq}",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         }
       ]
@@ -281,15 +281,15 @@
           "baseline": "NOPE",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]
@@ -303,7 +303,7 @@
           "baseline": "application/json",
           "candidate": "None",
           "note": "",
-          "reason": "Camel 在 204 上仍带 Content-Type: application/json；Spring 的 ResponseEntity.noContent() 无 body 也不带该头，语义等价。",
+          "reason": "Camel still sends Content-Type: application/json on 204; Spring's ResponseEntity.noContent() has no body and omits the header; semantically equivalent.",
           "explained": true
         },
         {
@@ -311,7 +311,7 @@
           "baseline": "ORD-{seq}",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         }
       ]
@@ -325,15 +325,15 @@
           "baseline": "ORD-{seq}",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]
@@ -347,15 +347,15 @@
           "baseline": "ORD-{seq}",
           "candidate": "None",
           "note": "",
-          "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。",
+          "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.",
           "explained": true
         },
         {
           "field": "body.encoding",
-          "baseline": "json-string（二次编码）",
+          "baseline": "json-string (double-encoded)",
           "candidate": "json-object",
-          "note": "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；MVC 输出标准对象。属有意修正，需确认下游解析逻辑",
-          "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。",
+          "note": "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic",
+          "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).",
           "explained": true
         }
       ]

@@ -5,10 +5,10 @@ import org.apache.camel.model.dataformat.JsonLibrary;
 import org.springframework.stereotype.Component;
 
 /**
- * 出站 HTTP。转换后是 RestClient / WebClient。
+ * Outbound HTTP. Becomes RestClient / WebClient after conversion.
  *
- * <p>toD 是「运行时才确定 URI」，转换时最容易漏掉的一点：它不是常量 URL，
- * 而是一个模板，必须保留动态拼接的语义。
+ * <p>toD determines the URI at runtime — the easiest thing to miss during conversion: it is not a constant URL
+ * but a template, and dynamic interpolation semantics must be preserved.
  */
 @Component
 public class HttpRoute extends RouteBuilder {

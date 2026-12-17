@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * CSV 行转 OrderLine。CSV 头行由 route 的 filter 过滤掉。
+ * Convert a CSV line to OrderLine. The CSV header row is filtered out by a filter in the route.
  */
 public class CsvLineProcessor implements Processor {
 

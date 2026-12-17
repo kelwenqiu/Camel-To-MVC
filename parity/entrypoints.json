@@ -1,7 +1,7 @@
 {
   "meta": {
     "project": "samples/camel-omnibus",
-    "scannedAt": "2026-12-06T19:42:17+08:00",
+    "scannedAt": "2026-12-17T17:45:48+08:00",
     "entrypoints": 62,
     "external": 10,
     "internal": 52,
@@ -14,19 +14,19 @@
     "notDrivable": [
       {
         "uri": "kafka:{{omnibus.kafka.topic.orders}}?brokers={{omnibus.kafka.brokers}}&groupId=omnibus&autoOffsetReset=earliest",
-        "reason": "autoStartup=false，默认不启动"
+        "reason": "autoStartup=false, disabled by default"
       },
       {
         "uri": "timer:heartbeat?period=60000&delay=45000",
-        "reason": "driver=clock，需时钟推进或外部中间件"
+        "reason": "driver=clock; requires clock advancement or external middleware"
       },
       {
         "uri": "quartz:nightlySettlement?cron=0+0+2+*+*+?",
-        "reason": "driver=clock，需时钟推进或外部中间件"
+        "reason": "driver=clock; requires clock advancement or external middleware"
       },
       {
         "uri": "timer:orderStats?period=60000&delay=40000",
-        "reason": "driver=clock，需时钟推进或外部中间件"
+        "reason": "driver=clock; requires clock advancement or external middleware"
       }
     ]
   },
@@ -462,7 +462,7 @@
       "file": "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
       "line": 52,
       "autoStartup": true,
-      "note": "REST DSL 块，具体路径见 cases"
+      "note": "REST DSL block; see cases for concrete paths"
     },
     {
       "uri": "timer:heartbeat?period=60000&delay=45000",

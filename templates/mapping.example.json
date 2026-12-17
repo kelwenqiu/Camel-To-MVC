@@ -1,7 +1,7 @@
 {
   "version": 1,
   "groups": [
-    { "id": "order-rest", "title": "订单 REST 接口（OrderRoute）", "note": "rest(\"/orders\") 两个 endpoint" }
+    { "id": "order-rest", "title": "Order REST API (OrderRoute)", "note": "Two endpoints under rest(\"/orders\")" }
   ],
   "pairs": [
     {
@@ -20,13 +20,13 @@
       "group": "order-merged",
       "camel": "src/main/java/com/acme/order/route/OrderValidator.java",
       "mvc": "",
-      "note": "类被删除，逻辑并入 OrderService#validate"
+      "note": "Class removed; logic merged into OrderService#validate"
     },
     {
       "group": "order-support",
       "camel": "",
       "mvc": "src/main/java/com/acme/order/support/RouteRef.java",
-      "note": "新增：routeId 追溯注解"
+      "note": "New: routeId traceability annotation"
     }
   ]
 }

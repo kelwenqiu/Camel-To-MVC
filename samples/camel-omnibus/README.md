@@ -1,106 +1,97 @@
-# camel-omnibus — Camel 全量特性示例工程
+# camel-omnibus — Full-Feature Camel Sample Project
 
-这个工程不是业务系统，而是**转换器的输入样本**：把 Camel 的入口、EIP、数据格式、表达式、
-配置、调度、事务、测试手法在一套能编译、能跑测试的代码里铺开，用来验证两件事：
+This is not a business system but a **converter input sample**: it spreads Camel entrypoints, EIPs, data formats, expressions, configuration, scheduling, transactions, and testing techniques across code that compiles and runs, to verify two things:
 
-1. 映射表是否覆盖真实工程会遇到的元素；
-2. 转换 Agent 在复杂工程上是否还能保持「一个 route ↔ 一个 Controller/Service」的可比性。
+1. Whether the mapping table covers the elements real projects encounter;
+2. Whether the conversion agent can still preserve "one route ↔ one Controller/Service" comparability on a complex project.
 
-## 规模
+## Scale
 
-| 指标 | 数值 |
+| Metric | Value |
 |---|---|
-| Java 文件 | 35（另有 XML 路由 1 个、YAML 配置 1 个） |
-| route | 66 |
-| 识别到的 Camel 元素 | 85 种 |
-| 映射表覆盖率 | **100%**（无未登记元素） |
-| 风险分布 | A 44 · B 38 · C 3 |
-| 测试 | 8 个，`mvn test` 全绿 |
+| Java files | 35 (plus 1 XML route file and 1 YAML config) |
+| Routes | 66 |
+| Distinct Camel elements detected | 85 |
+| Mapping-table coverage | **100%** (no unregistered elements) |
+| Risk distribution | A 44 · B 38 · C 3 |
+| Tests | 8, `mvn test` all green |
 
-覆盖率由 `tools/camel_inventory.py` 实测，结果落在 `.camel-migration/inventory.json`，
-可读版是 [`COVERAGE.md`](COVERAGE.md)。
+Coverage is measured by `tools/camel_inventory.py` and stored in `.camel-migration/inventory.json`; the readable version is [`COVERAGE.md`](COVERAGE.md).
 
-## 覆盖了什么
+## What It Covers
 
-### 入口（from / REST）
+### Entrypoints (from / REST)
 
-| 类型 | 具体用法 |
+| Type | Usage |
 |---|---|
-| REST DSL | `rest("/orders")` + GET / GET{id} / POST / PUT / DELETE，JSON 绑定、路径参数、query 参数、CORS |
-| Servlet | `restConfiguration().component("servlet")`，挂载在 `/api/*` |
-| 进程内 | `direct:`、`seda:`（并发消费者） |
-| 调度 | `timer:`（period + delay）、`quartz:`（cron 表达式） |
-| 文件 | `file:`（move / moveFailed / readLock / include / noop） |
-| 消息 | `jms:`（Artemis 内嵌 broker，队列消费 + DLQ）、`kafka:`（autoStartup=false，示例不内置 broker） |
-| 数据库 | `sql:`（查询 + 命名参数写入） |
-| XML DSL | `src/main/resources/camel/legacy-routes.xml`，与 Java DSL 混用 |
+| REST DSL | `rest("/orders")` + GET / GET{id} / POST / PUT / DELETE, JSON binding, path params, query params, CORS |
+| Servlet | `restConfiguration().component("servlet")`, mounted at `/api/*` |
+| In-process | `direct:`, `seda:` (concurrent consumers) |
+| Scheduling | `timer:` (period + delay), `quartz:` (cron expressions) |
+| File | `file:` (move / moveFailed / readLock / include / noop) |
+| Messaging | `jms:` (embedded Artemis broker, queue consumption + DLQ), `kafka:` (autoStartup=false, no broker bundled) |
+| Database | `sql:` (queries + named-parameter inserts) |
+| XML DSL | `src/main/resources/camel/legacy-routes.xml`, mixed with Java DSL |
 
-### EIP（50 种）
+### EIPs (50 kinds)
 
-编排：`choice/when/otherwise`、`split`（parallel + streaming）、`aggregate`（completionSize +
-completionTimeout）、`multicast`、`recipientList`（ignoreInvalidEndpoints）、`filter`、`loop`、
-`resequence`（batch + timeout）、`routingSlip`、`enrich`、`pollEnrich`、`wireTap`。
+Orchestration: `choice/when/otherwise`, `split` (parallel + streaming), `aggregate` (completionSize + completionTimeout), `multicast`, `recipientList` (ignoreInvalidEndpoints), `filter`, `loop`, `resequence` (batch + timeout), `routingSlip`, `enrich`, `pollEnrich`, `wireTap`.
 
-可靠性：`onException`（handled / 重投 / 指数退避）、`doTry/doCatch/doFinally`、`errorHandler(deadLetterChannel)`、
-`transacted`、`idempotentConsumer`（JDBC 仓储）、`loadBalance(roundRobin)`、`throttle`、
-`timePeriodMillis`、`delay`、`onCompletion(modeBeforeConsumer)`、`interceptFrom`。
+Reliability: `onException` (handled / redelivery / exponential backoff), `doTry/doCatch/doFinally`, `errorHandler(deadLetterChannel)`, `transacted`, `idempotentConsumer` (JDBC repository), `loadBalance(roundRobin)`, `throttle`, `timePeriodMillis`, `delay`, `onCompletion(modeBeforeConsumer)`, `interceptFrom`.
 
-其它：`setHeader`、`setProperty`、`removeHeaders`、`convertBodyTo`、`setExchangePattern(InOnly)`、
-`stop`、`threads`、`streamCaching`、`autoStartup`、`startupOrder`、`routeGroup`、`controlbus`。
+Other: `setHeader`, `setProperty`, `removeHeaders`, `convertBodyTo`, `setExchangePattern(InOnly)`, `stop`, `threads`, `streamCaching`, `autoStartup`, `startupOrder`, `routeGroup`, `controlbus`.
 
-### 数据格式（5）
+### Data Formats (5)
 
-`json`（Jackson）、`jaxb`（XML 往返）、`csv`（头行过滤 + 行解析）、`gzipDeflater` + `base64`（压缩归档）。
+`json` (Jackson), `jaxb` (XML round-trip), `csv` (header-row filtering + line parsing), `gzipDeflater` + `base64` (compressed archive).
 
-### 表达式（9）
+### Expressions (9)
 
-`simple`、`header`、`body`、`constant`、`exchangeProperty`、`xpath`、`jsonpath`、`spel`、`method`。
+`simple`, `header`, `body`, `constant`, `exchangeProperty`, `xpath`, `jsonpath`, `spel`, `method`.
 
-### 配置
+### Configuration
 
-`application.yml` 里的 `camel.*`、`{{placeholder}}` 属性占位、`routeId`、`startupOrder`、
-`autoStartup`、`routeGroup`、`routeDescription`、`streamCaching`。
+`camel.*` in `application.yml`, `{{placeholder}}` property placeholders, `routeId`, `startupOrder`, `autoStartup`, `routeGroup`, `routeDescription`, `streamCaching`.
 
-### 测试
+### Testing
 
-`@SpringBootTest` + `TestRestTemplate`（REST 契约）、`ProducerTemplate`（direct 入口）、
-真实 Artemis 内嵌 broker、H2 + `schema.sql`。
+`@SpringBootTest` + `TestRestTemplate` (REST contract), `ProducerTemplate` (direct entrypoints), a real embedded Artemis broker, H2 + `schema.sql`.
 
-## 为什么这样写
+## Why It Is Written This Way
 
-这些约定本身就是「可转换性」的设计，转换后能一对一对照：
+These conventions are themselves designed for convertibility so the result maps one-to-one:
 
-| 约定 | 原因 |
+| Convention | Reason |
 |---|---|
-| 每个 route 都有稳定 `routeId` | 转换后 `@RouteRef("...")` 可追溯，报告按 routeId 对齐 |
-| 业务逻辑放 bean，route 只做编排 | 对应 Controller（编排）与 Service（业务）的天然边界 |
-| 校验失败走 `choice` 返回 400，不抛异常 | 预期内分支抛异常会被消息入口当成系统故障重投；MVC 里对应 `ResponseEntity.badRequest()` |
-| 系统故障才用 `onException` / DLQ | 与 Spring 的 `@ExceptionHandler` / 重试队列语义对齐 |
-| `wireTap` 目标只读不写 body | 旁路不能影响主链路；`onCompletion` 同理会污染响应体，已在代码里标注 |
-| 外部依赖可内嵌（Artemis / H2），Kafka 显式关闭 | `mvn test` 不依赖任何外部服务 |
+| Every route has a stable `routeId` | Traceable after conversion via `@RouteRef("...")`; the report aligns by routeId |
+| Business logic lives in beans; routes only orchestrate | Matches the natural Controller (orchestration) / Service (business) boundary |
+| Validation failures use `choice` to return 400 rather than throwing | Throwing on an expected branch makes messaging entrypoints treat it as a system failure and redeliver; MVC equivalent is `ResponseEntity.badRequest()` |
+| Only system failures use `onException` / DLQ | Aligns with Spring's `@ExceptionHandler` and retry-queue semantics |
+| `wireTap` targets are read-only and do not modify body | Side channels must not affect the main path; `onCompletion` would similarly pollute response bodies and is flagged in code |
+| External dependencies are embeddable (Artemis / H2); Kafka is explicitly disabled | `mvn test` depends on no external services |
 
-## 跑起来
+## Running It
 
 ```bash
 cd samples/camel-omnibus
-mvn test                 # 8 个测试，含 REST 契约与主链路
-mvn spring-boot:run      # 端口 8080
+mvn test                 # 8 tests, including REST contract and main pipeline
+mvn spring-boot:run      # port 8080
 ```
 
 ```bash
-# 下单
+# Create an order
 curl -s -X POST http://localhost:8080/api/orders \
   -H 'Content-Type: application/json' \
   -d '{"customerId":"C-1","channel":"WEB","lines":[{"sku":"SKU-1","qty":2,"unitPrice":19.9}]}'
 
-# 查询 / 改状态 / 删除
+# Query / update status / delete
 curl -s http://localhost:8080/api/orders/ORD-1001
 curl -s -X PUT http://localhost:8080/api/orders/ORD-1001/status \
   -H 'Content-Type: application/json' -d '{"status":"PAID"}'
 curl -s -X DELETE http://localhost:8080/api/orders/ORD-1001
 ```
 
-文件入口：把 CSV 丢进 `target/inbox/`，聚合结果写到 `target/outbox/`：
+File entrypoint: drop a CSV into `target/inbox/`; aggregation results are written to `target/outbox/`:
 
 ```csv
 sku,qty,unitPrice
@@ -108,53 +99,52 @@ SKU-1,2,19.90
 SKU-2,1,5.00
 ```
 
-## 目录
+## Layout
 
 ```
 src/main/java/com/acme/omnibus/
   route/
-    RestOrderRoute.java        REST DSL + 全局异常映射（→ Controller）
-    OrderPipelineRoute.java    校验 / 分支 / 并行 / 审计 / 通知（→ Service 编排）
-    ResilienceRoute.java       事务 / 幂等 / 重试 / 死信 / 负载均衡
+    RestOrderRoute.java        REST DSL + global exception mapping (→ Controller)
+    OrderPipelineRoute.java    Validation / branching / parallelism / audit / notification (→ Service orchestration)
+    ResilienceRoute.java       Transactions / idempotency / retries / dead letter / load balancing
     MessagingRoute.java        JMS + Kafka + SEDA
-    FileIngestRoute.java       CSV 接入 + 聚合 + 落盘
+    FileIngestRoute.java       CSV ingestion + aggregation + disk output
     SchedulerRoute.java        timer / quartz / pollEnrich / resequence
-    SqlRoute.java              SQL 查询与写入
-    HttpRoute.java             http / toD 出站
+    SqlRoute.java              SQL queries and writes
+    HttpRoute.java             http / toD outbound calls
     FormatRoute.java           jaxb / gzip / base64 / string
     ExpressionRoute.java       xpath / jsonpath / spel / method
-    CrossCuttingRoute.java     wireTap 目标 / 审计 / DLQ 兜底
+    CrossCuttingRoute.java     wireTap targets / audit / DLQ fallback
     LifecycleRoute.java        autoStartup / startupOrder / controlbus
-  processor/                   OrderValidator、CsvLineProcessor 等纯计算 Processor
-  strategy/                    enrich / multicast 聚合策略
-  service/                     定价、库存、通知、审计、支付网关、运单
+  processor/                   Pure-compute Processors such as OrderValidator, CsvLineProcessor
+  strategy/                    enrich / multicast aggregation strategies
+  service/                     Pricing, inventory, notification, audit, payment gateway, shipments
 src/main/resources/
-  application.yml              camel.* 与业务配置
-  camel/legacy-routes.xml      XML DSL 路由
-  schema.sql                   H2 表结构
+  application.yml              camel.* and business configuration
+  camel/legacy-routes.xml      XML DSL routes
+  schema.sql                   H2 schema
 ```
 
-## 故意没放进来的
+## Intentionally Left Out
 
-「全量」指覆盖**功能类别**，不是把 300+ component 全部拉进来。以下元素属于转换时的 C 类
-（不建议硬转）或需要外部中间件，放在这里会让示例失去可运行性：
+"Full" means covering **feature categories**, not pulling in all 300+ components. The following are class C during conversion (do not force-convert) or require external middleware, which would make the sample unrunnable:
 
-| 元素 | 原因 |
+| Element | Reason |
 |---|---|
-| `sftp` / `ftp` / `smb` | 需要真实文件服务器；`file` 已覆盖同类语义 |
-| `jpa` / `mybatis` | 需要实体映射与事务边界，`sql` 已覆盖数据访问类 EIP |
-| `cxf` / `spring-ws` / `grpc` / `netty` | 协议不同，属保留清单（见映射表 §6） |
-| `saga` / `claimCheck` / `dynamicRouter` | C 类，建议用端口接口隔离后绞杀 |
-| `circuitBreaker` | 需要 resilience4j 配置，示例里用 `doTry/doCatch` + DLQ 表达同一意图 |
+| `sftp` / `ftp` / `smb` | Requires a real file server; `file` already covers the same semantics |
+| `jpa` / `mybatis` | Requires entity mapping and transaction boundaries; `sql` already covers data-access EIPs |
+| `cxf` / `spring-ws` / `grpc` / `netty` | Different protocols; on the keep list (see mapping table §6) |
+| `saga` / `claimCheck` / `dynamicRouter` | Class C; isolate behind port interfaces and strangle later |
+| `circuitBreaker` | Requires resilience4j configuration; the sample expresses the same intent with `doTry/doCatch` + DLQ |
 
-这些在映射表里都有条目，转换时按「保留清单」处理，不生成 MVC 代码。
+All of these have entries in the mapping table and are handled as "keep list" during conversion — no MVC code is generated.
 
-## 用它验证转换器
+## Using It to Validate the Converter
 
 ```bash
-git tag camel-baseline          # 在转换前打基线
+git tag camel-baseline          # tag the baseline before conversion
 python3 tools/camel_inventory.py --repo . --out .camel-migration/inventory.json --strict
-# 然后让 camel-to-spring-mvc agent 按 route 清单逐个转换
+# Then let the camel-to-spring-mvc agent convert route by route following the route list
 ```
 
-转换完成后重跑 inventory，Camel 元素应只剩「故意没放进来」清单里的那些；不为 0 说明有残留。
+After conversion, rerun inventory: only the elements in the "intentionally left out" list should remain; anything else means leftovers.

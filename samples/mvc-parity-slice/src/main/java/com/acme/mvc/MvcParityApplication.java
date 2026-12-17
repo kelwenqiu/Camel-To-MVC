@@ -4,11 +4,11 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * RestOrderRoute 的 MVC 对照切片。
+ * MVC counterpart slice of RestOrderRoute.
  *
- * <p>只做一件事：把 Camel rest("/orders") 的 5 个端点用 @RestController 重写，
- * 并保证对外行为（状态码、错误体、字段）与基线一致。用来演示
- * camel_parity.py 的「录制 → 回放 → 比对」闭环，不是完整迁移产物。
+ * <p>Does one thing only: rewrite the 5 endpoints of Camel rest("/orders") with @RestController
+ * while keeping external behavior (status codes, error bodies, fields) identical to the baseline. Demonstrates the
+ * camel_parity.py "record → replay → diff" loop; it is not a complete migration output.
  */
 @SpringBootApplication
 public class MvcParityApplication {

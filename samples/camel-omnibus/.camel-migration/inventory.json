@@ -470,10 +470,11 @@
   },
   {
    "file": "src/main/resources/camel/legacy-routes.xml",
-   "line": 9,
-   "from": "",
-   "component": "xml",
-   "routeId": "xml-legacy-import"
+   "line": 10,
+   "from": "file:{{omnibus.legacy.dir}}?noop=true&delay=3000&include=.*\\.xml",
+   "component": "file",
+   "routeId": "xml-legacy-import",
+   "autoStartup": true
   }
  ],
  "usages": [
@@ -492,10 +493,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "A",
-   "spring": "同类私有方法 / 注入 Service 直接调用",
-   "rule": "direct 是同步进程内调用，语义等价于方法调用",
+   "spring": "Private method in the same class / injected Service call",
+   "rule": "direct is a synchronous in-process call, semantically equivalent to a method call",
    "camel": ".to(\"direct:validate\")",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "kind": "config",
@@ -512,10 +513,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "A",
-   "spring": "@RouteRef(\"order-create\") 注解",
-   "rule": "自定义注解，RUNTIME 保留，供审查与 blame 追溯",
+   "spring": "@RouteRef(\"order-create\") annotation",
+   "rule": "Custom annotation with RUNTIME retention for review and blame traceability",
    "camel": "routeId(\"order-create\")",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "eip",
@@ -532,10 +533,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "A",
-   "spring": "局部变量 / DTO 字段",
-   "rule": "不要用 request.setAttribute 模拟 Header",
+   "spring": "Local variable / DTO field",
+   "rule": "Do not simulate headers with request.setAttribute",
    "camel": ".setHeader(\"k\", constant(\"v\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -553,9 +554,9 @@
    ],
    "risk": "A",
    "spring": "log.info(\"received {}\", body)",
-   "rule": "保留原消息措辞与关键字段；level 映射到日志级别",
+   "rule": "Keep original wording and key fields; map level to log level",
    "camel": ".log(\"received ${body}\")",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -572,9 +573,9 @@
    ],
    "risk": "A",
    "spring": "}",
-   "rule": "DSL 块结束，只影响缩进",
+   "rule": "Ends a DSL block; only affects indentation",
    "camel": ".end()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "dataformat",
@@ -590,9 +591,9 @@
    ],
    "risk": "A",
    "spring": "Jackson ObjectMapper",
-   "rule": "命名策略、日期格式、null 处理、未知字段策略",
+   "rule": "Naming strategy, date format, null handling, unknown-field policy",
    "camel": ".json()",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "kind": "endpoint",
@@ -605,10 +606,10 @@
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
    ],
    "risk": "A",
-   "spring": "注入后直接调用",
-   "rule": "method 名保持，参数按类型匹配",
+   "spring": "Direct call after injection",
+   "rule": "Keep the method name; match arguments by type",
    "camel": ".to(\"bean:orderService?method=create\")",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "kind": "eip",
@@ -624,10 +625,10 @@
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
    ],
    "risk": "A",
-   "spring": "return \"ok\" / 赋值",
-   "rule": "常量、表达式、方法引用三种形态分别处理",
+   "spring": "return \"ok\" / assignment",
+   "rule": "Handle constants, expressions, and method references separately",
    "camel": ".setBody(constant(\"ok\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "expression",
@@ -640,28 +641,29 @@
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
    ],
    "risk": "A",
-   "spring": "字面量",
-   "rule": "同上",
+   "spring": "Literal",
+   "rule": "Same as above",
    "camel": "constant(\"x\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "expression",
    "token": "simple",
-   "count": 13,
+   "count": 14,
    "files": [
     "src/main/java/com/acme/omnibus/route/CrossCuttingRoute.java",
     "src/main/java/com/acme/omnibus/route/FileIngestRoute.java",
     "src/main/java/com/acme/omnibus/route/FormatRoute.java",
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java",
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java",
-    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
+    "src/main/java/com/acme/omnibus/route/SchedulerRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
    ],
    "risk": "A",
-   "spring": "方法参数 / 局部变量",
-   "rule": "${header.x}→参数，${body}→入参，${exchangeProperty.x}→局部变量",
+   "spring": "Method parameter / local variable",
+   "rule": "${header.x}→parameter, ${body}→input parameter, ${exchangeProperty.x}→local variable",
    "camel": "simple(\"${header.id}\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "eip",
@@ -678,9 +680,9 @@
    ],
    "risk": "A",
    "spring": "@RequestBody / ObjectMapper.readValue",
-   "rule": "未知字段处理（FAIL_ON_UNKNOWN_PROPERTIES）要一致",
+   "rule": "Unknown-field handling (FAIL_ON_UNKNOWN_PROPERTIES) must match",
    "camel": ".unmarshal().json(Order.class)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "expression",
@@ -695,10 +697,10 @@
     "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
    ],
    "risk": "A",
-   "spring": "@RequestHeader(\"x\") / 方法参数",
-   "rule": "Header 名大小写不敏感，值语义一致",
+   "spring": "@RequestHeader(\"x\") / method parameter",
+   "rule": "Header names are case-insensitive; value semantics must match",
    "camel": "header(\"x\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "expression",
@@ -712,10 +714,25 @@
     "src/main/java/com/acme/omnibus/route/SqlRoute.java"
    ],
    "risk": "A",
-   "spring": "方法入参",
-   "rule": "同上",
+   "spring": "Method input parameter",
+   "rule": "Same as above",
    "camel": "body()",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
+  },
+  {
+   "kind": "dataformat",
+   "token": "jaxb",
+   "count": 7,
+   "files": [
+    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
+    "src/main/java/com/acme/omnibus/route/FormatRoute.java",
+    "src/main/resources/camel/legacy-routes.xml"
+   ],
+   "risk": "B",
+   "spring": "JAXB / Jackson XML",
+   "rule": "Keep annotations (@XmlRootElement)",
+   "camel": ".jaxb()",
+   "category": "11. Data Formats"
   },
   {
    "kind": "eip",
@@ -731,9 +748,9 @@
    ],
    "risk": "A",
    "spring": "if / else if / switch",
-   "rule": "分支顺序、条件表达式逐条对应，不合并条件、不调整顺序",
+   "rule": "Branch order and conditions map one-to-one; do not merge conditions or reorder",
    "camel": ".choice()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -747,9 +764,9 @@
    ],
    "risk": "A",
    "spring": "@ResponseBody + Jackson",
-   "rule": "ObjectMapper 配置（命名策略、日期格式）要与原 dataFormat 一致",
+   "rule": "ObjectMapper configuration (naming strategy, date format) must match the original dataFormat",
    "camel": ".marshal().json()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -764,24 +781,10 @@
     "src/main/resources/camel/legacy-routes.xml"
    ],
    "risk": "A",
-   "spring": "if (条件)",
-   "rule": "simple/xpath 表达式要能直译成 Java 布尔表达式",
+   "spring": "if (condition)",
+   "rule": "simple/xpath expressions must translate directly into Java boolean expressions",
    "camel": ".when(simple(\"${header.type} == 'A'\"))",
-   "category": "七、路由与分发（EIP）"
-  },
-  {
-   "kind": "dataformat",
-   "token": "jaxb",
-   "count": 6,
-   "files": [
-    "src/main/java/com/acme/omnibus/route/ExpressionRoute.java",
-    "src/main/java/com/acme/omnibus/route/FormatRoute.java"
-   ],
-   "risk": "B",
-   "spring": "JAXB / Jackson XML",
-   "rule": "注解（@XmlRootElement）保留",
-   "camel": ".jaxb()",
-   "category": "十一、数据格式"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -797,9 +800,9 @@
    ],
    "risk": "A",
    "spring": "else",
-   "rule": "Camel 的 otherwise 覆盖其余全部情况，MVC 要保证没有遗漏分支",
+   "rule": "Camel's otherwise covers all remaining cases; MVC must guarantee no branch is missed",
    "camel": ".otherwise()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "endpoint",
@@ -811,10 +814,10 @@
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
    ],
    "risk": "A",
-   "spring": "@Service 方法",
-   "rule": "无状态 Processor → Service 方法；有成员变量 → 独立 Bean，状态改显式参数",
+   "spring": "@Service method",
+   "rule": "Stateless Processor → Service method; with member state → standalone Bean with explicit state parameters",
    "camel": ".process(new OrderProcessor())",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "kind": "eip",
@@ -827,10 +830,10 @@
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
    ],
    "risk": "A",
-   "spring": "if (...) { ... } 或提前 return",
-   "rule": "被过滤时的行为要与原逻辑一致（通常是静默丢弃）",
+   "spring": "if (...) { ... } or early return",
+   "rule": "Behavior when filtered out must match the original (usually silent drop)",
    "camel": ".filter(simple(\"${body} != null\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "endpoint",
@@ -843,10 +846,10 @@
     "src/main/resources/camel/legacy-routes.xml"
    ],
    "risk": "B",
-   "spring": "@Scheduled 轮询 + Files.move",
-   "rule": "幂等（idempotentRepository）、move/预移动、readLock 必须还原；否则会重复处理或读到半截文件",
+   "spring": "@Scheduled polling + Files.move",
+   "rule": "Must restore idempotency (idempotentRepository), move/pre-move, and readLock; otherwise files get processed twice or read half-written",
    "camel": "from(\"file:inbox?move=.done\")",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "kind": "endpoint",
@@ -859,9 +862,9 @@
    ],
    "risk": "A",
    "spring": "@JmsListener(destination=\"orders\")",
-   "rule": "保持在消息层，独立 Listener 类，不进 Controller；concurrentConsumers→concurrency",
+   "rule": "Stay at the messaging layer with a dedicated Listener class, not a Controller; concurrentConsumers→concurrency",
    "camel": "from(\"jms:queue:orders\")",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "kind": "config",
@@ -874,10 +877,10 @@
     "src/main/java/com/acme/omnibus/strategy/PriceAggregationStrategy.java"
    ],
    "risk": "A",
-   "spring": "方法入参",
-   "rule": "同上",
+   "spring": "Method input parameter",
+   "rule": "Same as above",
    "camel": "getIn().getBody()",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "dataformat",
@@ -888,9 +891,9 @@
    ],
    "risk": "A",
    "spring": "Base64.getEncoder()",
-   "rule": "换行、URL-safe 变体",
+   "rule": "Line breaks, URL-safe variant",
    "camel": ".base64()",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "kind": "dataformat",
@@ -901,9 +904,9 @@
    ],
    "risk": "A",
    "spring": "GZIPOutputStream",
-   "rule": "压缩级别与是否保留原 header 要一致",
+   "rule": "Compression level and whether to keep the original header",
    "camel": ".marshal().gzipDeflater()",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "kind": "expression",
@@ -913,10 +916,10 @@
     "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
    ],
    "risk": "A",
-   "spring": "SpEL 表达式",
-   "rule": "Spring 原生支持，可保留",
+   "spring": "SpEL expression",
+   "rule": "Native in Spring; can be kept",
    "camel": "spel(\"...\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "config",
@@ -928,9 +931,9 @@
    ],
    "risk": "B",
    "spring": "@ConditionalOnProperty",
-   "rule": "默认不启动的路由要保留开关",
+   "rule": "Preserve the switch for routes disabled by default",
    "camel": ".autoStartup(false)",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "config",
@@ -942,10 +945,10 @@
     "src/main/java/com/acme/omnibus/processor/StatusIdBinder.java"
    ],
    "risk": "A",
-   "spring": "@RequestHeader / 参数",
-   "rule": "同上",
+   "spring": "@RequestHeader / parameter",
+   "rule": "Same as above",
    "camel": "getIn().getHeader(\"x\")",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "eip",
@@ -957,10 +960,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "A",
-   "spring": "类型化方法参数 / ObjectMapper.convertValue",
-   "rule": "隐式转换显式化，转换失败异常类型要对齐",
+   "spring": "Typed method parameter / ObjectMapper.convertValue",
+   "rule": "Make implicit conversion explicit; conversion failure exception types must align",
    "camel": ".convertBodyTo(Order.class)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -973,9 +976,9 @@
    ],
    "risk": "B",
    "spring": "for / Stream.flatMap",
-   "rule": "并行度、streaming、聚合策略必须显式",
+   "rule": "Parallelism, streaming, and aggregation strategy must be explicit",
    "camel": ".split(body())",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -987,10 +990,10 @@
     "src/main/java/com/acme/omnibus/route/SqlRoute.java"
    ],
    "risk": "B",
-   "spring": "Stream / Iterator 惰性遍历",
-   "rule": "streaming 降低内存，但聚合前不能排序",
+   "spring": "Stream / Iterator lazy traversal",
+   "rule": "streaming reduces memory, but no sorting before aggregation",
    "camel": ".split(body()).streaming()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "endpoint",
@@ -1003,9 +1006,9 @@
    ],
    "risk": "B",
    "spring": "@Async + ThreadPoolTaskExecutor / ApplicationEventPublisher",
-   "rule": "seda 是异步队列：线程、队列容量、拒绝策略必须显式声明",
+   "rule": "seda is an async queue: threads, queue capacity, and rejection policy must be declared explicitly",
    "camel": ".to(\"seda:x\")",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "kind": "expression",
@@ -1015,10 +1018,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "A",
-   "spring": "局部变量",
-   "rule": "property 不跨线程",
+   "spring": "Local variable",
+   "rule": "Properties are not propagated across threads",
    "camel": "exchangeProperty(\"p\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "dataformat",
@@ -1029,9 +1032,9 @@
    ],
    "risk": "B",
    "spring": "OpenCSV / Jackson CSV",
-   "rule": "分隔符、引号、表头、字符集",
+   "rule": "Delimiter, quoting, header, charset",
    "camel": ".csv()",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "kind": "eip",
@@ -1042,9 +1045,9 @@
    ],
    "risk": "A",
    "spring": "@Backoff(multiplier=2)",
-   "rule": "同上",
+   "rule": "Same as above",
    "camel": ".backOffMultiplier(2)",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1054,10 +1057,10 @@
     "src/main/java/com/acme/omnibus/route/RestOrderRoute.java"
    ],
    "risk": "A",
-   "spring": "catch 后不再抛出",
-   "rule": "handled(true) 表示异常被吞，MVC 里要显式转成响应而不是让 500",
+   "spring": "Do not rethrow after catch",
+   "rule": "handled(true) swallows the exception; in MVC convert it to a response instead of letting it become 500",
    "camel": ".handled(true)",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1068,9 +1071,9 @@
    ],
    "risk": "B",
    "spring": "@Retryable(maxAttempts=4)",
-   "rule": "Camel 的 N 次重投 = 首次 + N 次重试，Spring 的 maxAttempts 含首次，差 1",
+   "rule": "Camel's N redeliveries = initial + N retries; Spring's maxAttempts includes the initial attempt — off by one",
    "camel": ".maximumRedeliveries(3)",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1080,10 +1083,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "parallelStream() 或显式 Executor",
-   "rule": "Camel 默认线程池 10，commonPool 是 CPU-1；单条异常会中断整个批次",
+   "spring": "parallelStream() or explicit Executor",
+   "rule": "Camel's default pool is 10; commonPool is CPU-1; one failure aborts the whole batch",
    "camel": ".split(body()).parallelProcessing()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1094,9 +1097,9 @@
    ],
    "risk": "A",
    "spring": "@Retryable(backoff=@Backoff(delay=2000))",
-   "rule": "固定延迟 vs 指数退避，要按原配置选",
+   "rule": "Fixed delay vs exponential backoff; choose per original config",
    "camel": ".redeliveryDelay(2000)",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1107,10 +1110,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "A",
-   "spring": "局部变量",
-   "rule": "property 是 exchange 级，跨线程不传递，MVC 里就是方法内变量",
+   "spring": "Local variable",
+   "rule": "Properties are exchange-scoped and not propagated across threads; in MVC they are method-local variables",
    "camel": ".setProperty(\"p\", v)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1121,9 +1124,9 @@
    ],
    "risk": "A",
    "spring": "@Backoff(multiplier=2)",
-   "rule": "线性退避与指数退避必须区分，默认是固定延迟",
+   "rule": "Linear and exponential backoff must be distinguished; default is fixed delay",
    "camel": ".useExponentialBackOff()",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1133,10 +1136,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "ApplicationEventPublisher.publishEvent + @Async 监听",
-   "rule": "必须真正异步，且监听方异常不外溢主流程；copy 语义（默认深拷贝）",
+   "spring": "ApplicationEventPublisher.publishEvent + @Async listeners",
+   "rule": "Must be truly asynchronous and listener failures must not leak into the main flow; preserve copy semantics (deep copy by default)",
    "camel": ".wireTap(\"direct:audit\")",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "endpoint",
@@ -1146,10 +1149,10 @@
     "src/main/java/com/acme/omnibus/route/LifecycleRoute.java"
    ],
    "risk": "B",
-   "spring": "Actuator 端点",
-   "rule": "start/stop route → /actuator 或 @ConditionalOnProperty",
+   "spring": "Actuator endpoints",
+   "rule": "start/stop route → /actuator or @ConditionalOnProperty",
    "camel": "from(\"controlbus:...\")",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "kind": "endpoint",
@@ -1160,9 +1163,9 @@
    ],
    "risk": "B",
    "spring": "RestClient / RestClient.Builder",
-   "rule": "超时、重试、连接池必须显式配置；Camel http 默认无超时",
+   "rule": "Configure timeout, retry, and connection pool explicitly; Camel http has no default timeout",
    "camel": ".to(\"http://host/path\")",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "kind": "endpoint",
@@ -1173,9 +1176,9 @@
    ],
    "risk": "B",
    "spring": "@KafkaListener(topics=\"orders\", groupId=\"g1\")",
-   "rule": "消费组、offset 提交方式（autoCommit→AckMode）、分区策略照抄",
+   "rule": "Copy consumer group, offset commit mode (autoCommit→AckMode), and partition strategy verbatim",
    "camel": "from(\"kafka:orders?groupId=g1\")",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "kind": "endpoint",
@@ -1186,9 +1189,9 @@
    ],
    "risk": "B",
    "spring": "@Scheduled + Repository",
-   "rule": "onConsume（消费后更新状态）、useIterator、outputType 必须还原",
+   "rule": "Must restore onConsume (status update after consumption), useIterator, and outputType",
    "camel": "from(\"sql:select * from t where status='NEW'\")",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "kind": "endpoint",
@@ -1200,9 +1203,9 @@
    ],
    "risk": "B",
    "spring": "@Scheduled(fixedRate=5000)",
-   "rule": "period→fixedRate；delay→initialDelay；fixedRate 与 fixedDelay 语义不同，按原意选",
+   "rule": "period→fixedRate; delay→initialDelay; fixedRate and fixedDelay differ semantically — choose per original intent",
    "camel": "from(\"timer:foo?period=5000\")",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "kind": "config",
@@ -1213,9 +1216,9 @@
    ],
    "risk": "A",
    "spring": "Javadoc",
-   "rule": "同上",
+   "rule": "Same as above",
    "camel": ".routeDescription(\"...\")",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "config",
@@ -1225,10 +1228,10 @@
     "src/main/java/com/acme/omnibus/route/LifecycleRoute.java"
    ],
    "risk": "A",
-   "spring": "类级注释 / 包划分",
-   "rule": "同上",
+   "spring": "Class-level comment / package grouping",
+   "rule": "Same as above",
    "camel": ".routeGroup(\"orders\")",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "config",
@@ -1239,9 +1242,9 @@
    ],
    "risk": "B",
    "spring": "@DependsOn / @Order",
-   "rule": "启动顺序影响依赖就绪",
+   "rule": "Startup order affects dependency readiness",
    "camel": ".startupOrder(1)",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "config",
@@ -1251,10 +1254,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "A",
-   "spring": "无需（MVC 无流式 body）",
-   "rule": "Camel 的流缓存是为了多次读取 body",
+   "spring": "Not needed (MVC has no streaming body)",
+   "rule": "Camel's stream caching enables reading the body multiple times",
    "camel": "streamCaching()",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "kind": "eip",
@@ -1264,10 +1267,10 @@
     "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
    ],
    "risk": "C",
-   "spring": "Collectors.groupingBy / 有状态 Service",
-   "rule": "完成条件（completionSize/Timeout/Predicate）、并发、超时必须显式",
+   "spring": "Collectors.groupingBy / stateful Service",
+   "rule": "Completion conditions (completionSize/Timeout/Predicate), concurrency, and timeout must be explicit",
    "camel": ".aggregate(header(\"id\"), new MyAggregationStrategy())",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1277,10 +1280,10 @@
     "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
    ],
    "risk": "B",
-   "spring": "先缓冲再排序（不能流式）",
-   "rule": "batch 必须等齐或超时，转换后要有等价的缓冲实现",
+   "spring": "Buffer first, then sort (cannot stream)",
+   "rule": "batch must wait for all items or timeout; reproduce equivalent buffering after conversion",
    "camel": ".resequence(...).batch()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1290,10 +1293,10 @@
     "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
    ],
    "risk": "A",
-   "spring": "分批 10 条",
-   "rule": "同上",
+   "spring": "Batch of 10",
+   "rule": "Same as above",
    "camel": ".completionSize(10)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1303,10 +1306,10 @@
     "src/main/java/com/acme/omnibus/route/FileIngestRoute.java"
    ],
    "risk": "B",
-   "spring": "定时 flush / 超时兜底",
-   "rule": "超时后未满批次如何处理（丢弃 / 落库 / 补发）必须显式",
+   "spring": "Timed flush / timeout fallback",
+   "rule": "Must specify what happens to incomplete batches (drop / persist / resend)",
    "camel": ".completionTimeout(2000)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1316,10 +1319,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "ScheduledExecutorService / Thread.sleep（禁止）",
-   "rule": "阻塞 Web 线程是事故，必须异步延迟",
+   "spring": "ScheduledExecutorService / Thread.sleep (forbidden)",
+   "rule": "Blocking a web thread is an incident; delay must be asynchronous",
    "camel": ".delay(1000)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1330,9 +1333,9 @@
    ],
    "risk": "A",
    "spring": "catch (Exception e)",
-   "rule": "catch 的匹配顺序要与 DSL 一致",
+   "rule": "Catch matching order must follow the DSL",
    "camel": ".doCatch(Exception.class)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1343,9 +1346,9 @@
    ],
    "risk": "A",
    "spring": "finally",
-   "rule": "finally 里的清理动作不能丢",
+   "rule": "Cleanup in finally must not be lost",
    "camel": ".doFinally()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1356,9 +1359,9 @@
    ],
    "risk": "A",
    "spring": "try {",
-   "rule": "Camel 的 doTry 是局部异常边界",
+   "rule": "Camel's doTry is a local exception boundary",
    "camel": ".doTry()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1368,10 +1371,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "Service 组合调用（先取再合并）",
-   "rule": "超时、合并策略、原 body 保留规则",
+   "spring": "Composed Service calls (fetch then merge)",
+   "rule": "Timeout, merge strategy, and original-body retention rules",
    "camel": ".enrich(\"http://x\", strategy)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1381,10 +1384,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "B",
-   "spring": "唯一约束 + 幂等表 / Redis SETNX",
-   "rule": "key 构造规则必须一致；重复消息的处理（跳过 vs 报错）",
+   "spring": "Unique constraint + idempotency table / Redis SETNX",
+   "rule": "Key construction rules must match; duplicate handling (skip vs error)",
    "camel": ".idempotentConsumer(header(\"id\"), repo)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1394,10 +1397,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "未匹配目标忽略并告警",
-   "rule": "原语义是「忽略」还是「失败」必须确认，不能默默改成抛异常",
+   "spring": "Ignore unknown targets and warn",
+   "rule": "Confirm whether the original semantics is \"ignore\" or \"fail\"; do not silently turn it into an exception",
    "camel": ".recipientList(...).ignoreInvalidEndpoints()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1407,10 +1410,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "C",
-   "spring": "AtomicInteger 轮询 / Spring 的 @LoadBalanced",
-   "rule": "算法（roundRobin/random/sticky/failover/weighted）必须一致",
+   "spring": "AtomicInteger round-robin / Spring's @LoadBalanced",
+   "rule": "Algorithm (roundRobin/random/sticky/failover/weighted) must match",
    "camel": ".loadBalance().roundRobin()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1421,9 +1424,9 @@
    ],
    "risk": "A",
    "spring": "for (int i=0;i<3;i++)",
-   "rule": "循环体内的消息副本语义",
+   "rule": "Semantics of the message copy inside the loop",
    "camel": ".loop(3)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1434,9 +1437,9 @@
    ],
    "risk": "B",
    "spring": "setMaxPoolSize(20)",
-   "rule": "同上",
+   "rule": "Same as above",
    "camel": ".threads(5).maxPoolSize(20)",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "kind": "eip",
@@ -1446,10 +1449,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "@AfterReturning（返回前执行）",
-   "rule": "before/after consumer 的时机不同，会影响响应体",
+   "spring": "@AfterReturning (run before response is returned)",
+   "rule": "before/after consumer timing differs and affects the response body",
    "camel": ".onCompletion().modeBeforeConsumer()",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1459,10 +1462,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "遍历 handler 列表（串行/并行）",
-   "rule": "parallelProcessing 与 stopOnException 必须还原",
+   "spring": "Iterate handler list (serial/parallel)",
+   "rule": "parallelProcessing and stopOnException must be restored",
    "camel": ".multicast()",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1473,9 +1476,9 @@
    ],
    "risk": "B",
    "spring": "finally / @AfterReturning",
-   "rule": "完成回调（成功/失败两条路径）要分开实现",
+   "rule": "Implement completion callbacks for both success and failure paths separately",
    "camel": ".onCompletion()",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "eip",
@@ -1485,10 +1488,10 @@
     "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
    ],
    "risk": "B",
-   "spring": "@Scheduled 拉取 / 一次性查询",
-   "rule": "pollEnrich 无数据时的超时行为（默认立即返回 null）",
+   "spring": "@Scheduled fetch / one-shot query",
+   "rule": "pollEnrich timeout behavior when no data (returns null immediately by default)",
    "camel": ".pollEnrich(\"file:inbox\")",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1498,10 +1501,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "Map<String, Handler> 策略分发",
-   "rule": "动态 endpoint 名 → 策略 key，未知 key 的兜底行为要保留",
+   "spring": "Map<String, Handler> strategy dispatch",
+   "rule": "Dynamic endpoint name → strategy key; preserve unknown-key fallback behavior",
    "camel": ".recipientList(header(\"targets\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1511,10 +1514,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "A",
-   "spring": "删除",
-   "rule": "同上",
+   "spring": "Remove",
+   "rule": "Same as above",
    "camel": ".removeHeaders(\"*\")",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1524,10 +1527,10 @@
     "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
    ],
    "risk": "C",
-   "spring": "DB 排序 / 有状态缓冲区",
-   "rule": "容量、超时、拒绝策略必须显式",
+   "spring": "DB ordering / stateful buffer",
+   "rule": "Capacity, timeout, and rejection policy must be explicit",
    "camel": ".resequence(header(\"seq\"))",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1537,10 +1540,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "A",
-   "spring": "AtomicInteger 取模轮询",
-   "rule": "计数器要线程安全，起点与重置策略一致",
+   "spring": "AtomicInteger modulo round-robin",
+   "rule": "Counter must be thread-safe; start point and reset policy must match",
    "camel": ".loadBalance().roundRobin().to(a, b)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1550,10 +1553,10 @@
     "src/main/java/com/acme/omnibus/route/MessagingRoute.java"
    ],
    "risk": "B",
-   "spring": "void 方法 / 异步发送",
-   "rule": "InOnly 表示不等响应，MVC 里要显式异步",
+   "spring": "void method / async send",
+   "rule": "InOnly means fire-and-forget; make it explicitly async in MVC",
    "camel": ".setExchangePattern(InOnly)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1564,9 +1567,9 @@
    ],
    "risk": "B",
    "spring": "ThreadPoolTaskExecutor(core=5)",
-   "rule": "池大小、队列、拒绝策略、keepAlive 必须显式",
+   "rule": "Pool size, queue, rejection policy, and keepAlive must be explicit",
    "camel": ".threads(5)",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "kind": "eip",
@@ -1577,9 +1580,9 @@
    ],
    "risk": "B",
    "spring": "Resilience4j RateLimiter / Bucket4j",
-   "rule": "时间窗口、并发上限、拒绝策略照抄",
+   "rule": "Copy time window, concurrency limit, and rejection policy verbatim",
    "camel": ".throttle(100)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1590,9 +1593,9 @@
    ],
    "risk": "A",
    "spring": "throw new OrderException()",
-   "rule": "异常类型与消息不变",
+   "rule": "Exception type and message unchanged",
    "camel": ".throwException(new OrderException())",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1602,10 +1605,10 @@
     "src/main/java/com/acme/omnibus/route/OrderPipelineRoute.java"
    ],
    "risk": "B",
-   "spring": "RateLimiter 的刷新周期",
-   "rule": "Camel 默认按固定周期补充许可，与令牌桶的平滑补充不同",
+   "spring": "RateLimiter refresh period",
+   "rule": "Camel refills permits on a fixed period, unlike the smooth refill of a token bucket",
    "camel": ".throttle(5).timePeriodMillis(1000)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1615,10 +1618,10 @@
     "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
    ],
    "risk": "B",
-   "spring": "超时 flush 定时器",
-   "rule": "超时值必须一致，且要有兜底 flush",
+   "spring": "Timeout flush timer",
+   "rule": "Timeout value must match and a fallback flush must exist",
    "camel": ".resequence(...).timeout(1000)",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "kind": "eip",
@@ -1628,10 +1631,10 @@
     "src/main/java/com/acme/omnibus/route/ResilienceRoute.java"
    ],
    "risk": "B",
-   "spring": "@Transactional（Service public 方法）",
-   "rule": "事务边界不能变大也不能变小；Camel 的 transacted 默认 PROPAGATION_REQUIRED",
+   "spring": "@Transactional (public Service method)",
+   "rule": "Transaction boundaries must neither grow nor shrink; Camel's transacted defaults to PROPAGATION_REQUIRED",
    "camel": ".transacted()",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "kind": "endpoint",
@@ -1641,10 +1644,10 @@
     "src/main/java/com/acme/omnibus/route/SchedulerRoute.java"
    ],
    "risk": "B",
-   "spring": "@Scheduled(cron=\"...\") 或 Quartz JobDetail",
-   "rule": "有状态 job、集群、misfire 策略时不要退化成 @Scheduled",
+   "spring": "@Scheduled(cron=\"...\") or Quartz JobDetail",
+   "rule": "Do not degrade to @Scheduled when using stateful jobs, clustering, or misfire policies",
    "camel": "from(\"quartz:group/job?cron=...\")",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "kind": "endpoint",
@@ -1654,10 +1657,10 @@
     "src/main/java/com/acme/omnibus/route/HttpRoute.java"
    ],
    "risk": "B",
-   "spring": "RestClient + URI 模板",
-   "rule": "动态 URL → UriComponentsBuilder，注意编码差异",
+   "spring": "RestClient + URI template",
+   "rule": "Dynamic URLs → UriComponentsBuilder; watch encoding differences",
    "camel": ".toD(\"http://host/${header.id}\")",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "kind": "expression",
@@ -1668,9 +1671,9 @@
    ],
    "risk": "B",
    "spring": "Jackson JsonNode / JsonPath",
-   "rule": "路径表达式语法差异（Jayway vs Camel）",
+   "rule": "Path-expression syntax differences (Jayway vs Camel)",
    "camel": "jsonpath(\"$.order.id\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "expression",
@@ -1680,10 +1683,10 @@
     "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
    ],
    "risk": "A",
-   "spring": "直接调用 Bean 方法",
-   "rule": "同上",
+   "spring": "Direct Bean method call",
+   "rule": "Same as above",
    "camel": "method(\"bean\", \"m\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "kind": "expression",
@@ -1693,10 +1696,10 @@
     "src/main/java/com/acme/omnibus/route/ExpressionRoute.java"
    ],
    "risk": "B",
-   "spring": "XPath / JAXB 取值",
-   "rule": "命名空间前缀必须一致",
+   "spring": "XPath / JAXB extraction",
+   "rule": "Namespace prefixes must match",
    "camel": "xpath(\"/order/id\")",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   }
  ],
  "byRisk": {
@@ -1705,5 +1708,7 @@
   "C": 3
  },
  "unmapped": [],
+ "unmappedKinds": 0,
+ "degraded": [],
  "coverage": 1.0
 }

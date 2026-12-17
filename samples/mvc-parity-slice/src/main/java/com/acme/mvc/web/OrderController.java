@@ -22,11 +22,11 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * Camel rest("/orders") 的等价实现。
+ * Equivalent implementation of Camel rest("/orders").
  *
- * <p>对照关系：每个方法对应一个 Camel rest 动词 + routeId；校验失败的 400 分支对应
- * Camel 里 choice → direct:rejectOrder，而不是抛异常 —— 这个区别会体现在 400 的
- * 响应体上（{"error": reason} 而不是 Spring 默认的 ProblemDetail）。
+ * <p>Mapping: each method corresponds to one Camel rest verb + routeId; the 400 validation branch corresponds to
+ * choice → direct:rejectOrder in Camel rather than throwing — this difference shows up in the 400
+ * response body ({"error": reason} instead of Spring's default ProblemDetail).
  */
 @RestController
 @RequestMapping("/orders")
@@ -84,7 +84,7 @@ public class OrderController {
         return ResponseEntity.noContent().build();
     }
 
-    /** 与 Camel OrderValidator 同序同文案，保证 400 的错误信息逐字一致。 */
+    /** Same order and wording as Camel OrderValidator so 400 error messages match character for character. */
     private String validate(Order order) {
         if (order == null) {
             return "order body is empty";
@@ -105,7 +105,7 @@ public class OrderController {
         return null;
     }
 
-    /** 与 Camel PricingService 一致：满 1000 打 95 折，VIP 再 97 折，两位小数。 */
+    /** Consistent with Camel PricingService: 5% off at 1000+, another 3% off for VIP, two decimal places. */
     private BigDecimal quote(Order order) {
         BigDecimal total = BigDecimal.ZERO;
         for (OrderLine line : order.lines) {
@@ -120,7 +120,7 @@ public class OrderController {
         return total.setScale(2, RoundingMode.HALF_UP);
     }
 
-    // ---- 错误映射：对应 Camel 的 onException(ValidationException/OrderNotFoundException) ----
+    // ---- Error mapping: corresponds to Camel's onException(ValidationException/OrderNotFoundException) ----
 
     static class ErrorBody {
         public String error;

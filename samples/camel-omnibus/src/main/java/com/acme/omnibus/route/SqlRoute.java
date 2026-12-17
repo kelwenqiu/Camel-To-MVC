@@ -4,8 +4,8 @@ import org.apache.camel.builder.RouteBuilder;
 import org.springframework.stereotype.Component;
 
 /**
- * SQL 出口：定时汇总 → 拆行 → 写快照表。
- * 转换后就是 @Scheduled + JdbcTemplate 的两个方法。
+ * SQL outbound: scheduled aggregation → split rows → write snapshot table.
+ * After conversion this becomes two methods using @Scheduled + JdbcTemplate.
  */
 @Component
 public class SqlRoute extends RouteBuilder {

@@ -24,7 +24,7 @@ public class PricingService {
         return total.setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** 保留 body 仍是 Order，XML 里可以直接接 bean:orderStore?method=save。 */
+    /** Keeps body as Order so XML can call bean:orderStore?method=save directly. */
     public Order applyTotal(Order order) {
         order.setTotal(quote(order));
         return order;

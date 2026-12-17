@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- REST DSL 在 XML 里是独立根元素，不能放进 <routes> -->
+<!-- REST DSL is a standalone root element in XML and cannot be placed inside <routes> -->
 <rests xmlns="http://camel.apache.org/schema/spring">
   <rest path="/orders" bindingMode="json" consumes="application/json" produces="application/json">
     <get id="rest-order-list">

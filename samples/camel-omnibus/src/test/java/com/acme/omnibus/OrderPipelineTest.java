@@ -14,7 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 主链路测试：不走 HTTP，直接打 direct 端点，验证 split / multicast / wireTap 的副作用。
+ * Main pipeline test: bypass HTTP and hit direct endpoints directly, verifying side effects of split / multicast / wireTap.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class OrderPipelineTest {

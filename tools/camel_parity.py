@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-camel_parity.py — 迁移前后行为一致性验证（黑盒录制 / 回放 / 比对）。
+camel_parity.py — Pre/post-migration behavior parity verification (black-box record / replay / diff).
 
-做法是工业界常说的 Golden Master（黄金基线）：
-  1. scan   盘点 Camel 工程的入口端点，判定哪些能被外部黑盒驱动；
-  2. record 用同一份 cases 打真实服务，把「请求 → 响应」整条链路存成 trace；
-  3. diff   把基线（Camel）与候选（MVC）两份 trace 逐字段比对，出 HTML 报告。
+Implements the industry-standard Golden Master approach:
+  1. scan   inventory the Camel project's inbound endpoints and determine which can be driven black-box from outside;
+  2. record run the same cases against the real service and persist the full request → response chain as a trace;
+  3. diff   compare the baseline (Camel) and candidate (MVC) traces field by field and produce an HTML report.
 
-关键约束：两侧必须从**同一个干净状态**开始跑同一份 cases、同一顺序。
-否则 ID 自增、列表顺序、库存扣减都会漂移，比出来的差异没有意义。
+Key constraint: both sides must start from **the same clean state** and run the same cases in the same order.
+Otherwise auto-increment IDs, list ordering, and stock decrements will drift, and any resulting diff is meaningless.
 
-用法：
+Usage:
   python tools/camel_parity.py scan   --project samples/camel-omnibus --out parity/entrypoints.json
   python tools/camel_parity.py record --cases parity/cases.json --base http://localhost:8080 \
                                       --label camel --out parity/baseline/camel.trace.json
@@ -19,11 +19,11 @@ camel_parity.py — 迁移前后行为一致性验证（黑盒录制 / 回放 / 
                                       --candidate parity/candidate/mvc.trace.json \
                                       --out parity/parity-report.html --fail-on-diff
 
-退出码：
-  0  全部一致（或未开 --fail-on-diff）
-  1  存在行为差异
-  2  用例集 / 输入文件有问题
-  3  record 时有请求失败（网络层，非断言层）
+Exit codes:
+  0  all parity (or --fail-on-diff not set)
+  1  behavior differences present
+  2  invalid case set / input file
+  3  request failures during record (transport layer, not assertion layer)
 """
 
 from __future__ import annotations
@@ -46,15 +46,15 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 try:
     import requests
 except ImportError:  # pragma: no cover
-    sys.stderr.write("需要 requests：pip install requests\n")
+    sys.stderr.write("requests is required: pip install requests\n")
     raise
 
-MAX_BODY = 64 * 1024          # trace 里单条 body 上限，超出存 hash
-JSON_DIFF_LIMIT = 40          # 单个用例最多列出的差异条目
+MAX_BODY = 64 * 1024          # per-body cap in a trace; oversized bodies are stored as a hash
+JSON_DIFF_LIMIT = 40          # max diff entries reported per case
 
 
 # --------------------------------------------------------------------------- #
-# 通用
+# Common helpers
 # --------------------------------------------------------------------------- #
 
 def _now() -> str:
@@ -78,7 +78,7 @@ def _sha(text: str) -> str:
 
 
 def _clip(text: str) -> Tuple[str, bool, Optional[str]]:
-    """超长 body 截断，返回 (内容, 是否截断, 全量 hash)。"""
+    """Truncate an oversized body; returns (content, truncated, full hash)."""
     if len(text) <= MAX_BODY:
         return text, False, None
     return text[:MAX_BODY], True, _sha(text)
@@ -92,17 +92,17 @@ MappingLike = Any
 
 
 # --------------------------------------------------------------------------- #
-# cases：变量替换 / JSON 取值
+# cases: variable substitution / JSON extraction
 # --------------------------------------------------------------------------- #
 
 _VAR_RE = re.compile(r"\$\{([A-Za-z0-9_.\-]+)\}")
 
 
 def _subst(value: Any, variables: Dict[str, Any], missing: Optional[List[str]] = None) -> Any:
-    """把 ${var} 替换进字符串；整串就是 ${var} 时保留原类型（数字/布尔）。
+    """Substitute ${var} placeholders in strings; if the entire string is ${var}, preserve the original type (number/bool).
 
-    `missing` 非 None 时，未解析的变量名会被收集进去——调用方据此报错。
-    静默替换成 None 会把后续请求打成 /orders/None，两侧都 404 就判成「一致」。
+    When `missing` is not None, unresolved variable names are collected into it so the caller can fail loudly.
+    Silently substituting None would send requests to /orders/None; if both sides return 404, they would be judged "in parity".
     """
     if isinstance(value, str):
         whole = _VAR_RE.fullmatch(value)
@@ -114,8 +114,8 @@ def _subst(value: Any, variables: Dict[str, Any], missing: Optional[List[str]] =
             val = variables.get(name)
             if val is not None:
                 return str(val)
-            # 变量不存在，或 capture 取值失败留下的 None：都必须报出来，
-            # 否则请求会被打成 /orders/None，两侧同样 404 → 假绿
+            # Variable missing, or None left over from a failed capture: both must be reported,
+            # otherwise the request hits /orders/None and both sides 404 → false green
             if missing is not None:
                 missing.append(name)
             return m.group(0)
@@ -129,9 +129,9 @@ def _subst(value: Any, variables: Dict[str, Any], missing: Optional[List[str]] =
 
 
 def _json_path(data: Any, expr: str) -> Any:
-    """支持 $.a.b / $.items[0].id / $[0].id；header:Name 由调用方处理。"""
+    """Supports $.a.b / $.items[0].id / $[0].id; header:Name is handled by the caller."""
     if not expr.startswith("$"):
-        raise ValueError(f"capture 表达式需以 $ 开头：{expr}")
+        raise ValueError(f"capture expression must start with $: {expr}")
     cur = data
     for token in re.findall(r"\.([A-Za-z0-9_\-]+)|\[(\d+)\]", expr[1:]):
         if token[0]:
@@ -148,10 +148,10 @@ def _json_path(data: Any, expr: str) -> Any:
 
 def _capture(case: Dict[str, Any], resp: Dict[str, Any],
              problems: Optional[List[str]] = None) -> Dict[str, Any]:
-    """从响应里取 capture 声明的变量。
+    """Extract variables declared in `capture` from the response.
 
-    取不到就往 `problems` 里记一条，绝不静默返回 None：
-    静默失败会让后续请求变成 /orders/None，两侧同样 404 → 报告全绿但用例链没跑通。
+    On failure, record an entry in `problems`; never silently return None.
+    A silent failure turns subsequent requests into /orders/None; if both sides 404, the report is all green even though the case chain is broken.
     """
     out: Dict[str, Any] = {}
     spec = case.get("capture") or {}
@@ -170,15 +170,15 @@ def _capture(case: Dict[str, Any], resp: Dict[str, Any],
             hname = expr.split(":", 1)[1].strip().lower()
             val = resp["headers"].get(hname)
             if val is None:
-                problems.append(f"capture {name}: 响应头 {hname} 不存在")
+                problems.append(f"capture {name}: response header {hname} is missing")
         elif expr == "$status":
             val = resp.get("status")
             if val is None:
-                problems.append(f"capture {name}: 响应没有状态码（请求可能失败）")
+                problems.append(f"capture {name}: response has no status code (request may have failed)")
         elif body_json is None:
             problems.append(
-                f"capture {name}: 响应体不是 JSON（bodyKind={resp.get('bodyKind')}），"
-                f"无法用 {expr} 取值")
+                f"capture {name}: response body is not JSON (bodyKind={resp.get('bodyKind')}), "
+                f"cannot extract {expr}")
         else:
             try:
                 val = _json_path(body_json, expr)
@@ -186,7 +186,7 @@ def _capture(case: Dict[str, Any], resp: Dict[str, Any],
                 problems.append(f"capture {name}: {exc}")
                 continue
             if val is None:
-                problems.append(f"capture {name}: 路径 {expr} 在响应体里取不到值")
+                problems.append(f"capture {name}: path {expr} not found in response body")
         out[name] = val
     return out
 
@@ -219,13 +219,13 @@ def _http_call(session: requests.Session, base: str, case: Dict[str, Any],
     missing: List[str] = []
     req_spec = _subst(case.get("request") or {}, variables, missing)
     if missing:
-        # 变量没解析出来就发请求，等于把 /orders/None 打到服务上；
-        # 两侧都这样就会得到「一致」的假绿结果
+        # Sending a request with unresolved variables is equivalent to hitting the service with /orders/None;
+        # if both sides do this, the result is a false-green "parity"
         return ({"method": None, "url": None, "path": None, "headers": {}},
                 {"status": None, "headers": {}, "body": None,
                  "bodyKind": "error", "durationMs": None},
-                f"未解析的变量 ${{...}}：{', '.join(sorted(set(missing)))}"
-                f"（前置用例的 capture 没取到值，用例链已断）")
+                f"unresolved variables ${{...}}: {', '.join(sorted(set(missing)))}"
+                f" (a prior case's capture returned no value; the case chain is broken)")
     method = str(req_spec.get("method", "GET")).upper()
     path = str(req_spec.get("path", "/"))
     url = path if path.startswith("http") else base.rstrip("/") + "/" + path.lstrip("/")
@@ -255,7 +255,7 @@ def _http_call(session: requests.Session, base: str, case: Dict[str, Any],
         r = session.request(method, url, headers=headers, data=payload, timeout=timeout,
                             allow_redirects=False)
         elapsed = int((time.perf_counter() - started) * 1000)
-    except Exception as exc:  # 网络层失败要单独标记，不能算「行为差异」
+    except Exception as exc:  # transport failures must be flagged separately; they are not "behavior differences"
         return recorded_req, {"status": None, "headers": {}, "body": None,
                               "bodyKind": "error", "durationMs": None}, f"{type(exc).__name__}: {exc}"
 
@@ -305,19 +305,19 @@ def cmd_record(args: argparse.Namespace) -> int:
     default_headers = cases_doc.get("headers") or {}
     cases = cases_doc.get("cases") or []
     if not cases:
-        sys.stderr.write("cases 为空\n")
+        sys.stderr.write("cases is empty\n")
         return 2
 
     session = requests.Session()
     variables: Dict[str, Any] = dict(cases_doc.get("vars") or {})
 
-    # 干净状态：先跑 reset（HTTP 或 shell），失败则中止
+    # Clean state: run reset first (HTTP or shell); abort on failure
     reset = cases_doc.get("reset")
     if reset:
         if reset.get("command"):
             proc = subprocess.run(reset["command"], shell=True, capture_output=True, text=True)
             if proc.returncode != 0:
-                sys.stderr.write(f"reset 命令失败：{proc.stderr.strip()}\n")
+                sys.stderr.write(f"reset command failed: {proc.stderr.strip()}\n")
                 return 2
         if reset.get("http"):
             spec = _subst(reset["http"], variables)
@@ -325,7 +325,7 @@ def cmd_record(args: argparse.Namespace) -> int:
                                 args.base.rstrip("/") + "/" + str(spec.get("path", "")).lstrip("/"),
                                 json=spec.get("body"), timeout=args.timeout)
             if r.status_code >= 400:
-                sys.stderr.write(f"reset 接口返回 {r.status_code}：{r.text[:200]}\n")
+                sys.stderr.write(f"reset endpoint returned {r.status_code}: {r.text[:200]}\n")
                 return 2
 
     trace_cases: List[Dict[str, Any]] = []
@@ -352,7 +352,7 @@ def cmd_record(args: argparse.Namespace) -> int:
             if caps:
                 entry["captures"] = {k: (str(v) if not isinstance(v, (int, float, bool, type(None))) else v)
                                      for k, v in caps.items()}
-            # 只把成功取到的值放进变量表，取不到的不能污染后续请求
+            # Only store successfully captured values in the variable table; failures must not pollute later requests
             variables.update({k: v for k, v in caps.items() if v is not None})
             if cap_problems:
                 entry["captureProblems"] = cap_problems
@@ -374,7 +374,7 @@ def cmd_record(args: argparse.Namespace) -> int:
             "casesFile": str(Path(args.cases)),
             "casesSha256": _sha(Path(args.cases).read_text(encoding="utf-8"))[:16],
             "failures": failures,
-            # 比对契约随 trace 一起归档：半年后回看，仍知道当时按什么规则判定
+            # Archive the comparison contract with the trace: months later it is still clear which rules were applied
             "compare": cases_doc.get("compare"),
             "known": cases_doc.get("known"),
             "normalize": cases_doc.get("normalize"),
@@ -382,12 +382,12 @@ def cmd_record(args: argparse.Namespace) -> int:
         "cases": trace_cases,
     }
     _write_json(Path(args.out), trace)
-    print(f"\n写入 {args.out}：{len(trace_cases)} 条，失败 {failures} 条")
+    print(f"\nWrote {args.out}: {len(trace_cases)} cases, {failures} failures")
     return 3 if failures else 0
 
 
 # --------------------------------------------------------------------------- #
-# diff：字段级比较
+# diff: field-level comparison
 # --------------------------------------------------------------------------- #
 
 @dataclass
@@ -395,8 +395,8 @@ class FieldDiff:
     field: str
     baseline: Any
     candidate: Any
-    note: str = ""          # 描述性说明（为什么不同），不参与「是否已解释」的判定
-    reason: str = ""        # 登记在 cases.json known 里的理由；有它才算「已解释」
+    note: str = ""          # descriptive note (why it differs); does not count as "explained"
+    reason: str = ""        # reason registered under `known` in cases.json; required for "explained"
 
 
 def _norm_scalar(v: Any) -> Any:
@@ -411,9 +411,9 @@ def _json_diff(a: Any, b: Any, path: str, out: List[FieldDiff], limit: int) -> N
     if isinstance(a, dict) and isinstance(b, dict):
         for key in sorted(set(a) | set(b)):
             if key not in a:
-                out.append(FieldDiff(f"{path}.{key}", "<absent>", b[key], "仅候选侧存在"))
+                out.append(FieldDiff(f"{path}.{key}", "<absent>", b[key], "present only on candidate side"))
             elif key not in b:
-                out.append(FieldDiff(f"{path}.{key}", a[key], "<absent>", "仅基线侧存在"))
+                out.append(FieldDiff(f"{path}.{key}", a[key], "<absent>", "present only on baseline side"))
             else:
                 _json_diff(a[key], b[key], f"{path}.{key}", out, limit)
             if len(out) >= limit:
@@ -421,7 +421,7 @@ def _json_diff(a: Any, b: Any, path: str, out: List[FieldDiff], limit: int) -> N
         return
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
-            out.append(FieldDiff(f"{path}.length", len(a), len(b), "数组长度不同"))
+            out.append(FieldDiff(f"{path}.length", len(a), len(b), "array length differs"))
         for i in range(min(len(a), len(b))):
             _json_diff(a[i], b[i], f"{path}[{i}]", out, limit)
             if len(out) >= limit:
@@ -469,13 +469,13 @@ def _compare_case(base: Dict[str, Any], cand: Dict[str, Any],
         bv = _apply_rules(bh.get(h) or "", hdr_rules)
         cv = _apply_rules(ch.get(h) or "", hdr_rules)
         if compare.get("headerPrefix", True) and h == "content-type":
-            # charset / boundary 属传输细节，只比 media type
+            # charset / boundary are transport details; compare media type only
             bv = (bv or "").split(";")[0].strip().lower()
             cv = (cv or "").split(";")[0].strip().lower()
         if bv != cv:
-            # 不再自动把「基线有、候选没有」的 header 判成「Camel 泄露内部 header」：
-            # customerTier 是内部泄露，x-trace-id / x-rate-limit-remaining 是对外契约，
-            # 脚本无法区分。一律要求在 cases.json 的 known 里按头名显式登记。
+            # No longer automatically treat "present on baseline, absent on candidate" headers as "Camel leaking internal headers":
+            # customerTier is an internal leak, while x-trace-id / x-rate-limit-remaining are external contracts;
+            # the script cannot tell them apart. Every such header must be explicitly registered by name under `known` in cases.json.
             diffs.append(FieldDiff(f"header:{h}", bv or None, cv or None))
 
     rules = ctx.get("bodyRules") or []
@@ -487,8 +487,8 @@ def _compare_case(base: Dict[str, Any], cand: Dict[str, Any],
     if compare.get("jsonSemantic", True):
         bok, bj = _decode_json(bb)
         cok, cj = _decode_json(cb)
-        # Camel REST 在 bindingMode=json 下会把 String body 再序列化一次：
-        # 响应体是 "{\"error\":...}" 这个 JSON 字符串，而不是对象。
+        # Under bindingMode=json, Camel REST serializes a String body a second time:
+        # the response body is the JSON string "{\"error\":...}" rather than an object.
         b_double = c_double = False
         if bok and isinstance(bj, str):
             ok2, v2 = _decode_json(bj)
@@ -501,24 +501,24 @@ def _compare_case(base: Dict[str, Any], cand: Dict[str, Any],
         if b_double != c_double:
             diffs.append(FieldDiff(
                 "body.encoding",
-                "json-string（二次编码）" if b_double else "json-object",
-                "json-string（二次编码）" if c_double else "json-object",
-                "Camel REST 把 String body 二次 JSON 编码，调用方需双重 parse；"
-                "MVC 输出标准对象。属有意修正，需确认下游解析逻辑"))
+                "json-string (double-encoded)" if b_double else "json-object",
+                "json-string (double-encoded)" if c_double else "json-object",
+                "Camel REST double-encodes String bodies as JSON, forcing callers to parse twice; "
+                "MVC emits a standard object. This is a deliberate fix; confirm downstream parsing logic"))
         if bok and cok and not isinstance(bj, str) and not isinstance(cj, str):
             before = len(diffs)
             _json_diff(bj, cj, "$", diffs, JSON_DIFF_LIMIT)
             if len(diffs) == before:
-                return diffs       # 仅编码层差异，内容一致
+                return diffs       # encoding-layer difference only; content matches
             return diffs
 
     if bb != cb:
-        diffs.append(FieldDiff("body", bb, cb, "文本不同"))
+        diffs.append(FieldDiff("body", bb, cb, "text differs"))
     return diffs
 
 
 def _text_diff_rows(a: str, b: str) -> List[Tuple[str, str, str]]:
-    """返回 (左边行, 右边行, 标记)，标记 ∈ same / left / right。"""
+    """Returns (left line, right line, marker), where marker ∈ same / left / right."""
     import difflib
     al, bl = a.splitlines(), b.splitlines()
     rows: List[Tuple[str, str, str]] = []
@@ -542,33 +542,33 @@ def cmd_diff(args: argparse.Namespace) -> int:
     base_meta = base_doc.get("meta", {}) or {}
     cand_meta = cand_doc.get("meta", {}) or {}
 
-    # 门禁一：两侧必须是同一份用例。否则比的不是同一批请求，结论无意义
+    # Gate 1: both sides must use the exact same cases; otherwise the comparison is meaningless
     b_sha, c_sha = base_meta.get("casesSha256"), cand_meta.get("casesSha256")
     if b_sha and c_sha and b_sha != c_sha:
         sys.stderr.write(
-            f"[fail] 两侧用例集不一致：baseline={b_sha} candidate={c_sha}\n"
-            f"       录制必须用同一份 cases.json（同一顺序、同一内容），否则比对无意义。\n")
+            f"[fail] case sets differ between sides: baseline={b_sha} candidate={c_sha}\n"
+            f"       recording must use the same cases.json (same order, same content); otherwise the comparison is meaningless.\n")
         return 2
     if not (b_sha and c_sha):
-        sys.stderr.write("[warn] trace 里没有 casesSha256，无法证明两侧用的是同一份用例。"
-                         "请用当前版本重新 record。\n")
+        sys.stderr.write("[warn] trace has no casesSha256; cannot prove both sides used the same cases. "
+                         "Re-record with the current version.\n")
 
-    # 门禁二：录制阶段有失败（网络不通 / capture 取不到值）就不能拿来判一致
+    # Gate 2: recording failures (network errors / failed captures) cannot be treated as parity
     for label, meta in (("baseline", base_meta), ("candidate", cand_meta)):
         n = meta.get("failures") or 0
         if n:
             sys.stderr.write(
-                f"[fail] {label} 录制时有 {n} 条失败（网络错误或 capture 取不到值）。"
-                f"服务没起来 / 用例链断掉时，两侧同样失败会被判成「一致」。先修好再比对。\n")
+                f"[fail] {label} recorded {n} failures (network errors or failed captures). "
+                f"If the service is down or the case chain is broken, matching failures on both sides would be judged as parity. Fix first, then compare.\n")
             return 2
     for label, doc in (("baseline", base_doc), ("candidate", cand_doc)):
         bad = [c.get("id") for c in doc.get("cases", [])
                if (c.get("response") or {}).get("bodyKind") == "error" or c.get("error")]
         if bad:
-            sys.stderr.write(f"[fail] {label} 有 {len(bad)} 条用例没拿到响应：{', '.join(map(str, bad[:8]))}\n")
+            sys.stderr.write(f"[fail] {label} has {len(bad)} cases with no response: {', '.join(map(str, bad[:8]))}\n")
             return 2
 
-    # 比对契约只认 baseline 侧：候选侧是被审查方，不能自己定义什么算「可接受差异」
+    # The comparison contract comes from the baseline only: the candidate is under review and cannot define what counts as an "acceptable difference"
     compare = {"status": True, "headers": "*", "jsonSemantic": True}
     compare.update(base_meta.get("compare") or {})
     body_rules = (base_meta.get("normalize") or {}).get("body") or []
@@ -576,15 +576,15 @@ def cmd_diff(args: argparse.Namespace) -> int:
     cand_known = cand_meta.get("known") or []
     if cand_known and cand_known != known:
         sys.stderr.write(
-            f"[warn] 候选侧 trace 带了 {len(cand_known)} 条与基线不同的 known，已忽略。"
-            f"known 只能由 baseline 侧（cases.json）登记。\n")
+            f"[warn] candidate trace carries {len(cand_known)} known entries that differ from baseline; ignored. "
+            f"`known` may only be registered on the baseline side (cases.json).\n")
 
     def _known_reason(cid: str, field: str) -> Optional[str]:
         for item in known:
             pat = str(item.get("case", "*"))
             fpat = str(item.get("field", "*"))
             if fnmatch.fnmatchcase(cid, pat) and fnmatch.fnmatchcase(field, fpat):
-                return item.get("reason") or "已登记差异"
+                return item.get("reason") or "Registered known difference"
         return None
 
     base_map = {c["id"]: c for c in base_doc["cases"]}
@@ -607,8 +607,8 @@ def cmd_diff(args: argparse.Namespace) -> int:
             diffs = _compare_case(b, c, compare, {"bodyRules": body_rules})
             unexplained, explained = [], []
             for d in diffs:
-                # 只有登记在 known 里的理由才算「已解释」。
-                # d.note 是描述性说明（如「文本不同」「数组长度不同」），不能拿来放行。
+                # Only a reason registered under `known` counts as "explained".
+                # d.note is a descriptive note (e.g. "text differs", "array length differs") and must not clear a diff.
                 reason = _known_reason(cid, d.field)
                 if reason:
                     d.reason = reason
@@ -632,12 +632,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
     strict_rate = passed / total if total else 0.0
     rate = (passed + known_n) / total if total else 0.0
 
-    # 分维度统计：单一 verdict 会被「header 泄露」这类系统性差异淹没，看不到真实质量
+    # Per-dimension stats: a single verdict gets drowned out by systemic differences such as header leakage, hiding true quality
     dims = {
-        "status": {"label": "状态码", "match": 0, "total": 0},
-        "bodyContent": {"label": "响应体语义", "match": 0, "total": 0},
-        "bodyEncoding": {"label": "响应体编码", "match": 0, "total": 0},
-        "headers": {"label": "响应头契约", "match": 0, "total": 0},
+        "status": {"label": "HTTP status", "match": 0, "total": 0},
+        "bodyContent": {"label": "Body semantics", "match": 0, "total": 0},
+        "bodyEncoding": {"label": "Body encoding", "match": 0, "total": 0},
+        "headers": {"label": "Header contract", "match": 0, "total": 0},
     }
     for r in results:
         if r["baseline"] is None or r["candidate"] is None:
@@ -672,15 +672,15 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
     Path(args.out).write_text(_render_html(base_doc, cand_doc, results, summary), encoding="utf-8")
 
-    print(f"用例 {total}：一致 {passed} / 已解释 {known_n} / 差异 {diffed} / 单侧缺失 {missing}")
-    print(f"→ 行为一致率 {(rate):.1%}（严格 {strict_rate:.1%}，不含已登记差异）")
-    print("   分维度：" + " · ".join(
+    print(f"Cases {total}: pass {passed} / known {known_n} / diff {diffed} / one-sided {missing}")
+    print(f"→ Parity rate {rate:.1%} (strict {strict_rate:.1%}, excluding registered known differences)")
+    print("   By dimension: " + " · ".join(
         f"{v['label']} {v['match']}/{v['total']}" for v in dims.values()))
     for r in results:
         if r["verdict"] != "PASS":
             fields = ", ".join(d.field for d in r["diffs"][:3]) or "-"
             print(f"  {r['verdict']:15s} {r['id']:32s} {fields}")
-    print(f"\n报告：{args.out}\n明细：{out_json}")
+    print(f"\nReport: {args.out}\nDetails: {out_json}")
 
     if args.fail_on_diff and (diffed or missing):
         return 1
@@ -688,7 +688,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------- #
-# HTML 报告
+# HTML report
 # --------------------------------------------------------------------------- #
 
 _CSS = """
@@ -776,7 +776,7 @@ def _esc(v: Any) -> str:
 
 def _pretty_body(entry: Optional[Dict[str, Any]], key: str = "response") -> str:
     if not entry:
-        return "（缺失）"
+        return "(missing)"
     resp = entry.get(key) or {}
     if resp.get("bodyKind") == "json":
         try:
@@ -790,10 +790,10 @@ def _pretty_body(entry: Optional[Dict[str, Any]], key: str = "response") -> str:
 def _dims_rows(summary: Dict[str, Any]) -> str:
     dims = summary.get("dims") or {}
     notes = {
-        "status": "HTTP 状态码",
-        "bodyContent": "按 JSON 语义比较，忽略字段顺序与数字表示",
-        "bodyEncoding": "Camel 把 String body 二次序列化为 JSON 字符串",
-        "headers": "Camel 将 exchange / 请求 header 写入响应，MVC 不暴露",
+        "status": "HTTP status code",
+        "bodyContent": "Compared as JSON semantics, ignoring field order and numeric representation",
+        "bodyEncoding": "Camel double-serializes String bodies into JSON strings",
+        "headers": "Camel writes exchange / request headers into responses; MVC does not expose them",
     }
     rows = []
     for key in ("status", "bodyContent", "bodyEncoding", "headers"):
@@ -802,7 +802,7 @@ def _dims_rows(summary: Dict[str, Any]) -> str:
             continue
         miss = v["total"] - v["match"]
         color = "var(--ok)" if miss == 0 else "var(--warn)"
-        note = notes[key] if miss == 0 else f"{miss} 条差异 · {notes[key]}"
+        note = notes[key] if miss == 0 else f"{miss} differences · {notes[key]}"
         rows.append(
             f"<tr><td>{_esc(v['label'])}</td>"
             f"<td class='mono' style='color:{color};font-weight:600'>{v['match']}/{v['total']}</td>"
@@ -815,46 +815,46 @@ def _render_html(base_doc: Dict[str, Any], cand_doc: Dict[str, Any],
     bmeta, cmeta = base_doc.get("meta", {}), cand_doc.get("meta", {})
     ok = summary["diff"] == 0 and summary["missing"] == 0
     parts: List[str] = []
-    parts.append(f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+    parts.append(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>迁移行为一致性报告 · {_esc(bmeta.get('suite'))}</title><style>{_CSS}</style></head><body><div class="wrap">
+<title>Migration Behavior Parity Report · {_esc(bmeta.get('suite'))}</title><style>{_CSS}</style></head><body><div class="wrap">
 <div class="hero">
-  <div class="eyebrow">Behavior Parity · 黑盒录制比对</div>
-  <h1>{_esc(bmeta.get('suite'))} · 迁移前后行为一致性</h1>
-  <p class="sub">同一份用例、同一顺序、两侧各自从干净状态启动，逐字段比对 HTTP 响应。</p>
+  <div class="eyebrow">Behavior Parity · Black-box recording comparison</div>
+  <h1>{_esc(bmeta.get('suite'))} · Pre/post-migration behavior parity</h1>
+  <p class="sub">Same cases, same order, both sides started from a clean state; HTTP responses compared field by field.</p>
   <div class="meta">
-    <span>基线 <b>{_esc(bmeta.get('label'))}</b> · {_esc(bmeta.get('recordedAt'))} · {_esc(bmeta.get('baseUrl'))}</span>
-    <span>候选 <b>{_esc(cmeta.get('label'))}</b> · {_esc(cmeta.get('recordedAt'))} · {_esc(cmeta.get('baseUrl'))}</span>
-    <span>用例集 <b>{_esc(Path(bmeta.get('casesFile') or '').name)}</b> · sha {_esc(bmeta.get('casesSha256'))}</span>
+    <span>Baseline <b>{_esc(bmeta.get('label'))}</b> · {_esc(bmeta.get('recordedAt'))} · {_esc(bmeta.get('baseUrl'))}</span>
+    <span>Candidate <b>{_esc(cmeta.get('label'))}</b> · {_esc(cmeta.get('recordedAt'))} · {_esc(cmeta.get('baseUrl'))}</span>
+    <span>Case set <b>{_esc(Path(bmeta.get('casesFile') or '').name)}</b> · sha {_esc(bmeta.get('casesSha256'))}</span>
   </div>
   <div class="cards">
-    <div class="card"><div class="k">用例总数</div><div class="v">{summary['total']}</div></div>
-    <div class="card ok"><div class="k">行为一致</div><div class="v">{summary['pass']}</div></div>
-    <div class="card"><div class="k">已解释差异</div><div class="v">{summary['known']}</div>
-      <div class="h" style="font-size:11px;color:var(--muted)">登记为已知偏差</div></div>
-    <div class="card {'bad' if summary['diff'] else ''}"><div class="k">未解释差异</div><div class="v">{summary['diff']}</div></div>
-    <div class="card {'bad' if summary['missing'] else ''}"><div class="k">单侧缺失</div><div class="v">{summary['missing']}</div></div>
-    <div class="card {'ok' if ok else 'bad'}"><div class="k">一致率</div><div class="v">{summary['parityRate']:.1%}</div>
-      <div style="font-size:11px;color:var(--muted)">严格 {summary['strictRate']:.1%}</div></div>
+    <div class="card"><div class="k">Total cases</div><div class="v">{summary['total']}</div></div>
+    <div class="card ok"><div class="k">In parity</div><div class="v">{summary['pass']}</div></div>
+    <div class="card"><div class="k">Known differences</div><div class="v">{summary['known']}</div>
+      <div class="h" style="font-size:11px;color:var(--muted)">Registered as known deviations</div></div>
+    <div class="card {'bad' if summary['diff'] else ''}"><div class="k">Unexplained differences</div><div class="v">{summary['diff']}</div></div>
+    <div class="card {'bad' if summary['missing'] else ''}"><div class="k">Missing on one side</div><div class="v">{summary['missing']}</div></div>
+    <div class="card {'ok' if ok else 'bad'}"><div class="k">Parity rate</div><div class="v">{summary['parityRate']:.1%}</div>
+      <div style="font-size:11px;color:var(--muted)">Strict {summary['strictRate']:.1%}</div></div>
   </div>
   <div class="notice {'ok' if ok else 'bad'}">
-    {('所有用例的响应状态与响应体语义完全一致' + ('；另有 %d 条仅有已登记的已知偏差。' % summary['known'] if summary['known'] else '。') + '可以认为迁移未改变外部可见行为。')
-      if ok else '存在未收敛的差异。差异分三类：<b>表示差异</b>（ID 生成、字段顺序、时间格式）用归一化规则显式吸收；<b>已知偏差</b>（如 Camel 把 exchange header 泄露进 HTTP 响应）必须逐条登记原因，不能笼统放宽规则；<b>行为差异</b>（状态码、业务字段、分支结果）必须回到代码修复。'}
+    {('All cases have identical response status and body semantics' + ('; %d cases have only registered known deviations.' % summary['known'] if summary['known'] else '.') + ' The migration can be treated as preserving externally visible behavior.')
+      if ok else 'Unresolved differences remain. They fall into three categories: <b>representational differences</b> (ID generation, field order, timestamp format) absorbed explicitly by normalization rules; <b>known deviations</b> (e.g. Camel leaking exchange headers into HTTP responses) must be registered case by case with a reason — rules must not be relaxed wholesale; <b>behavioral differences</b> (status codes, business fields, branch outcomes) must be fixed in code.'}
   </div>
 </div>
-<h2>分维度一致性</h2>
+<h2>Parity by dimension</h2>
 <div class="overview" style="box-shadow:none">
-  <table><thead><tr><th style="width:130px">维度</th><th style="width:110px">一致 / 总数</th>
-  <th>判定口径</th></tr></thead><tbody>{_dims_rows(summary)}</tbody></table>
+  <table><thead><tr><th style="width:130px">Dimension</th><th style="width:110px">Match / Total</th>
+  <th>Criteria</th></tr></thead><tbody>{_dims_rows(summary)}</tbody></table>
 </div>
-<h2>用例明细</h2>
+<h2>Case details</h2>
 <div class="bar">
-  <button onclick="toggleDiffOnly(this)">只看差异</button>
-  <button onclick="expandAll(this)">展开全部</button>
-  <span class="hint">点击任意行查看请求与两侧响应全文</span>
+  <button onclick="toggleDiffOnly(this)">Differences only</button>
+  <button onclick="expandAll(this)">Expand all</button>
+  <span class="hint">Click any row to view the full request and both responses</span>
 </div>
-<table><thead><tr><th style="width:240px">用例</th><th style="width:152px">routeId</th><th>请求</th>
-<th style="width:88px">判定</th><th>差异字段</th></tr></thead><tbody>""")
+<table><thead><tr><th style="width:240px">Case</th><th style="width:152px">routeId</th><th>Request</th>
+<th style="width:88px">Verdict</th><th>Diff fields</th></tr></thead><tbody>""")
 
     for idx, r in enumerate(results):
         b, c = r["baseline"], r["candidate"]
@@ -873,49 +873,49 @@ def _render_html(base_doc: Dict[str, Any], cand_doc: Dict[str, Any],
 <td class="mono" style="font-size:11px">{_esc(fields)}</td></tr>
 <tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner">""")
 
-        # 请求
+        # Request
         req_body = req.get("body")
-        parts.append(f"""<div class="full block"><div class="hd">请求 · {_esc(method)} {_esc(path)}</div>
-<pre>{_esc(json.dumps(req_body, ensure_ascii=False, indent=2) if isinstance(req_body, (dict, list)) else (req_body or '（无 body）'))}</pre></div>""")
+        parts.append(f"""<div class="full block"><div class="hd">Request · {_esc(method)} {_esc(path)}</div>
+<pre>{_esc(json.dumps(req_body, ensure_ascii=False, indent=2) if isinstance(req_body, (dict, list)) else (req_body or '(no body)'))}</pre></div>""")
 
-        # 差异表
+        # Diff table
         if r["diffs"]:
             rows = []
             for d in r["diffs"]:
                 if d.reason:
-                    tag = (f" <span style='color:var(--warn)'>已登记：{_esc(d.reason)}</span>")
+                    tag = (f" <span style='color:var(--warn)'>Registered: {_esc(d.reason)}</span>")
                 elif d.note:
-                    tag = f" <span style='color:var(--muted)'>（{_esc(d.note)}）</span>"
+                    tag = f" <span style='color:var(--muted)'>({_esc(d.note)})</span>"
                 else:
                     tag = ""
                 rows.append(f"<tr><td class='l'><b>{_esc(d.field)}</b>{tag}</td><td></td></tr>")
                 rows.append(f"<tr class='d'><td class='l'>{_esc(d.baseline)}</td><td class='l' style='border:0'>{_esc(d.candidate)}</td></tr>")
-            parts.append(f"""<div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
+            parts.append(f"""<div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
 <table class="difftbl">{''.join(rows)}</table></div>""")
         else:
-            # 文本级 diff（语义一致但格式不同时也给个视野）
+            # Text-level diff (gives visibility even when semantics match but formatting differs)
             bb, cb = _pretty_body(b), _pretty_body(c)
             if bb != cb:
                 rows = []
                 for left, right, mark in _text_diff_rows(bb, cb):
                     cls = {"same": "same", "left": "d", "right": "a"}[mark]
                     rows.append(f"<tr class='{cls}'><td class='l'>{_esc(left)}</td><td class='l' style='border:0'>{_esc(right)}</td></tr>")
-                parts.append(f"""<div class="full block"><div class="hd">响应体文本差异（JSON 语义一致，仅表示层不同）</div>
+                parts.append(f"""<div class="full block"><div class="hd">Response body text diff (JSON semantics match; representation differs only)</div>
 <table class="difftbl">{''.join(rows)}</table></div>""")
 
-        parts.append(f"""<div class="block"><div class="hd">基线 · {_esc(bmeta.get('label'))} · HTTP {_esc((b or {}).get('response', {}).get('status'))}</div>
+        parts.append(f"""<div class="block"><div class="hd">Baseline · {_esc(bmeta.get('label'))} · HTTP {_esc((b or {}).get('response', {}).get('status'))}</div>
 <pre>{_esc(_pretty_body(b))}</pre></div>
-<div class="block"><div class="hd">候选 · {_esc(cmeta.get('label'))} · HTTP {_esc((c or {}).get('response', {}).get('status'))}</div>
+<div class="block"><div class="hd">Candidate · {_esc(cmeta.get('label'))} · HTTP {_esc((c or {}).get('response', {}).get('status'))}</div>
 <pre>{_esc(_pretty_body(c))}</pre></div></div></td></tr>""")
 
     parts.append(f"""</tbody></table>
-<p class="hint" style="margin-top:18px">生成时间 {_now()} · camel_parity.py</p>
+<p class="hint" style="margin-top:18px">Generated at {_now()} · camel_parity.py</p>
 </div><script>{_JS}</script></body></html>""")
     return "".join(parts)
 
 
 # --------------------------------------------------------------------------- #
-# scan：入口盘点
+# scan: entrypoint inventory
 # --------------------------------------------------------------------------- #
 
 _EXTERNAL = {
@@ -949,7 +949,7 @@ def _classify(uri: str) -> str:
 def cmd_scan(args: argparse.Namespace) -> int:
     root = Path(args.project)
     if not root.exists():
-        sys.stderr.write(f"目录不存在：{root}\n")
+        sys.stderr.write(f"Directory does not exist: {root}\n")
         return 2
     entries: List[Dict[str, Any]] = []
     for path in sorted(list(root.rglob("*.java")) + list(root.rglob("*.xml"))):
@@ -961,7 +961,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for m in (_FROM_XML if is_xml else _FROM_JAVA).finditer(text):
             uri = m.group(1)
             line_no = text[: m.start()].count("\n") + 1
-            # 只看本条 from(...) 语句链，避免把后面 route 的 autoStartup(false) 算进来
+            # Scope to this from(...) statement chain only, so autoStartup(false) on a later route is not attributed here
             tail = text[m.end():]
             nxt = tail.find("from(") if not is_xml else tail.find("<from")
             window = tail[:nxt] if nxt >= 0 else tail
@@ -983,7 +983,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 "file": str(path.relative_to(root)),
                 "line": text[: m.start()].count("\n") + 1,
                 "autoStartup": True,
-                "note": "REST DSL 块，具体路径见 cases",
+                "note": "REST DSL block; see cases for concrete paths",
             })
 
     def _is_drivable(e: Dict[str, Any]) -> bool:
@@ -999,8 +999,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
         "drivable": len(drivable),
         "byDriver": {},
         "notDrivable": [
-            {"uri": e["uri"], "reason": ("autoStartup=false，默认不启动" if not e["autoStartup"]
-                                         else f"driver={e['driver']}，需时钟推进或外部中间件")}
+            {"uri": e["uri"], "reason": ("autoStartup=false, disabled by default" if not e["autoStartup"]
+                                         else f"driver={e['driver']}; requires clock advancement or external middleware")}
             for e in entries if not _is_drivable(e) and e["kind"] != "internal"
         ],
     }
@@ -1009,14 +1009,14 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     doc = {"meta": summary, "entrypoints": entries}
     _write_json(Path(args.out), doc)
-    print(f"入口 {summary['entrypoints']} 个：外部 {summary['external']} / 内部 {summary['internal']}")
-    print(f"可直接黑盒驱动 {summary['drivable']} 个：" +
+    print(f"{summary['entrypoints']} entrypoints: external {summary['external']} / internal {summary['internal']}")
+    print(f"Directly black-box drivable: {summary['drivable']}: " +
           ", ".join(f"{k}={v}" for k, v in sorted(summary["byDriver"].items())))
     if summary["notDrivable"]:
-        print(f"不可直接驱动 {len(summary['notDrivable'])} 个（需时钟/外部中间件）：")
+        print(f"Not directly drivable: {len(summary['notDrivable'])} (requires clock / external middleware):")
         for item in summary["notDrivable"][:8]:
             print(f"  - {item['uri']}  ({item['reason']})")
-    print(f"\n写入 {args.out}")
+    print(f"\nWrote {args.out}")
     return 0
 
 
@@ -1025,24 +1025,24 @@ def cmd_scan(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    p = argparse.ArgumentParser(description="Camel → MVC 行为一致性：录制 / 回放 / 比对")
+    p = argparse.ArgumentParser(description="Camel → MVC behavior parity: record / replay / diff")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    ps = sub.add_parser("scan", help="盘点 route 入口，判断黑盒可驱动性")
+    ps = sub.add_parser("scan", help="Inventory route entrypoints and assess black-box drivability")
     ps.add_argument("--project", required=True)
     ps.add_argument("--out", default="parity/entrypoints.json")
     ps.add_argument("--include-tests", action="store_true")
     ps.set_defaults(func=cmd_scan)
 
-    pr = sub.add_parser("record", help="执行 cases，记录输入输出")
+    pr = sub.add_parser("record", help="Execute cases and record inputs/outputs")
     pr.add_argument("--cases", required=True)
-    pr.add_argument("--base", required=True, help="服务根地址，如 http://localhost:8080")
+    pr.add_argument("--base", required=True, help="Service base URL, e.g. http://localhost:8080")
     pr.add_argument("--label", default="unknown")
     pr.add_argument("--out", required=True)
     pr.add_argument("--timeout", type=float, default=15.0)
     pr.set_defaults(func=cmd_record)
 
-    pd = sub.add_parser("diff", help="对比两份 trace，生成 HTML")
+    pd = sub.add_parser("diff", help="Compare two traces and generate an HTML report")
     pd.add_argument("--baseline", required=True)
     pd.add_argument("--candidate", required=True)
     pd.add_argument("--out", default="parity/parity-report.html")

@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 库存预留。SKU-OUT 用于演示 split 分支里的失败处理。
+ * Stock reservation. SKU-OUT demonstrates failure handling in the split branch.
  */
 @Service
 public class InventoryService {

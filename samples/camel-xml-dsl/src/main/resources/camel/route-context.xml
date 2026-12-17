@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  routeContext 是 XML DSL 常见的拆分方式：一组路由单独成文件，由 camelContext 引用。
-  迁移时它的 route 容易被漏掉，因为在 Java 侧根本找不到对应的类。
+  routeContext is a common way to split XML DSL: a group of routes in its own file, referenced by camelContext.
+  Its routes are easily missed during migration because there is no corresponding Java class at all.
 -->
 <routeContext id="pricing-context" xmlns="http://camel.apache.org/schema/spring">
 

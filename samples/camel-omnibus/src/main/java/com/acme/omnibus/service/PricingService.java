@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * 定价：行金额累加，满 1000 打 95 折，VIP 客户再减 3%。
+ * Pricing: sum line amounts; 5% off at 1000+, VIP customers get another 3% off.
  */
 @Service
 public class PricingService {

@@ -1,93 +1,94 @@
-# Camel → MVC 多 Agent 协作流程
+# Camel → MVC Multi-Agent Workflow
 
-目标：在**只改变被测代码**的前提下，用 Tape 录制改造前后的 API 输入与全部下游输出，比较后给出可审计的 QA 结论。范围限定：下游只包括 **HTTP** 与 **MQ**（DB 事件由 Tape 顺带录制，但本流程不依赖 DB stub）。
+Goal: while **changing only the code under test**, record API inputs and all downstream outputs before and after the change with Tape, compare them, and produce an auditable QA verdict. Scope: downstream dependencies are limited to **HTTP** and **MQ** (DB events are recorded by Tape as a side effect, but this workflow does not rely on a DB stub).
 
-## 角色与产物
+## Roles and artifacts
 
-| Agent | 类型 | 职责 | 允许写入 |
+| Agent | Type | Responsibility | Write scope |
 | --- | --- | --- | --- |
-| `camel-mvc-orchestrator` | primary | 按 6 步编排、把关 gate、失败回退 | 无（只读产物、调用 subagent） |
-| `camel-mvc-test` | subagent | 生成用例脚本；挂 Tape 录制 before / after 并校验 | `parity-tests/**`、`recordings/**`（脚本写） |
-| `camel-mvc-stub` | subagent | 生成 HTTP / MQ stub、compose、发送脚本、重置脚本 | `parity-tests/**` |
-| `camel-to-spring-mvc` | subagent | 使用 Camel-To-MVC skill（333 条映射表 + 盘点/骨架/报告脚本）执行 Camel → Spring MVC 代码转换 | 业务源码、`.camel-migration/**`、`docs/camel-migration-plan.md`、`docs/migration-report.html`、`parity-tests/migration/**` |
-| `camel-mvc-qa` | subagent | 对比前后录制、逐条 review 差异、输出 QA report | `parity-tests/qa/**` |
+| `camel-mvc-orchestrator` | primary | Orchestrates the 6 steps, enforces gates, sends work back on failure | None (reads artifacts, dispatches subagents) |
+| `camel-mvc-test` | subagent | Generates the test suite; records before / after with Tape and verifies | `parity-tests/**`, `recordings/**` (via scripts) |
+| `camel-mvc-stub` | subagent | Generates HTTP / MQ stubs, compose file, send scripts, reset script | `parity-tests/**` |
+| `camel-to-spring-mvc` | subagent | Performs the Camel → Spring MVC conversion using the Camel-To-MVC skill (333-entry mapping table + inventory/scaffold/report scripts) | Business source code, `.camel-migration/**`, `docs/camel-migration-plan.md`, `docs/migration-report.html`, `parity-tests/migration/**` |
+| `camel-mvc-qa` | subagent | Compares before/after recordings, reviews each difference, writes the QA report | `parity-tests/qa/**` |
 
-## 产物目录约定（目标项目根）
+## Artifact layout (in the target project root)
 
 ```
 parity-tests/
-├── api-inventory.json          扫描出的 HTTP 入口、MQ 消费者与下游
+├── api-inventory.json          Scanned HTTP entry points, MQ consumers, and downstream dependencies
 ├── cases/
-│   ├── all.json                单一用例集（before 与 after 必须使用同一份）
-│   └── review-notes.md         覆盖矩阵与未覆盖原因（test agent）
+│   ├── all.json                Single case set (before and after must use the same file)
+│   └── review-notes.md         Coverage matrix and reasons for uncovered items (test agent)
 ├── stubs/
-│   ├── README.md               启动方式、应用配置映射、mapping 清单
-│   ├── docker-compose.yml      WireMock + 本地 broker
-│   ├── reset.sh                每次录制前重置全部下游状态
+│   ├── README.md               Startup instructions, application config mapping, mapping inventory
+│   ├── docker-compose.yml      WireMock + local brokers
+│   ├── reset.sh                Resets all downstream state before each recording
 │   ├── http/mappings/*.json    WireMock mappings
 │   └── mq/consumers.json + send-*.sh
-├── compare.json                before/after 对比的归一化配置（最小化）
-└── migration/camel-to-mvc.md   Camel 路由 → MVC 映射表、修改清单、预期变更与未覆盖项
-.camel-migration/               转换前盘点快照、mapping.json、scaffold/、review.json
-docs/
-├── camel-migration-plan.md     转换计划（五张表，阶段 2 需确认）
-└── migration-report.html       三列审查报告（camel_diff_report.py 产出）
+├── compare.json                Normalization config for before/after comparison (minimal)
+├── migration/camel-to-mvc.md   Camel route → MVC mapping table, change list, intentional changes, gaps
 └── qa/
-    ├── compare-report.md/.json compare_runs.py 的机器差异
-    └── qa-report.md            QA agent 的最终评审报告
+    ├── compare-report.md/.json Machine diff from compare_runs.py
+    └── qa-report.md            Final QA review report from the QA agent
+.camel-migration/               Pre-conversion inventory snapshot, mapping.json, scaffold/, review.json
+docs/
+├── camel-migration-plan.md     Migration plan (five tables; confirmed at stage 2)
+└── migration-report.html       Three-column review report (produced by camel_diff_report.py)
 recordings/
-├── before/                     Tape 录制的基线
-├── after/                      迁移后的录制
+├── before/                     Tape baseline recording
+├── after/                      Post-migration recording
 ├── before.results.json / after.results.json
 └── before.app.log / after.app.log
 ```
 
-## 六步流程与 Gate
+## The six steps and their gates
 
 ```
-[1] test agent  扫描代码 → 生成全覆盖用例脚本 all.json
-      Gate: 每个 HTTP 入口有 happy/validation/not-found(如适用)/unauthorized(如适用)；
-            每个 MQ 消费者有 trigger 用例（disabled 已删除、command 可执行）；
-            无残留 _draft，seed 值真实存在
-[2] stub agent  根据代码/清单/用例生成 HTTP+MQ stub、reset.sh、启动说明
-      Gate: 每个 HTTP 下游有固定响应 mapping；MQ 发送脚本可执行；
-            compose 启动成功、curl 验证每个 mapping；reset.sh 可重复执行
-[3] test agent  重置环境 → 挂 Tape 启动 → 跑 all.json → 优雅停止 → verify_run
-      产出 recordings/before
-      Gate: manifest.status=finished；verification passed；counts 覆盖预期类别；
-            能力预检无 "应为 0 但不为 0" 缺口
-[4] camel-to-spring-mvc  Camel → Spring MVC 转换（Camel-To-MVC skill）
-      阶段 0-2：基线 tag、camel_inventory --strict（unmapped=0）、读 recordings/before 契约、
-                产出 docs/camel-migration-plan.md + .camel-migration/mapping.json 并等确认
-      阶段 3-4：camel_scaffold 生成 L1/L2 骨架 + 补 L3，逐路由迁移（保留 // [camel] 与 @RouteRef，
-                下游 HTTP 走 RestTemplate/RestClient，MQ 生产走 Tape 覆盖的客户端，保留 stub 配置键）
-      阶段 5-6：camel_diff_report --fail-under 0.9 --strict-unmapped（退出码 0）；编译/单测；
-                转换后 inventory 只剩保留项；写 parity-tests/migration/camel-to-mvc.md
-      Gate: 计划已确认；三列报告退出码 0；编译/单测通过；API 契约（method/path/query/status/
-            header/body schema/错误码）与 MQ/下游调用语义不变或预期变更已记录；
-            未修改 cases/stubs/recordings
-[5] test agent  用完全相同 cases/stubs/reset 再录一次 → recordings/after
-      Gate: 同 [3]，且 cases 文件 diff 为空、stub 映射未变
-[6] qa agent    运行 compare_runs.py → 逐条 review 差异 → 写 qa-report.md
-      Gate: 结论为 PASS（或所有差异有证据地归为已批准预期且无覆盖缺口）；
-            FAIL 时列出阻塞项并回到 [4] 修复（最多 2 轮）
+[1] test agent   Scan code → generate full-coverage test suite all.json
+      Gate: every HTTP entry point has happy/validation/not-found (if applicable)/unauthorized (if applicable);
+            every MQ consumer has a trigger case (disabled removed, command executable);
+            no leftover _draft, seed values actually exist
+[2] stub agent   Generate HTTP+MQ stubs, reset.sh, and startup docs from code/inventory/cases
+      Gate: every HTTP downstream has a fixed-response mapping; MQ send scripts run;
+            compose starts successfully and curl verifies every mapping; reset.sh is idempotent
+[3] test agent   Reset environment → launch with Tape → run all.json → stop gracefully → verify_run
+      Output: recordings/before
+      Gate: manifest.status=finished; verification passed; counts cover expected categories;
+            capability preflight shows no "expected non-zero but is 0" gap
+[4] camel-to-spring-mvc  Camel → Spring MVC conversion (Camel-To-MVC skill)
+      Stages 0-2: baseline tag, camel_inventory --strict (unmapped=0), read recordings/before contract,
+                  produce docs/camel-migration-plan.md + .camel-migration/mapping.json and wait for confirmation
+      Stages 3-4: camel_scaffold generates L1/L2 skeletons + fill in L3; migrate route by route
+                  (keep // [camel] and @RouteRef; downstream HTTP via RestTemplate/RestClient;
+                  MQ production via Tape-covered clients; keep stub config keys)
+      Stages 5-6: camel_diff_report --fail-under 0.9 --strict-unmapped (exit 0); compile/unit tests;
+                  post-conversion inventory contains only retained items; write parity-tests/migration/camel-to-mvc.md
+      Gate: plan confirmed; three-column report exits 0; compile/unit tests pass; API contract (method/path/query/status/
+            header/body schema/error codes) and MQ/downstream call semantics unchanged or intentional changes documented;
+            cases/stubs/recordings unmodified
+[5] test agent   Record again with exactly the same cases/stubs/reset → recordings/after
+      Gate: same as [3], plus cases file diff is empty and stub mappings unchanged
+[6] qa agent     Run compare_runs.py → review each difference → write qa-report.md
+      Gate: verdict is PASS (or every difference is attributed with evidence to an approved intentional change and no coverage gaps);
+            on FAIL, list blocking items and go back to [4] to fix (at most 2 rounds)
 ```
 
-## Gate 失败时的回退
+## Gate failure routing
 
-| 阶段 | 失败现象 | 回到 |
+| Step | Failure symptom | Return to |
 | --- | --- | --- |
-| 1 | 用例有 `disabled`、缺入口、`_draft` 未清理 | 1 |
-| 2 | HTTP 下游未命中（stub 404）、MQ 发送失败、reset 后状态仍不一致 | 2 |
-| 3 | `http-server` 计数少于用例数、`http-client`/`message` 为 0 但代码确有调用 | 2（stub 地址未注入）或补埋点（见 `tape-coverage.md`）；不得直接进入 4 |
-| 4 | 编译失败、改了测试输入、契约改变未记录 | 4 |
-| 5 | cases/stub 被改动、verify 失败 | 5（恢复文件后用同一份重跑） |
-| 6 | 回归差异或无法归因的差异 | 4 → 5 → 6 |
+| 1 | Cases still `disabled`, missing entry points, `_draft` not cleared | 1 |
+| 2 | HTTP downstream not matched (stub 404), MQ send fails, state still inconsistent after reset | 2 |
+| 3 | `http-server` count < case count, or `http-client`/`message` is 0 although the code really calls them | 2 (stub URLs not injected) or add instrumentation (see `tape-coverage.md`); never proceed directly to 4 |
+| 4 | Compilation fails, test inputs changed, contract changed without documentation | 4 |
+| 5 | cases/stub modified, verify fails | 5 (restore the files and rerun with the same set) |
+| 6 | Regression differences or unattributable differences | 4 → 5 → 6 |
 
-## 确定性约定（贯穿全流程）
+## Determinism rules (apply throughout)
 
-1. before / after 只允许"业务代码"不同：用例、stub、reset 流程、端口、启动 profile 必须一致。
-2. stub 响应固定（无随机值、无当前时间、无自增 ID）；动态字段在 `compare.json` 里最小化忽略并写明理由。
-3. 每次录制前执行 `stubs/reset.sh`；数据库 seed 固定（H2 内存库自然重置，真实库需脚本重置）。
-4. 不把 `parity-tests/cases` 当"可调参数"：改造后测试失败时不能改用例/断言，只能修代码或按流程声明预期差异。
-5. 健康检查用 `/actuator/health` 并配置 `excludePaths`，不要拿业务接口当健康检查（会产出随机 traceId 噪音）。
+1. Before and after may differ only in **business code**: cases, stubs, reset flow, ports, and launch profile must be identical.
+2. Stub responses are fixed (no randomness, no current time, no auto-increment IDs); ignore dynamic fields minimally in `compare.json` with a written justification.
+3. Run `stubs/reset.sh` before every recording; database seed is fixed (in-memory H2 resets naturally, real databases need a reset script).
+4. `parity-tests/cases` is not a tunable knob: if tests fail after the migration, do not change cases or assertions — fix the code or declare an intentional difference per the workflow.
+5. Use `/actuator/health` for health checks and exclude it via `excludePaths`; never use a business endpoint as the health check (it generates random traceId noise).

@@ -8,7 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 上下文冒烟测试：所有 route 能装配起来，说明示例工程本身是自洽的。
+ * Context smoke test: all routes wire up, proving the sample project is self-consistent.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class OmnibusApplicationTest {

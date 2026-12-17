@@ -8,11 +8,11 @@ import org.apache.camel.Processor;
 import java.math.BigDecimal;
 
 /**
- * 下单校验：行项目非空、数量为正、单笔金额不超过 10 万。
+ * Order validation: non-empty line items, positive quantities, order total at most 100,000.
  *
- * <p>校验结果通过 header 传出（invalid / reason / orderTotal），
- * 由 route 里的 choice 决定走 accept 还是 reject —— 这是 Camel 里最常见的
- * 「Processor 只算结果，路由负责分支」写法。
+ * <p>Validation results are passed via headers (invalid / reason / orderTotal),
+ * and the route's choice decides accept vs reject — the most common Camel pattern:
+ * "Processor computes the result, the route handles branching".
  */
 public class OrderValidator implements Processor {
 

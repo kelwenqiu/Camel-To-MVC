@@ -2,9 +2,9 @@
 <routes xmlns="http://camel.apache.org/schema/spring">
 
   <!--
-    XML DSL 版本的遗留路由。真实项目里常见：Java DSL 与 XML 混用。
-    转换时这一条要单独列出来，因为 XML 里的 route 在源码里没有对应的 Java 类，
-    git diff 的「原代码」列必须直接给 XML 片段。
+    Legacy routes in XML DSL. Common in real projects: Java DSL mixed with XML.
+    This route must be listed separately during conversion because XML routes have no corresponding Java class in source,
+    so the "original code" column of the git diff must show the XML snippet directly.
   -->
   <route id="xml-legacy-import">
     <from uri="file:{{omnibus.legacy.dir}}?noop=true&amp;delay=3000&amp;include=.*\.xml"/>

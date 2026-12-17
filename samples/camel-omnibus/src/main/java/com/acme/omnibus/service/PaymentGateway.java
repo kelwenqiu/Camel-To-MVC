@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 
 /**
- * 收单网关桩。金额超过 5 万视为被拒，用于演示 choice / doCatch / 补偿。
+ * Acquirer gateway stub. Amounts above 50,000 are declined, demonstrating choice / doCatch / compensation.
  */
 @Service
 public class PaymentGateway {

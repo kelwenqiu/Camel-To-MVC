@@ -1,112 +1,112 @@
-# 让现有 Camel 项目可被录制：前置条件与改造清单
+# Making an Existing Camel Project Recordable: Prerequisites and Checklist
 
-先给结论：**绝大多数情况下，业务代码一行都不用改。** 需要动的是「运行环境」和「配置」，
-不是「行为」。因为黑盒比对的前提就是**被测系统保持原样** —— 一旦为了好测而改语义，
-录下来的基线就不再是「迁移前的真实行为」，比对也就失去了意义。
+Bottom line first: **in the vast majority of cases, zero lines of business code need to change.** What changes is the "runtime environment" and "configuration",
+not "behavior". Black-box comparison requires the system under test to stay as-is — once you alter semantics to make it easier to test,
+the recorded baseline is no longer "the real behavior before migration", and comparison loses its meaning.
 
-判断顺序：能不能起 → 能不能从外部打 → 两轮结果一不一样。三步都过，零改动。
+Decision order: can it start → can it be called from outside → do two rounds return the same result. Pass all three, zero changes.
 
 ---
 
-## 1. 五分钟自检
+## 1. Five-Minute Self-Check
 
 ```bash
-# ① 能构建、能启动
+# 1. Builds and starts
 mvn -q -DskipTests package && java -jar target/app.jar
 
-# ② 能从一个固定端口打通一个真实端点
+# 2. A real endpoint responds on a fixed port
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/orders
 
-# ③ 重启两次，同一个请求的响应一致（忽略时间/ID）
+# 3. Two restarts return the same response for the same request (ignoring time/ID)
 curl -s http://localhost:8080/api/orders/NOPE > /tmp/a.json
-# 重启服务
+# restart the service
 curl -s http://localhost:8080/api/orders/NOPE > /tmp/b.json
-diff /tmp/a.json /tmp/b.json && echo "确定性 OK"
+diff /tmp/a.json /tmp/b.json && echo "deterministic OK"
 
-# ④ 没有连不上的外部中间件
+# 4. No unreachable external middleware
 grep -rn "amqp://\|kafka:\|jdbc:oracle\|jdbc:mysql\|http://" src/main/resources | head
 ```
 
-四条全过 → 直接 `record`，不改任何东西。有一条不过，按下面三类处理。
+All four pass → run `record` directly, change nothing. If one fails, handle it per the three categories below.
 
 ---
 
-## 2. 三类改动（按侵入性递增）
+## 2. Three Categories of Change (increasing invasiveness)
 
-### A. 配置层（改 `application-*.yml` / 环境变量，不动 Java）
+### A. Configuration layer (edit `application-*.yml` / environment variables; leave Java alone)
 
-| 项 | 怎么改 | 不改的后果 |
+| Item | How to change | Consequence if not changed |
 |---|---|---|
-| 端口 / context-path | 固定 `server.port` + `camel.servlet.mapping.context-path` | 用例里的 `base` 每次变，没法复用 |
-| 数据源 | 指向可重置的库（H2 mem / 每轮重建 schema 的容器） | 第二轮数据不同，基线失真 |
-| 内嵌 broker | `spring.artemis.mode: embedded` 或 Testcontainers | 依赖外部 MQ，环境不稳 |
-| 无 broker 的 MQ 路由 | `autoStartup(false)` | 启动时无限重连，日志刷屏、启动变慢 |
-| 文件目录 | 指向 `target/` 下的临时目录，每轮清空 | 上一轮残留文件被当成新输入 |
-| 外部 HTTP 依赖 | 指向本地 stub（WireMock），端口与配置对齐 | 依赖第三方可用性，还可能要收费/限流 |
-| 鉴权 | 测试 profile 关闭或固定 token | 每个请求都要先换 token，用例写不动 |
-| 定时任务 | `period` 拉长到不影响用例（或 profile 里关掉） | 跑用例途中被定时任务改了数据 |
-| 就绪探针 | 加 `actuator/health` | 只能靠 sleep 猜服务起没起 |
+| Port / context-path | Fix `server.port` + `camel.servlet.mapping.context-path` | The `base` in cases changes every time; not reusable |
+| Data source | Point at a resettable database (H2 mem / container rebuilt per round) | Second round sees different data; baseline invalid |
+| Embedded broker | `spring.artemis.mode: embedded` or Testcontainers | Depends on external MQ; flaky environment |
+| MQ routes without a broker | `autoStartup(false)` | Endless reconnect on startup; log spam and slow boot |
+| File directories | Point at temp directories under `target/`, cleared each round | Leftover files from the previous round are treated as new input |
+| External HTTP dependencies | Point at a local stub (WireMock), matching ports and config | Depends on third-party availability, possibly paid or rate-limited |
+| Authentication | Disable or use a fixed token in the test profile | Every request needs a fresh token; cases become unwritable |
+| Scheduled jobs | Lengthen `period` so they do not interfere with cases (or disable in the profile) | Data mutated by jobs while cases run |
+| Readiness probe | Add `actuator/health` | Only able to sleep and guess whether the service is up |
 
-### B. 测试支撑层（新增，不改原有逻辑）
+### B. Test support layer (additions, no change to existing logic)
 
-| 项 | 说明 |
+| Item | Description |
 |---|---|
-| `application-parity.yml` | 专门给录制用的 profile：内嵌依赖、固定端口、关鉴权、关定时 |
-| 数据初始化脚本 | 每轮 `TRUNCATE ... RESTART IDENTITY` 或重建 schema，保证 ID 从同一个值开始 |
-| （可选）`POST /__reset` | 仅 test profile 暴露，比重启快；**不要在生产 profile 注册** |
-| 就绪脚本 | `until curl -f .../actuator/health; do sleep 1; done`，替代固定 sleep |
+| `application-parity.yml` | Profile dedicated to recording: embedded dependencies, fixed port, auth disabled, scheduling disabled |
+| Data initialization script | Each round `TRUNCATE ... RESTART IDENTITY` or rebuild the schema so IDs start from the same value |
+| (Optional) `POST /__reset` | Exposed only in the test profile; faster than a restart; **never register it in the production profile** |
+| Readiness script | `until curl -f .../actuator/health; do sleep 1; done` instead of a fixed sleep |
 
-### C. 代码层（尽量避免）
+### C. Code layer (avoid if possible)
 
-只有两种情况值得动代码：
+Only two situations justify touching code:
 
-1. **路由根本起不来**（强依赖的中间件在测试环境不存在）。做法是把依赖抽成可替换的实现，
-   或用 `@ConditionalOnProperty` 在 parity profile 下换成 no-op / 内存实现。
-2. **4xx 响应体为空**，导致只能比状态码、比不出文案差异。若确实需要，在 `onException`
-   里补结构化错误体 —— 但这**改变了对外契约**，必须同步登记，且只在 parity profile 生效。
+1. **Routes cannot start at all** (a hard dependency's middleware does not exist in the test environment). Extract the dependency behind a replaceable
+   implementation, or use `@ConditionalOnProperty` to swap in a no-op / in-memory implementation under the parity profile.
+2. **4xx response bodies are empty**, so only status codes can be compared and message differences cannot. If truly needed, add structured error bodies
+   in `onException` — but this **changes the external contract**, so it must be registered and only take effect in the parity profile.
 
-除此之外不要动。特别是不要为了「好测」去改 route 结构（比如把 `direct:` 子路由改成 REST 端点）——
-那会让基线覆盖到一个生产上不存在的路径。
-
----
-
-## 3. 绝对不要改的东西
-
-这些**正是要比对的对象**，改了就等于把尺子一起改了：
-
-- ID 生成规则（`ORD-1001` → `1`、自增步长、前缀）
-- 错误文案（`order not found: X` → `Order X not found`）
-- 状态码（204 → 200、400 → 422）
-- 集合顺序（插入序 → 字典序）
-- 时间/金额格式（`39.80` → `39.8` 可以归一化，但**不要**在代码里改 `setScale`）
-- 字段名、是否输出 null
-
-如果发现某个值「不好比对」，先问：是**表示差异**（归一化解决）还是**行为差异**（必须原样保留，让报告暴露它）。
+Change nothing else. In particular, do not alter route structure "to make testing easier" (e.g. turning a `direct:` sub-route into a REST endpoint) —
+that would make the baseline cover a path that does not exist in production.
 
 ---
 
-## 4. 起不来的项目：先做最小可运行环境
+## 3. Never Change These
 
-这是硬前提，绕不过去。顺序：
+These are **exactly the subjects of comparison**; changing them means changing the ruler too:
 
-1. 用 `parity` profile 把外部依赖全部换成本地等价物（H2 / 内嵌 Artemis / WireMock）。
-2. 起不来就逐个 `autoStartup(false)`，先把服务拉起来，再逐条打开确认哪些真的需要。
-3. 记录「哪些路由在 parity 环境下没启动」，写进 `parity/README.md` 的未覆盖清单 ——
-   **这些就是这次迁移的真实盲区**，不是可以含糊过去的地方。
+- ID generation rules (`ORD-1001` → `1`, auto-increment stride, prefixes)
+- Error messages (`order not found: X` → `Order X not found`)
+- Status codes (204 → 200, 400 → 422)
+- Collection order (insertion order → lexicographic order)
+- Time/amount formats (`39.80` → `39.8` can be normalized, but **do not** change `setScale` in code)
+- Field names, whether nulls are emitted
+
+If a value looks "hard to compare", ask first: is it a **representation difference** (solve with normalization) or a **behavioral difference** (preserve it verbatim and let the report expose it)?
 
 ---
 
-## 5. 对照：`samples/camel-omnibus` 已经具备什么
+## 4. Projects That Will Not Start: Build a Minimal Runnable Environment First
 
-| 条件 | 现状 |
+This is a hard prerequisite; there is no way around it. Order:
+
+1. Use the `parity` profile to replace all external dependencies with local equivalents (H2 / embedded Artemis / WireMock).
+2. If it still will not start, set `autoStartup(false)` one by one to get the service up, then re-enable routes one at a time to see which are truly needed.
+3. Record "which routes did not start in the parity environment" in the uncovered list of `parity/README.md` —
+   **these are the real blind spots of this migration**, not something to gloss over.
+
+---
+
+## 5. Reference: What `samples/camel-omnibus` Already Has
+
+| Condition | Current state |
 |---|---|
-| 固定端口 + context-path | `server.port: 8080`、`camel.servlet.mapping.context-path: /api/*` |
-| 可重置数据 | H2 内存库 + 内存仓储，重启即空，ID 从 1000 重新开始 |
-| 内嵌 broker | `spring.artemis.mode: embedded`，无外部依赖 |
-| 无 broker 的 MQ | Kafka 路由 `autoStartup(false)` |
-| 文件目录 | `target/inbox` / `target/outbox`，随 `mvn clean` 清空 |
-| 定时任务 | 周期 60s + 延迟 40s，短时间录制不会触发 |
-| 外部 HTTP | `omnibus.rates.host: localhost:9090`，仅由 `direct:fetchRates` 使用，REST 用例不经过 |
+| Fixed port + context-path | `server.port: 8080`, `camel.servlet.mapping.context-path: /api/*` |
+| Resettable data | H2 in-memory DB + in-memory repository; empty on restart; IDs restart at 1000 |
+| Embedded broker | `spring.artemis.mode: embedded`; no external dependency |
+| MQ without a broker | Kafka route `autoStartup(false)` |
+| File directories | `target/inbox` / `target/outbox`, cleared by `mvn clean` |
+| Scheduled jobs | Period 60s + initial delay 40s; short recordings do not trigger them |
+| External HTTP | `omnibus.rates.host: localhost:9090`, used only by `direct:fetchRates`; REST cases do not touch it |
 
-所以它做到了**零改动录制** —— 这也是它能当样本的原因。
-真实项目通常会在「鉴权」「外部依赖」「ID 来自数据库」这三处卡住，按 §2 的 A/B 两类处理即可。
+That is why it achieves **zero-change recording** — and why it serves as the sample.
+Real projects typically get stuck on "authentication", "external dependencies", and "IDs from the database"; handle them with categories A/B in §2.

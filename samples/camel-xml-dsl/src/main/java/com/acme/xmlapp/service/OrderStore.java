@@ -12,8 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 内存仓储。XML 里通过 bean:orderStore?method=... 调用，方法签名要保持单参数，
- * 否则 Camel 的 bean 绑定会去做多参数解析，迁移时容易踩到。
+ * In-memory repository. XML calls it via bean:orderStore?method=...; method signatures keep a single parameter,
+ * otherwise Camel's bean binding falls back to multi-parameter resolution, a common migration pitfall.
  */
 @Component("orderStore")
 public class OrderStore {

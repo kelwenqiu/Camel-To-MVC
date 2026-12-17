@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  纯 XML DSL 的订单服务。真实项目里这类文件通常由集成团队维护，
-  和 Java 代码分开评审，所以迁移时必须逐 route 对照，不能只看 Java 侧。
+  Pure XML DSL order service. In real projects such files are usually maintained by the integration team
+  and reviewed separately from Java code, so migration must compare route by route and cannot look only at Java.
 -->
 <routes xmlns="http://camel.apache.org/schema/spring">
 
@@ -12,7 +12,7 @@
 
   <route id="get-order">
     <from uri="direct:getOrder"/>
-    <!-- REST 的 {id} 落在 header 里，body 是空的，bean 方法要的是 body 参数 -->
+    <!-- REST's {id} lands in the header while the body is empty; the bean method needs the body parameter -->
     <setBody>
       <header>id</header>
     </setBody>
@@ -77,7 +77,7 @@
     </choice>
   </route>
 
-  <!-- 超过阈值的大额单：只做标记，不改变响应 -->
+  <!-- Large orders above the threshold: mark only, do not change the response -->
   <route id="manual-review">
     <from uri="direct:manualReview"/>
     <log message="[review] queued for manual review: ${body.id}"/>
@@ -96,8 +96,8 @@
       <log message="[audit] line ${body.sku} x ${body.qty}"/>
     </split>
     <!--
-      aggregate 在 xml-io 里需要显式绑定 AggregationStrategy 的 bean，写法与 Java DSL 不同；
-      这里只保留 split，聚合示例放在 Java DSL 的 omnibus 工程里，避免把语法问题混进迁移演示。
+      aggregate in xml-io requires an explicit bean binding for AggregationStrategy, and the syntax differs from Java DSL;
+      this sample keeps only split; aggregation examples live in the Java DSL omnibus project to avoid mixing syntax issues into migration demos.
     -->
   </route>
 

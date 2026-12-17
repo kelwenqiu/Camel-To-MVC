@@ -1,6 +1,6 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>迁移行为一致性报告 · camel-omnibus · REST 契约</title><style>
+<title>Migration Behavior Parity Report · camel-omnibus · REST Contract</title><style>
 :root{
   --bg:#f5f6f8;--panel:#fff;--ink:#1a1f26;--muted:#5c6774;--line:#dde1e7;--code-bg:#fbfcfd;
   --ok:#1a7f37;--ok-bg:#f1faf4;--bad:#c9252d;--bad-bg:#fdf3f3;--warn:#9a6700;--warn-bg:#fff8e6;
@@ -59,90 +59,90 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
 .hint{color:var(--muted);font-size:12px;margin:8px 0 0}
 </style></head><body><div class="wrap">
 <div class="hero">
-  <div class="eyebrow">Behavior Parity · 黑盒录制比对</div>
-  <h1>camel-omnibus · REST 契约 · 迁移前后行为一致性</h1>
-  <p class="sub">同一份用例、同一顺序、两侧各自从干净状态启动，逐字段比对 HTTP 响应。</p>
+  <div class="eyebrow">Behavior Parity · Black-box recording comparison</div>
+  <h1>camel-omnibus · REST Contract · Pre/post-migration behavior parity</h1>
+  <p class="sub">Same cases, same order, both sides started from a clean state; HTTP responses compared field by field.</p>
   <div class="meta">
-    <span>基线 <b>camel 4.4.1</b> · 2026-12-08T15:05:25+08:00 · http://localhost:8080/api</span>
-    <span>候选 <b>spring mvc</b> · 2026-12-08T15:05:29+08:00 · http://localhost:8081/api</span>
-    <span>用例集 <b>cases.json</b> · sha f83a3960db1e6b52</span>
+    <span>Baseline <b>camel 4.4.1</b> · 2026-12-08T15:05:25+08:00 · http://localhost:8080/api</span>
+    <span>Candidate <b>spring mvc</b> · 2026-12-08T15:05:29+08:00 · http://localhost:8081/api</span>
+    <span>Case set <b>cases.json</b> · sha 6c2ba3f3a49d4892</span>
   </div>
   <div class="cards">
-    <div class="card"><div class="k">用例总数</div><div class="v">16</div></div>
-    <div class="card ok"><div class="k">行为一致</div><div class="v">2</div></div>
-    <div class="card"><div class="k">已解释差异</div><div class="v">14</div>
-      <div class="h" style="font-size:11px;color:var(--muted)">登记为已知偏差</div></div>
-    <div class="card "><div class="k">未解释差异</div><div class="v">0</div></div>
-    <div class="card "><div class="k">单侧缺失</div><div class="v">0</div></div>
-    <div class="card ok"><div class="k">一致率</div><div class="v">100.0%</div>
-      <div style="font-size:11px;color:var(--muted)">严格 12.5%</div></div>
+    <div class="card"><div class="k">Total cases</div><div class="v">16</div></div>
+    <div class="card ok"><div class="k">In parity</div><div class="v">2</div></div>
+    <div class="card"><div class="k">Known differences</div><div class="v">14</div>
+      <div class="h" style="font-size:11px;color:var(--muted)">Registered as known deviations</div></div>
+    <div class="card "><div class="k">Unexplained differences</div><div class="v">0</div></div>
+    <div class="card "><div class="k">Missing on one side</div><div class="v">0</div></div>
+    <div class="card ok"><div class="k">Parity rate</div><div class="v">100.0%</div>
+      <div style="font-size:11px;color:var(--muted)">Strict 12.5%</div></div>
   </div>
   <div class="notice ok">
-    所有用例的响应状态与响应体语义完全一致；另有 14 条仅有已登记的已知偏差。可以认为迁移未改变外部可见行为。
+    All cases have identical response status and body semantics; 14 cases have only registered known deviations. The migration can be treated as preserving externally visible behavior.
   </div>
 </div>
-<h2>分维度一致性</h2>
+<h2>Parity by dimension</h2>
 <div class="overview" style="box-shadow:none">
-  <table><thead><tr><th style="width:130px">维度</th><th style="width:110px">一致 / 总数</th>
-  <th>判定口径</th></tr></thead><tbody><tr><td>状态码</td><td class='mono' style='color:var(--ok);font-weight:600'>16/16</td><td style='color:var(--muted);font-size:12px'>HTTP 状态码</td></tr><tr><td>响应体语义</td><td class='mono' style='color:var(--ok);font-weight:600'>16/16</td><td style='color:var(--muted);font-size:12px'>按 JSON 语义比较，忽略字段顺序与数字表示</td></tr><tr><td>响应体编码</td><td class='mono' style='color:var(--warn);font-weight:600'>9/16</td><td style='color:var(--muted);font-size:12px'>7 条差异 · Camel 把 String body 二次序列化为 JSON 字符串</td></tr><tr><td>响应头契约</td><td class='mono' style='color:var(--warn);font-weight:600'>2/16</td><td style='color:var(--muted);font-size:12px'>14 条差异 · Camel 将 exchange / 请求 header 写入响应，MVC 不暴露</td></tr></tbody></table>
+  <table><thead><tr><th style="width:130px">Dimension</th><th style="width:110px">Match / Total</th>
+  <th>Criteria</th></tr></thead><tbody><tr><td>HTTP status</td><td class='mono' style='color:var(--ok);font-weight:600'>16/16</td><td style='color:var(--muted);font-size:12px'>HTTP status code</td></tr><tr><td>Body semantics</td><td class='mono' style='color:var(--ok);font-weight:600'>16/16</td><td style='color:var(--muted);font-size:12px'>Compared as JSON semantics, ignoring field order and numeric representation</td></tr><tr><td>Body encoding</td><td class='mono' style='color:var(--warn);font-weight:600'>9/16</td><td style='color:var(--muted);font-size:12px'>7 differences · Camel double-serializes String bodies into JSON strings</td></tr><tr><td>Header contract</td><td class='mono' style='color:var(--warn);font-weight:600'>2/16</td><td style='color:var(--muted);font-size:12px'>14 differences · Camel writes exchange / request headers into responses; MVC does not expose them</td></tr></tbody></table>
 </div>
-<h2>用例明细</h2>
+<h2>Case details</h2>
 <div class="bar">
-  <button onclick="toggleDiffOnly(this)">只看差异</button>
-  <button onclick="expandAll(this)">展开全部</button>
-  <span class="hint">点击任意行查看请求与两侧响应全文</span>
+  <button onclick="toggleDiffOnly(this)">Differences only</button>
+  <button onclick="expandAll(this)">Expand all</button>
+  <span class="hint">Click any row to view the full request and both responses</span>
 </div>
-<table><thead><tr><th style="width:240px">用例</th><th style="width:152px">routeId</th><th>请求</th>
-<th style="width:88px">判定</th><th>差异字段</th></tr></thead><tbody><tr class="row" data-verdict="PASS" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
+<table><thead><tr><th style="width:240px">Case</th><th style="width:152px">routeId</th><th>Request</th>
+<th style="width:88px">Verdict</th><th>Diff fields</th></tr></thead><tbody><tr class="row" data-verdict="PASS" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-list-empty</div>
-<div class="hint" style="margin:2px 0 0">空库列表返回空数组，不是 null</div></td>
+<div class="hint" style="margin:2px 0 0">Listing an empty repository returns an empty array, not null</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-list</td>
 <td class="mono" style="font-size:11.5px">GET /orders</td>
 <td><span class="pill PASS">PASS</span></td>
 <td class="mono" style="font-size:11px">—</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders</div>
-<pre>（无 body）</pre></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders</div>
+<pre>(no body)</pre></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>[]</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>[]</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-get-404</div>
-<div class="hint" style="margin:2px 0 0">不存在的订单 → 404 + 错误体</div></td>
+<div class="hint" style="margin:2px 0 0">Unknown order → 404 + error body</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-get</td>
 <td class="mono" style="font-size:11.5px">GET /orders/NOPE</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders/NOPE</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>NOPE</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 404</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders/NOPE</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>NOPE</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 404</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;order not found: NOPE\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 404</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 404</div>
 <pre>{
   &quot;error&quot;: &quot;order not found: NOPE&quot;
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-create-400-empty</div>
-<div class="hint" style="margin:2px 0 0">无行项目 → 400 empty order（走 choice 分支，不抛异常）</div></td>
+<div class="hint" style="margin:2px 0 0">No line items → 400 empty order (takes the choice branch, no exception thrown)</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-create</td>
 <td class="mono" style="font-size:11.5px">POST /orders</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:invalid, header:reason, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · POST /orders</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · POST /orders</div>
 <pre>{
   &quot;customerId&quot;: &quot;C-1&quot;,
   &quot;channel&quot;: &quot;WEB&quot;
-}</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。</span></td><td></td></tr><tr class='d'><td class='l'>true</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:reason</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。</span></td><td></td></tr><tr class='d'><td class='l'>empty order</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 400</div>
+}</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.</span></td><td></td></tr><tr class='d'><td class='l'>true</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:reason</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message).</span></td><td></td></tr><tr class='d'><td class='l'>empty order</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 400</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;empty order\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 400</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 400</div>
 <pre>{
   &quot;error&quot;: &quot;empty order&quot;
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-create-400-qty</div>
-<div class="hint" style="margin:2px 0 0">数量非正 → 400，错误信息带 sku</div></td>
+<div class="hint" style="margin:2px 0 0">Non-positive quantity → 400; error message includes the sku</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-create</td>
 <td class="mono" style="font-size:11.5px">POST /orders</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:invalid, header:ordertotal, header:reason, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · POST /orders</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · POST /orders</div>
 <pre>{
   &quot;customerId&quot;: &quot;C-1&quot;,
   &quot;channel&quot;: &quot;WEB&quot;,
@@ -153,20 +153,20 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
       &quot;unitPrice&quot;: 10.0
     }
   ]
-}</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。</span></td><td></td></tr><tr class='d'><td class='l'>true</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:ordertotal</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。</span></td><td></td></tr><tr class='d'><td class='l'>0</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:reason</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。</span></td><td></td></tr><tr class='d'><td class='l'>qty must be positive: SKU-ZERO</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 400</div>
+}</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.</span></td><td></td></tr><tr class='d'><td class='l'>true</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:ordertotal</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total).</span></td><td></td></tr><tr class='d'><td class='l'>0</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:reason</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message).</span></td><td></td></tr><tr class='d'><td class='l'>qty must be positive: SKU-ZERO</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 400</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;qty must be positive: SKU-ZERO\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 400</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 400</div>
 <pre>{
   &quot;error&quot;: &quot;qty must be positive: SKU-ZERO&quot;
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-create-400-limit</div>
-<div class="hint" style="margin:2px 0 0">单笔超 10 万 → 400</div></td>
+<div class="hint" style="margin:2px 0 0">Order total above 100,000 → 400</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-create</td>
 <td class="mono" style="font-size:11.5px">POST /orders</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:invalid, header:ordertotal, header:reason, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · POST /orders</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · POST /orders</div>
 <pre>{
   &quot;customerId&quot;: &quot;C-1&quot;,
   &quot;channel&quot;: &quot;WEB&quot;,
@@ -177,20 +177,20 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
       &quot;unitPrice&quot;: 200.0
     }
   ]
-}</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。</span></td><td></td></tr><tr class='d'><td class='l'>true</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:ordertotal</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。</span></td><td></td></tr><tr class='d'><td class='l'>120000.0</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:reason</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。</span></td><td></td></tr><tr class='d'><td class='l'>order amount exceeds limit</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 400</div>
+}</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.</span></td><td></td></tr><tr class='d'><td class='l'>true</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:ordertotal</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total).</span></td><td></td></tr><tr class='d'><td class='l'>120000.0</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:reason</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message).</span></td><td></td></tr><tr class='d'><td class='l'>order amount exceeds limit</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 400</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;order amount exceeds limit\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 400</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 400</div>
 <pre>{
   &quot;error&quot;: &quot;order amount exceeds limit&quot;
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-create-201</div>
-<div class="hint" style="margin:2px 0 0">合法下单 → 201，回填 id / status=NEW / total</div></td>
+<div class="hint" style="margin:2px 0 0">Valid order → 201, populating id / status=NEW / total</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-create</td>
 <td class="mono" style="font-size:11.5px">POST /orders</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:customertier, header:invalid, header:ordertotal</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · POST /orders</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · POST /orders</div>
 <pre>{
   &quot;customerId&quot;: &quot;C-1&quot;,
   &quot;channel&quot;: &quot;WEB&quot;,
@@ -201,8 +201,8 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
       &quot;unitPrice&quot;: 19.9
     }
   ]
-}</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:customertier</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 enrich 写入的客户等级。</span></td><td></td></tr><tr class='d'><td class='l'>STANDARD</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。</span></td><td></td></tr><tr class='d'><td class='l'>false</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:ordertotal</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。</span></td><td></td></tr><tr class='d'><td class='l'>39.80</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 201</div>
+}</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:customertier</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the customer tier written by enrich.</span></td><td></td></tr><tr class='d'><td class='l'>STANDARD</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:invalid</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag.</span></td><td></td></tr><tr class='d'><td class='l'>false</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:ordertotal</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total).</span></td><td></td></tr><tr class='d'><td class='l'>39.80</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 201</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -218,7 +218,7 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
     }
   ]
 }</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 201</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 201</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -235,14 +235,14 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
   ]
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-get-200</div>
-<div class="hint" style="margin:2px 0 0">按刚创建的 id 读回，字段与创建时一致</div></td>
+<div class="hint" style="margin:2px 0 0">Read back by the newly created id; fields match the creation response</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-get</td>
 <td class="mono" style="font-size:11.5px">GET /orders/ORD-1001</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders/ORD-1001</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders/ORD-1001</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -258,7 +258,7 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
     }
   ]
 }</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -275,14 +275,14 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
   ]
 }</pre></div></div></td></tr><tr class="row" data-verdict="PASS" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-list-after-create</div>
-<div class="hint" style="margin:2px 0 0">列表长度从 0 变 1，且不包含被拒绝的 3 条</div></td>
+<div class="hint" style="margin:2px 0 0">List length goes from 0 to 1 and excludes the 3 rejected orders</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-list</td>
 <td class="mono" style="font-size:11.5px">GET /orders</td>
 <td><span class="pill PASS">PASS</span></td>
 <td class="mono" style="font-size:11px">—</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">响应体文本差异（JSON 语义一致，仅表示层不同）</div>
-<table class="difftbl"><tr class='same'><td class='l'>@@ -6,5 +6,5 @@</td><td class='l' style='border:0'>@@ -6,5 +6,5 @@</td></tr><tr class='same'><td class='l'>    &quot;status&quot;: &quot;NEW&quot;,</td><td class='l' style='border:0'>    &quot;status&quot;: &quot;NEW&quot;,</td></tr><tr class='same'><td class='l'>    &quot;note&quot;: null,</td><td class='l' style='border:0'>    &quot;note&quot;: null,</td></tr><tr class='d'><td class='l'>    &quot;total&quot;: &quot;39.8&quot;,</td><td class='l' style='border:0'></td></tr><tr class='a'><td class='l'></td><td class='l' style='border:0'>    &quot;total&quot;: &quot;39.80&quot;,</td></tr><tr class='same'><td class='l'>    &quot;lines&quot;: [</td><td class='l' style='border:0'>    &quot;lines&quot;: [</td></tr><tr class='same'><td class='l'>      {</td><td class='l' style='border:0'>      {</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Response body text diff (JSON semantics match; representation differs only)</div>
+<table class="difftbl"><tr class='same'><td class='l'>@@ -6,5 +6,5 @@</td><td class='l' style='border:0'>@@ -6,5 +6,5 @@</td></tr><tr class='same'><td class='l'>    &quot;status&quot;: &quot;NEW&quot;,</td><td class='l' style='border:0'>    &quot;status&quot;: &quot;NEW&quot;,</td></tr><tr class='same'><td class='l'>    &quot;note&quot;: null,</td><td class='l' style='border:0'>    &quot;note&quot;: null,</td></tr><tr class='d'><td class='l'>    &quot;total&quot;: &quot;39.8&quot;,</td><td class='l' style='border:0'></td></tr><tr class='a'><td class='l'></td><td class='l' style='border:0'>    &quot;total&quot;: &quot;39.80&quot;,</td></tr><tr class='same'><td class='l'>    &quot;lines&quot;: [</td><td class='l' style='border:0'>    &quot;lines&quot;: [</td></tr><tr class='same'><td class='l'>      {</td><td class='l' style='border:0'>      {</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>[
   {
     &quot;id&quot;: &quot;ORD-1001&quot;,
@@ -300,7 +300,7 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
     ]
   }
 ]</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>[
   {
     &quot;id&quot;: &quot;ORD-1001&quot;,
@@ -319,14 +319,14 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
   }
 ]</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-list-filter-hit</div>
-<div class="hint" style="margin:2px 0 0">按 status 过滤命中</div></td>
+<div class="hint" style="margin:2px 0 0">Filter by status hits a match</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-list</td>
 <td class="mono" style="font-size:11.5px">GET /orders?status=NEW</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:status</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders?status=NEW</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:status</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 queryParam status 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>NEW</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders?status=NEW</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:status</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the query parameter status is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>NEW</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>[
   {
     &quot;id&quot;: &quot;ORD-1001&quot;,
@@ -344,7 +344,7 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
     ]
   }
 ]</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>[
   {
     &quot;id&quot;: &quot;ORD-1001&quot;,
@@ -363,29 +363,29 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
   }
 ]</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-list-filter-miss</div>
-<div class="hint" style="margin:2px 0 0">按 status 过滤未命中 → 空数组</div></td>
+<div class="hint" style="margin:2px 0 0">Filter by status with no match → empty array</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-list</td>
 <td class="mono" style="font-size:11.5px">GET /orders?status=SHIPPED</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:status</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders?status=SHIPPED</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:status</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 queryParam status 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>SHIPPED</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders?status=SHIPPED</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:status</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the query parameter status is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>SHIPPED</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>[]</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>[]</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-put-200</div>
-<div class="hint" style="margin:2px 0 0">改状态并写 note → 200，返回更新后的订单</div></td>
+<div class="hint" style="margin:2px 0 0">Update status with a note → 200, returning the updated order</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-status</td>
 <td class="mono" style="font-size:11.5px">PUT /orders/ORD-1001/status</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · PUT /orders/ORD-1001/status</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · PUT /orders/ORD-1001/status</div>
 <pre>{
   &quot;status&quot;: &quot;PAID&quot;,
   &quot;note&quot;: &quot;paid by card&quot;
-}</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+}</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -401,7 +401,7 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
     }
   ]
 }</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -418,14 +418,14 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
   ]
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-get-after-put</div>
-<div class="hint" style="margin:2px 0 0">状态持久化生效</div></td>
+<div class="hint" style="margin:2px 0 0">Status update is persisted</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-get</td>
 <td class="mono" style="font-size:11.5px">GET /orders/ORD-1001</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders/ORD-1001</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 200</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders/ORD-1001</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 200</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -441,7 +441,7 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
     }
   ]
 }</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 200</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 200</div>
 <pre>{
   &quot;id&quot;: &quot;ORD-1001&quot;,
   &quot;customerId&quot;: &quot;C-1&quot;,
@@ -458,62 +458,62 @@ tr.d{background:var(--left-bg)}tr.a{background:var(--right-bg)}
   ]
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-put-404</div>
-<div class="hint" style="margin:2px 0 0">改不存在订单的状态 → 404</div></td>
+<div class="hint" style="margin:2px 0 0">Update status of an unknown order → 404</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-status</td>
 <td class="mono" style="font-size:11.5px">PUT /orders/NOPE/status</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · PUT /orders/NOPE/status</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · PUT /orders/NOPE/status</div>
 <pre>{
   &quot;status&quot;: &quot;PAID&quot;
-}</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>NOPE</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 404</div>
+}</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>NOPE</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 404</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;order not found: NOPE\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 404</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 404</div>
 <pre>{
   &quot;error&quot;: &quot;order not found: NOPE&quot;
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-delete-204</div>
-<div class="hint" style="margin:2px 0 0">删除 → 204 无响应体</div></td>
+<div class="hint" style="margin:2px 0 0">Delete → 204 with no response body</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-delete</td>
 <td class="mono" style="font-size:11.5px">DELETE /orders/ORD-1001</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:content-type, header:id</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · DELETE /orders/ORD-1001</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:content-type</b> <span style='color:var(--warn)'>已登记：Camel 在 204 上仍带 Content-Type: application/json；Spring 的 ResponseEntity.noContent() 无 body 也不带该头，语义等价。</span></td><td></td></tr><tr class='d'><td class='l'>application/json</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 204</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · DELETE /orders/ORD-1001</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:content-type</b> <span style='color:var(--warn)'>Registered: Camel still sends Content-Type: application/json on 204; Spring&#x27;s ResponseEntity.noContent() has no body and omits the header; semantically equivalent.</span></td><td></td></tr><tr class='d'><td class='l'>application/json</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 204</div>
 <pre></pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 204</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 204</div>
 <pre></pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-get-after-delete</div>
-<div class="hint" style="margin:2px 0 0">删除后读 → 404</div></td>
+<div class="hint" style="margin:2px 0 0">Read after delete → 404</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-get</td>
 <td class="mono" style="font-size:11.5px">GET /orders/ORD-1001</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · GET /orders/ORD-1001</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 404</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · GET /orders/ORD-1001</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 404</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;order not found: ORD-1001\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 404</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 404</div>
 <pre>{
   &quot;error&quot;: &quot;order not found: ORD-1001&quot;
 }</pre></div></div></td></tr><tr class="row" data-verdict="KNOWN" onclick="var d=this.nextElementSibling;d.style.display=d.style.display==='none'?'':'none'">
 <td><div class="mono" style="font-size:12px">rest-delete-404</div>
-<div class="hint" style="margin:2px 0 0">重复删除 → 404（幂等性边界）</div></td>
+<div class="hint" style="margin:2px 0 0">Delete again → 404 (idempotency boundary)</div></td>
 <td class="mono" style="font-size:11px;line-height:1.35">rest-order-delete</td>
 <td class="mono" style="font-size:11.5px">DELETE /orders/ORD-1001</td>
 <td><span class="pill KNOWN">KNOWN</span></td>
 <td class="mono" style="font-size:11px">header:id, body.encoding</td></tr>
-<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">请求 · DELETE /orders/ORD-1001</div>
-<pre>（无 body）</pre></div><div class="full block"><div class="hd">字段差异 · 左=基线，右=候选</div>
-<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>已登记：Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>已登记：Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 &quot;{\&quot;error\&quot;:...}\&quot; 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。</span></td><td></td></tr><tr class='d'><td class='l'>json-string（二次编码）</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">基线 · camel 4.4.1 · HTTP 404</div>
+<tr class="detail" style="display:none"><td colspan="5"><div class="detail-inner"><div class="full block"><div class="hd">Request · DELETE /orders/ORD-1001</div>
+<pre>(no body)</pre></div><div class="full block"><div class="hd">Field differences · left = baseline, right = candidate</div>
+<table class="difftbl"><tr><td class='l'><b>header:id</b> <span style='color:var(--warn)'>Registered: Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back.</span></td><td></td></tr><tr class='d'><td class='l'>ORD-{seq}</td><td class='l' style='border:0'><span style='opacity:.55'>null</span></td></tr><tr><td class='l'><b>body.encoding</b> <span style='color:var(--warn)'>Registered: Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string &quot;{\&quot;error\&quot;:...}&quot;, requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx).</span></td><td></td></tr><tr class='d'><td class='l'>json-string (double-encoded)</td><td class='l' style='border:0'>json-object</td></tr></table></div><div class="block"><div class="hd">Baseline · camel 4.4.1 · HTTP 404</div>
 <pre>&quot;{\&quot;error\&quot;:\&quot;order not found: ORD-1001\&quot;}&quot;</pre></div>
-<div class="block"><div class="hd">候选 · spring mvc · HTTP 404</div>
+<div class="block"><div class="hd">Candidate · spring mvc · HTTP 404</div>
 <pre>{
   &quot;error&quot;: &quot;order not found: ORD-1001&quot;
 }</pre></div></div></td></tr></tbody></table>
-<p class="hint" style="margin-top:18px">生成时间 2026-12-08T15:12:19+08:00 · camel_parity.py</p>
+<p class="hint" style="margin-top:18px">Generated at 2026-12-17T17:45:57+08:00 · camel_parity.py</p>
 </div><script>
 function toggleDiffOnly(btn){
   var on = btn.classList.toggle('on');

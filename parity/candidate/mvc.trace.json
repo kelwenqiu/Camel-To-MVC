@@ -1,12 +1,12 @@
 {
   "meta": {
-    "suite": "camel-omnibus · REST 契约",
+    "suite": "camel-omnibus · REST Contract",
     "label": "spring mvc",
     "baseUrl": "http://localhost:8081/api",
     "recordedAt": "2026-12-08T15:05:29+08:00",
     "cases": 16,
     "casesFile": "parity/cases.json",
-    "casesSha256": "f83a3960db1e6b52",
+    "casesSha256": "6c2ba3f3a49d4892",
     "failures": 0,
     "compare": {
       "status": true,
@@ -41,42 +41,42 @@
       {
         "case": "*",
         "field": "header:id",
-        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是路径变量 {id} 被回显。"
+        "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the path variable {id} is echoed back."
       },
       {
         "case": "*",
         "field": "header:invalid",
-        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验结果标记。"
+        "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation result flag."
       },
       {
         "case": "*",
         "field": "header:ordertotal",
-        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是定价中间量（响应体已有 total）。"
+        "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, an intermediate pricing value (the response body already has total)."
       },
       {
         "case": "*",
         "field": "header:customertier",
-        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 enrich 写入的客户等级。"
+        "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the customer tier written by enrich."
       },
       {
         "case": "*",
         "field": "header:reason",
-        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是校验失败原因（响应体已有 error 文案）。"
+        "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the validation failure reason (the response body already has an error message)."
       },
       {
         "case": "*",
         "field": "header:status",
-        "reason": "Camel REST（bindingMode=json）会把 in-message 的 exchange header 一并提升为 HTTP 响应头，MVC 不暴露内部 header。已确认无下游依赖这些头（网关/前端均只读响应体），属预期的对外契约收敛。 具体是 queryParam status 被回显。"
+        "reason": "Camel REST (bindingMode=json) promotes in-message exchange headers to HTTP response headers as well; MVC does not expose internal headers. Confirmed that no downstream depends on these headers (the gateway and frontend read only response bodies); this is an expected tightening of the external contract. Specifically, the query parameter status is echoed back."
       },
       {
         "case": "rest-delete-204",
         "field": "header:content-type",
-        "reason": "Camel 在 204 上仍带 Content-Type: application/json；Spring 的 ResponseEntity.noContent() 无 body 也不带该头，语义等价。"
+        "reason": "Camel still sends Content-Type: application/json on 204; Spring's ResponseEntity.noContent() has no body and omits the header; semantically equivalent."
       },
       {
         "case": "*",
         "field": "body.encoding",
-        "reason": "Camel 在 bindingMode=json 下把 String body 二次 JSON 编码，错误响应体是 \"{\\\"error\\\":...}\\\" 这个 JSON 字符串，调用方需 parse 两次；MVC 输出标准对象。属有意修正，需同步确认前端解析逻辑（已确认：前端统一走 res.json()，此前对 4xx 会拿到字符串而非对象）。"
+        "reason": "Under bindingMode=json, Camel double-encodes String bodies as JSON: the error body is the JSON string \"{\\\"error\\\":...}\", requiring callers to parse twice; MVC emits a standard object. This is a deliberate fix; frontend parsing must be confirmed in sync (confirmed: the frontend always calls res.json(), and previously received a string instead of an object on 4xx)."
       }
     ],
     "normalize": {
@@ -101,7 +101,7 @@
   "cases": [
     {
       "id": "rest-list-empty",
-      "description": "空库列表返回空数组，不是 null",
+      "description": "Listing an empty repository returns an empty array, not null",
       "routeId": "rest-order-list",
       "kind": "http",
       "request": {
@@ -130,7 +130,7 @@
     },
     {
       "id": "rest-get-404",
-      "description": "不存在的订单 → 404 + 错误体",
+      "description": "Unknown order → 404 + error body",
       "routeId": "rest-order-get",
       "kind": "http",
       "request": {
@@ -159,7 +159,7 @@
     },
     {
       "id": "rest-create-400-empty",
-      "description": "无行项目 → 400 empty order（走 choice 分支，不抛异常）",
+      "description": "No line items → 400 empty order (takes the choice branch, no exception thrown)",
       "routeId": "rest-order-create",
       "kind": "http",
       "request": {
@@ -191,7 +191,7 @@
     },
     {
       "id": "rest-create-400-qty",
-      "description": "数量非正 → 400，错误信息带 sku",
+      "description": "Non-positive quantity → 400; error message includes the sku",
       "routeId": "rest-order-create",
       "kind": "http",
       "request": {
@@ -230,7 +230,7 @@
     },
     {
       "id": "rest-create-400-limit",
-      "description": "单笔超 10 万 → 400",
+      "description": "Order total above 100,000 → 400",
       "routeId": "rest-order-create",
       "kind": "http",
       "request": {
@@ -269,7 +269,7 @@
     },
     {
       "id": "rest-create-201",
-      "description": "合法下单 → 201，回填 id / status=NEW / total",
+      "description": "Valid order → 201, populating id / status=NEW / total",
       "routeId": "rest-order-create",
       "kind": "http",
       "request": {
@@ -313,7 +313,7 @@
     },
     {
       "id": "rest-get-200",
-      "description": "按刚创建的 id 读回，字段与创建时一致",
+      "description": "Read back by the newly created id; fields match the creation response",
       "routeId": "rest-order-get",
       "kind": "http",
       "request": {
@@ -342,7 +342,7 @@
     },
     {
       "id": "rest-list-after-create",
-      "description": "列表长度从 0 变 1，且不包含被拒绝的 3 条",
+      "description": "List length goes from 0 to 1 and excludes the 3 rejected orders",
       "routeId": "rest-order-list",
       "kind": "http",
       "request": {
@@ -371,7 +371,7 @@
     },
     {
       "id": "rest-list-filter-hit",
-      "description": "按 status 过滤命中",
+      "description": "Filter by status hits a match",
       "routeId": "rest-order-list",
       "kind": "http",
       "request": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "rest-list-filter-miss",
-      "description": "按 status 过滤未命中 → 空数组",
+      "description": "Filter by status with no match → empty array",
       "routeId": "rest-order-list",
       "kind": "http",
       "request": {
@@ -429,7 +429,7 @@
     },
     {
       "id": "rest-put-200",
-      "description": "改状态并写 note → 200，返回更新后的订单",
+      "description": "Update status with a note → 200, returning the updated order",
       "routeId": "rest-order-status",
       "kind": "http",
       "request": {
@@ -462,7 +462,7 @@
     },
     {
       "id": "rest-get-after-put",
-      "description": "状态持久化生效",
+      "description": "Status update is persisted",
       "routeId": "rest-order-get",
       "kind": "http",
       "request": {
@@ -491,7 +491,7 @@
     },
     {
       "id": "rest-put-404",
-      "description": "改不存在订单的状态 → 404",
+      "description": "Update status of an unknown order → 404",
       "routeId": "rest-order-status",
       "kind": "http",
       "request": {
@@ -523,7 +523,7 @@
     },
     {
       "id": "rest-delete-204",
-      "description": "删除 → 204 无响应体",
+      "description": "Delete → 204 with no response body",
       "routeId": "rest-order-delete",
       "kind": "http",
       "request": {
@@ -550,7 +550,7 @@
     },
     {
       "id": "rest-get-after-delete",
-      "description": "删除后读 → 404",
+      "description": "Read after delete → 404",
       "routeId": "rest-order-get",
       "kind": "http",
       "request": {
@@ -579,7 +579,7 @@
     },
     {
       "id": "rest-delete-404",
-      "description": "重复删除 → 404（幂等性边界）",
+      "description": "Delete again → 404 (idempotency boundary)",
       "routeId": "rest-order-delete",
       "kind": "http",
       "request": {

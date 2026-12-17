@@ -1,77 +1,77 @@
-# Tape 覆盖能力与 Camel 适配
+# Tape Coverage and Camel Support
 
-生成基线前先知道 Tape 能录什么、不能录什么。**计数为 0 不一定是没发生**，也可能是埋点没覆盖。
+Know what Tape can and cannot record before generating a baseline. **A count of 0 does not always mean the event did not happen** — it may mean the instrumentation does not cover it.
 
-## 1. 现有埋点一览
+## 1. Current instrumentation
 
-| 类别 | 拦截点 | 输出 |
+| Category | Interception point | Output |
 | --- | --- | --- |
-| `http-server` | `org.springframework.web.servlet.DispatcherServlet#doDispatch` | 请求/响应（含 headers/body）；读取 `X-Tape-Trace-Id` |
-| `http-client` | `RestTemplate#doExecute`（4/5 参）；`AbstractClientHttpRequest#getBody`/`#execute`；`AbstractStreamingClientHttpRequest#setBody` | 出站请求/响应，覆盖 `RestTemplate`、`RestClient` 等 Spring 客户端 |
-| `sql` | 所有 `java.sql.Driver#connect` 返回代理 Connection/Statement/ResultSet | SQL 语句、参数、结果集 |
-| `file` | `FileInputStream`/`FileOutputStream(File)` 构造与 close；`Files.readAllBytes`/`write`/`readString`/`writeString` | 文件路径与内容 |
-| `message` | Spring `publishEvent`；Spring Kafka `KafkaTemplate#doSend`；Spring AMQP `RabbitTemplate#doSend` | 事件/消息 channel、target、payload |
+| `http-server` | `org.springframework.web.servlet.DispatcherServlet#doDispatch` | Request/response (including headers/body); reads `X-Tape-Trace-Id` |
+| `http-client` | `RestTemplate#doExecute` (4/5-arg); `AbstractClientHttpRequest#getBody`/`#execute`; `AbstractStreamingClientHttpRequest#setBody` | Outbound request/response; covers `RestTemplate`, `RestClient`, and other Spring clients |
+| `sql` | Every `java.sql.Driver#connect` returns a proxied Connection/Statement/ResultSet | SQL statements, parameters, result sets |
+| `file` | `FileInputStream`/`FileOutputStream(File)` constructor and close; `Files.readAllBytes`/`write`/`readString`/`writeString` | File paths and contents |
+| `message` | Spring `publishEvent`; Spring Kafka `KafkaTemplate#doSend`; Spring AMQP `RabbitTemplate#doSend` | Event/message channel, target, payload |
 
-配置项（`-Dtape.*` 或 properties）：`dir`、`run`、`enabled`、`httpServer`、`httpClient`、`jdbc`、`file`、`message`、`fileRoot`、`excludePaths`（正则，逗号分隔）、`redactHeaders`、`maxInlineBytes`、`debug`。
+Configuration options (`-Dtape.*` or properties): `dir`, `run`, `enabled`, `httpServer`, `httpClient`, `jdbc`, `file`, `message`, `fileRoot`, `excludePaths` (comma-separated regexes), `redactHeaders`, `maxInlineBytes`, `debug`.
 
-## 2. Camel 常见栈对照
+## 2. Common Camel stacks
 
-| Camel 组件 | 现状 | 说明 |
+| Camel component | Status | Notes |
 | --- | --- | --- |
-| 入站：Spring MVC（DispatcherServlet） | 已覆盖 | 若 Camel 应用实际由 Spring MVC 接入则正常录制 |
-| 入站：`camel-servlet`、`camel-jetty`、`camel-netty-http`、`camel-undertow`、`camel-platform-http` | **未覆盖** | 不经过 `DispatcherServlet`，`http-server` 计数会是 0 或少于用例数 |
-| 出站：`camel-http` / `camel-http4`/`http5`（Apache HttpClient） | **未覆盖** | 请求不经过 Spring `ClientHttpRequest`，`http-client` 计数会是 0 |
-| 出站：`RestTemplate` / `RestClient`（Camel 调 Spring 客户端或迁移后的代码） | 已覆盖 | — |
-| MQ：Camel JMS / ActiveMQ / sjms | **未覆盖** | 内置 message 只覆盖 Spring Kafka / RabbitMQ / Spring 事件 |
-| MQ：Spring Kafka / Spring AMQP | 已覆盖 | 生产中 `KafkaTemplate#doSend` / `RabbitTemplate#doSend` |
-| MQ 消费（任何组件） | **未覆盖** | 仅录生产侧；消费侧事件只能通过自定义接入记录 |
+| Inbound: Spring MVC (DispatcherServlet) | Covered | Records normally when the Camel app is fronted by Spring MVC |
+| Inbound: `camel-servlet`, `camel-jetty`, `camel-netty-http`, `camel-undertow`, `camel-platform-http` | **Not covered** | Bypasses `DispatcherServlet`; `http-server` count will be 0 or lower than the case count |
+| Outbound: `camel-http` / `camel-http4`/`http5` (Apache HttpClient) | **Not covered** | Requests bypass Spring `ClientHttpRequest`; `http-client` count will be 0 |
+| Outbound: `RestTemplate` / `RestClient` (Camel calling Spring clients or migrated code) | Covered | — |
+| MQ: Camel JMS / ActiveMQ / sjms | **Not covered** | Built-in message instrumentation only covers Spring Kafka / RabbitMQ / Spring events |
+| MQ: Spring Kafka / Spring AMQP | Covered | `KafkaTemplate#doSend` / `RabbitTemplate#doSend` in production code |
+| MQ consumption (any component) | **Not covered** | Only the producer side is recorded; consumer-side events require custom integration |
 
-## 3. 发现缺口的处理顺序
+## 3. Handling a coverage gap
 
-1. 先看 `manifest.json` 的 `counts` 与 `requests/*.json` 的 `events`：
-   - 用例数是 7、`http-server` 是 0 → 入站完全没录到
-   - 用例数是 7、`http-server` 是 5 → 部分入口走了别的 Servlet/端口
-   - 调了下游但 `http-client` 为 0 → 出站组件未覆盖
-   - 触发了 MQ 但 `message` 为 0 → 生产侧未覆盖
-2. 缺口确认后，二选一：
-   - **扩展 Tape 埋点**（推荐，一次投入长期可用）
-   - **临时绕行**：在业务/路由代码里直接调用 `TapeRuntime.recordMessage(...)` / 或让应用走 Spring 的 HTTP 客户端（迁移后 MVC 侧通常天然已覆盖）
-3. 无论哪种，修完后重新录制并用 `verify_run.py --require` 断言类别计数 > 0。
+1. First check `counts` in `manifest.json` and `events` in `requests/*.json`:
+   - 7 cases, `http-server` = 0 → inbound traffic was not recorded at all
+   - 7 cases, `http-server` = 5 → some entry points went through another servlet/port
+   - Downstream calls made but `http-client` = 0 → outbound component not covered
+   - MQ triggered but `message` = 0 → producer side not covered
+2. Once a gap is confirmed, choose one:
+   - **Extend Tape instrumentation** (recommended: one-time effort, pays off long term)
+   - **Temporary workaround**: call `TapeRuntime.recordMessage(...)` directly from business/route code, or route the app through Spring's HTTP clients (migrated MVC code is usually covered out of the box)
+3. Either way, re-record and assert category counts > 0 with `verify_run.py --require`.
 
-## 4. 扩展埋点的步骤（在 tape 仓库）
+## 4. How to extend instrumentation (in the tape repository)
 
-参考 `docs/design.md`，基本流程：
+See `docs/design.md`; the general steps are:
 
-1. 在 `tape-agent/src/main/java/io/tape/agent/` 新增 Advice 类（public final，static enter/exit，try/catch 后调用 `TapeRuntime.adviceError`）
-2. 需要反射读框架类型时，新增 public 的 Support 类，用 `TapeReflect.call(...)`；不要直接引用框架类（agent 不能依赖业务应用 classpath）
-3. 在 `TapeInstrumentation` 的 `install*Hooks` 注册 `base().type(named("...")).transform(... Advice.to(X.class).on(...)).installOn(instrumentation)`
-4. 注意防双录（父类/子类都命中）与递归抑制（记录动作本身调用的 IO 用 `TapeRuntime.pushSuppress()`/`popSuppress()`）
-5. `mvn -q package` 后对应用重跑 `run_with_tape.sh`，用计数验证
+1. Add an Advice class under `tape-agent/src/main/java/io/tape/agent/` (public final, static enter/exit methods; wrap in try/catch and report via `TapeRuntime.adviceError`)
+2. When framework types must be read reflectively, add a public Support class that uses `TapeReflect.call(...)`; never reference framework classes directly (the agent must not depend on the application classpath)
+3. Register `base().type(named("...")).transform(... Advice.to(X.class).on(...)).installOn(instrumentation)` in one of `TapeInstrumentation`'s `install*Hooks` methods
+4. Guard against double recording (parent and child classes both matching) and recursive suppression (wrap IO performed by the recorder itself with `TapeRuntime.pushSuppress()`/`popSuppress()`)
+5. Run `mvn -q package`, rerun `run_with_tape.sh` against the app, and verify with the counts
 
-### 具体可用的拦截点参考
+### Candidate interception points
 
-- **Camel HTTP 出站**（优先选 Exchange 级，避免绑死 HttpClient 版本）：
-  - `org.apache.camel.http.common.HttpProducer#process(Exchange)` — 进入前从 Exchange 与 endpoint 取 URL/method/headers/body，退出后从 out message 取 status/headers/body，统一调 `TapeRuntime.recordHttpClient(...)`；Camel 类型全部反射读取。
-  - 或 Apache HttpClient：HttpClient 4 `org.apache.http.impl.client.InternalHttpClient#doExecute(HttpHost, HttpRequest, HttpContext)`；HttpClient 5 `org.apache.hc.client5.http.impl.classic.CloseableHttpClient` 的 `doExecute`。注意拦截请求体时不要消耗原实体（用 BufferedHttpEntity 包装）。
-- **Camel HTTP 入站**：
-  - `camel-servlet`：`org.apache.camel.component.servlet.CamelHttpTransportServlet#service(ServletRequest, ServletResponse)`，用 `HttpServletRequestWrapper` 缓存输入流、`HttpServletResponseWrapper` 缓存输出流，退出时记录。
-  - `jetty`/`netty-http`：在对应 consumer/producer 处理入口拦，或统一在 `org.apache.camel.component.http.HttpConsumer`（旧版）/ `HttpProducer` 的 exchange 上处理。
-  - 若入口是 Spring Boot `platform-http-starter`，先确认请求是否最终经过 `DispatcherServlet`；用 `http-server` 计数验证。
-- **Camel JMS 生产**：
-  - `org.apache.camel.component.jms.JmsProducer#process(Exchange)`（`camel-activemq` 的 `ActiveMQProducer` 继承它）；从 exchange 取 `CamelJmsDestinationName`、消息体、headers 调 `TapeRuntime.recordMessage(...)`。
-  - 消费：`org.apache.camel.component.jms.JmsConsumer` 或 Spring `MessageListener` 回调，需要自己在 enter 时设置 trace（或接受事件落入 `background.json`）。
-- **Camel 通用拦截器替代方案**（不改 agent）：在路由里加 `interceptFrom("jms:*").to("bean:tapeRecorder")`，由自定义 Processor 通过反射调用 `TapeRuntime.recordMessage`；适合少量关键路由的过渡方案。
+- **Camel HTTP outbound** (prefer the Exchange level so you are not tied to an HttpClient version):
+  - `org.apache.camel.http.common.HttpProducer#process(Exchange)` — on enter, read URL/method/headers/body from the Exchange and endpoint; on exit, read status/headers/body from the out message; call `TapeRuntime.recordHttpClient(...)`. Read all Camel types reflectively.
+  - Or Apache HttpClient: HttpClient 4 `org.apache.http.impl.client.InternalHttpClient#doExecute(HttpHost, HttpRequest, HttpContext)`; HttpClient 5 `org.apache.hc.client5.http.impl.classic.CloseableHttpClient#doExecute`. When capturing the request body, do not consume the original entity (wrap it in a `BufferedHttpEntity`).
+- **Camel HTTP inbound**:
+  - `camel-servlet`: `org.apache.camel.component.servlet.CamelHttpTransportServlet#service(ServletRequest, ServletResponse)` — wrap the input stream with an `HttpServletRequestWrapper` and the output stream with an `HttpServletResponseWrapper`, and record on exit.
+  - `jetty`/`netty-http`: intercept at the corresponding consumer/producer entry point, or uniformly at the exchange level in `org.apache.camel.component.http.HttpConsumer` (older versions) / `HttpProducer`.
+  - If the entry point is Spring Boot `platform-http-starter`, first confirm whether requests ultimately pass through `DispatcherServlet`; verify with the `http-server` count.
+- **Camel JMS production**:
+  - `org.apache.camel.component.jms.JmsProducer#process(Exchange)` (`ActiveMQProducer` in `camel-activemq` extends it); read `CamelJmsDestinationName`, the message body, and headers from the exchange and call `TapeRuntime.recordMessage(...)`.
+  - Consumption: `org.apache.camel.component.jms.JmsConsumer` or a Spring `MessageListener` callback; you must set the trace on enter yourself (or accept that events land in `background.json`).
+- **Camel generic interceptor alternative** (no agent change): add `interceptFrom("jms:*").to("bean:tapeRecorder")` to the route and have a custom Processor call `TapeRuntime.recordMessage` reflectively; suitable as a stopgap for a few critical routes.
 
-## 5. 关于 trace 与 background.json
+## 5. Trace and background.json
 
-- HTTP 请求的 trace 通过 `X-Tape-Trace-Id` 而来，并在线程内传递给 SQL/文件/出站 HTTP/消息事件，最终写进该请求的 `requests/*.json`。
-- MQ 消费、定时任务、启动初始化没有入站 HTTP，线程里没有 trace（或沿用上一个线程的值），事件会进入 `background.json`。
-- 因此 MQ 触发的场景**不能指望出现在某个用例的 `events` 里**；对比时按 `background.json` 的事件顺序与内容核对。
-- 如果要把 MQ 消费归属到具体用例，需要扩展 agent：在消息 header 中带 `X-Tape-Trace-Id`，消费入口读取后 `pushTrace`/`popTrace`。当前版本未内置。
+- The trace for an HTTP request comes from `X-Tape-Trace-Id` and is propagated within the thread to SQL/file/outbound HTTP/message events, which end up in that request's `requests/*.json`.
+- MQ consumption, scheduled jobs, and startup initialization have no inbound HTTP request, so the thread has no trace (or inherits a stale value from a previous thread); their events go to `background.json`.
+- Therefore MQ-triggered scenarios **cannot be expected to appear in any case's `events`**; compare `background.json` event order and content instead.
+- To attribute MQ consumption to a specific case, extend the agent: carry `X-Tape-Trace-Id` in message headers and call `pushTrace`/`popTrace` at the consumer entry point. This is not built in today.
 
-## 6. 其他注意事项
+## 6. Other notes
 
-- 记录器自己写文件时已经抑制（`pushSuppress`），不会出现"录录制器"的递归事件。
-- `excludePaths` 用来排除健康检查等噪音，例：`excludePaths=^/actuator(/.*)?$`。
-- 大 body 超过 `maxInlineBytes` 会写入 `blobs/<sha256>.bin`，事件里保留 `bodyRef/bodySha256/bodySize`；对比时用 hash 比较。
-- 敏感 header（`authorization`、`cookie` 等）会变成 `<redacted>`；用例里仍需要带真实值发请求，只是录制产物里被脱敏。
+- The recorder suppresses its own file writes (`pushSuppress`), so there are no recursive "recording the recorder" events.
+- `excludePaths` filters noise such as health checks, e.g. `excludePaths=^/actuator(/.*)?$`.
+- Bodies larger than `maxInlineBytes` are written to `blobs/<sha256>.bin`, and events keep `bodyRef/bodySha256/bodySize`; comparison uses the hash.
+- Sensitive headers (`authorization`, `cookie`, etc.) become `<redacted>`; cases still send real values, only the recorded artifacts are redacted.

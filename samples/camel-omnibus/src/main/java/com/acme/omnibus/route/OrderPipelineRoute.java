@@ -12,11 +12,11 @@ import org.apache.camel.model.dataformat.JsonLibrary;
 import org.springframework.stereotype.Component;
 
 /**
- * 订单主链路。对应 Spring MVC 的 Controller → Service 拆分：
- * route 是编排，bean 是业务，两者在转换时一比一落到 Controller / Service。
+ * Main order pipeline. Corresponds to the Controller → Service split in Spring MVC:
+ * routes orchestrate, beans hold business logic; both map one-to-one to Controller / Service during conversion.
  *
- * <p>覆盖点：choice / split / filter / multicast / recipientList / wireTap /
- * enrich / setProperty / convertBodyTo / removeHeaders / throttle / loop / delay。
+ * <p>Coverage: choice / split / filter / multicast / recipientList / wireTap /
+ * enrich / setProperty / convertBodyTo / removeHeaders / throttle / loop / delay.
  */
 @Component
 public class OrderPipelineRoute extends RouteBuilder {
@@ -24,7 +24,7 @@ public class OrderPipelineRoute extends RouteBuilder {
     @Override
     public void configure() {
 
-        // 校验 → 分支
+        // Validate → branch
         from("direct:validateOrder").routeId("order-validate")
                 .streamCaching()
                 .process(new OrderValidator())
@@ -35,7 +35,7 @@ public class OrderPipelineRoute extends RouteBuilder {
                         .to("direct:acceptOrder")
                 .end();
 
-        // 受理：定价 → 渠道 → 落库 → 审计 → 事件 → 通知 → 并行后处理
+        // Accept: pricing → channel → persist → audit → event → notify → parallel post-processing
         from("direct:acceptOrder").routeId("order-accept")
                 .setProperty("acceptedAt", simple("${date:now:yyyy-MM-dd'T'HH:mm:ss}"))
                 .enrich("bean:pricingService?method=quote", new PriceAggregationStrategy())
@@ -55,13 +55,13 @@ public class OrderPipelineRoute extends RouteBuilder {
                 .onCompletion().modeBeforeConsumer().to("direct:completionLog").end()
                 .to("bean:notificationService?method=sendCreated");
 
-        // 注意：onCompletion 与主链路共用 Exchange，这里绝不能改 body，
-        // 否则响应体会被替换成审计文本 —— 这是迁移时最常见的一类事故。
+        // Note: onCompletion shares the Exchange with the main path; never modify body here,
+        // otherwise the response body is replaced with audit text — a very common migration accident.
         from("direct:completionLog").routeId("order-completion-log")
                 .log("completed route=${header.CamelRouteId} order=${header.id}")
                 .to("bean:auditService?method=record");
 
-        // 各渠道的差异化处理：转换后就是 @Service 里的策略分支
+        // Channel-specific handling: becomes strategy branches in a @Service after conversion
         from("direct:channel-WEB").routeId("channel-web")
                 .setHeader("customerTier", constant("STANDARD"));
         from("direct:channel-APP").routeId("channel-app")
@@ -69,7 +69,7 @@ public class OrderPipelineRoute extends RouteBuilder {
         from("direct:channel-VIP").routeId("channel-vip")
                 .setHeader("customerTier", constant("PLATINUM"));
 
-        // 并行后处理：库存预留 + 运单创建。PreserveOriginalStrategy 保证响应体不变。
+        // Parallel post-processing: stock reservation + shipment creation. PreserveOriginalStrategy keeps the response body unchanged.
         from("direct:fanout").routeId("order-fanout")
                 .multicast(new PreserveOriginalStrategy()).parallelProcessing()
                     .to("direct:reserveStock", "direct:createShipment")
@@ -84,10 +84,10 @@ public class OrderPipelineRoute extends RouteBuilder {
         from("direct:createShipment").routeId("order-ship")
                 .to("bean:shippingService?method=createShipment");
 
-        // 拒单：日志 → 通知 → 直接给出 400。
-        // 这里刻意不用抛异常：校验失败是「预期内分支」，用异常表达会让
-        // 消息入口（JMS/Kafka）把它当成系统故障而重投。转换后对应
-        // Controller 里 return ResponseEntity.badRequest() 的分支。
+        // Rejection: log → notify → return 400 directly.
+        // Deliberately not throwing: validation failures are an "expected branch"; expressing them as exceptions makes
+        // messaging entrypoints (JMS/Kafka) treat them as system failures and redeliver. The equivalent after conversion is
+        // return ResponseEntity.badRequest() in the Controller.
         from("direct:rejectOrder").routeId("order-reject")
                 .log(LoggingLevel.WARN, "order rejected: ${header.reason}")
                 .to("bean:notificationService?method=sendRejected")
@@ -95,7 +95,7 @@ public class OrderPipelineRoute extends RouteBuilder {
                 .setHeader(Exchange.CONTENT_TYPE, constant("application/json"))
                 .setBody(simple("{\"error\":\"${header.reason}\"}"));
 
-        // 非 HTTP 入口：演示 转换 / 限流 / 循环 / 延迟 的组合
+        // Non-HTTP entrypoint: demonstrates conversion / throttling / loop / delay combinations
         from("direct:batchReplay").routeId("batch-replay")
                 .convertBodyTo(String.class)
                 .threads(4).maxPoolSize(8)
@@ -106,12 +106,12 @@ public class OrderPipelineRoute extends RouteBuilder {
                 .end()
                 .log("replay done: ${body}");
 
-        // 支付：transacted + 幂等 + 重试 + 死信，放下一个类里
+        // Payment: transacted + idempotency + retries + dead letter; covered in the next class
         from("direct:settle").routeId("order-settle")
                 .setBody(simple("settlement at ${header.acceptedAt}"))
                 .to("bean:auditService?method=record");
 
-        // 供 REST 与 JMS/Kafka 复用的 JSON 出口
+        // JSON exit reused by REST and JMS/Kafka
         from("direct:orderAsJson").routeId("order-as-json")
                 .marshal().json(JsonLibrary.Jackson);
     }

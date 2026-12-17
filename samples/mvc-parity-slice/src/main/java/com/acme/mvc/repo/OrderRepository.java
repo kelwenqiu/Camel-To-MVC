@@ -12,8 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 内存仓储。ID 生成规则、排序、状态更新语义都与 Camel 侧 OrderRepository 保持一致 ——
- * 这些看似「实现细节」的东西会直接决定基线能否对齐：ORD-1001 必须从 1001 开始。
+ * In-memory repository. ID generation, ordering, and status update semantics match the Camel-side OrderRepository —
+ * these "implementation details" directly determine whether baselines align: ORD-1001 must start at 1001.
  */
 @Repository
 public class OrderRepository {

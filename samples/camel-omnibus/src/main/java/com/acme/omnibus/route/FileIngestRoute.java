@@ -8,11 +8,11 @@ import org.apache.camel.processor.aggregate.GroupedBodyAggregationStrategy;
 import org.springframework.stereotype.Component;
 
 /**
- * 文件接入：CSV → 行对象 → 聚合 → JSON 落盘。
- * 对应 Spring 的 @Scheduled 目录轮询 + Batch 处理，或 Spring Integration 的 file adapter。
+ * File ingestion: CSV → line objects → aggregation → JSON output on disk.
+ * Corresponds to @Scheduled directory polling + batch processing in Spring, or Spring Integration's file adapter.
  *
- * <p>覆盖点：file consumer 的 move/moveFailed/readLock/include，csv 反序列化，
- * split + streaming，aggregate 的 completionSize / completionTimeout。
+ * <p>Coverage: file consumer move/moveFailed/readLock/include, CSV deserialization,
+ * split + streaming, aggregate completionSize / completionTimeout.
  */
 @Component
 public class FileIngestRoute extends RouteBuilder {

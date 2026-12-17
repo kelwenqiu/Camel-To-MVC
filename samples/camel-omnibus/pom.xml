@@ -15,7 +15,7 @@
   <artifactId>camel-omnibus</artifactId>
   <version>1.0.0</version>
   <name>camel-omnibus</name>
-  <description>全量覆盖 Camel 功能面的示例工程，用于验证 Camel → Spring Boot MVC 的映射表</description>
+  <description>Full-feature sample project covering Camel's feature surface, used to validate the Camel → Spring Boot MVC mapping table</description>
 
   <properties>
     <java.version>17</java.version>
@@ -23,7 +23,7 @@
   </properties>
 
   <dependencies>
-    <!-- ===== Camel 核心与 Web ===== -->
+    <!-- ===== Camel core and web ===== -->
     <dependency>
       <groupId>org.apache.camel.springboot</groupId>
       <artifactId>camel-spring-boot-starter</artifactId>
@@ -65,7 +65,7 @@
       <version>${camel.version}</version>
     </dependency>
 
-    <!-- ===== 消息与调度 ===== -->
+    <!-- ===== Messaging and scheduling ===== -->
     <dependency>
       <groupId>org.apache.camel.springboot</groupId>
       <artifactId>camel-jms-starter</artifactId>
@@ -86,7 +86,7 @@
       <artifactId>spring-boot-starter-quartz</artifactId>
     </dependency>
 
-    <!-- ===== 数据访问与外部调用 ===== -->
+    <!-- ===== Data access and external calls ===== -->
     <dependency>
       <groupId>org.apache.camel.springboot</groupId>
       <artifactId>camel-sql-starter</artifactId>
@@ -108,7 +108,7 @@
       <version>${camel.version}</version>
     </dependency>
 
-    <!-- ===== Spring 基础设施 ===== -->
+    <!-- ===== Spring infrastructure ===== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -135,7 +135,7 @@
       <scope>runtime</scope>
     </dependency>
 
-    <!-- ===== 测试 ===== -->
+    <!-- ===== Tests ===== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>

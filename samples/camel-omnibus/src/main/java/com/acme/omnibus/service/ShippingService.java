@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 运单创建。返回运单号，供 multicast / enrich 分支断言。
+ * Shipment creation. Returns a tracking number for multicast / enrich branch assertions.
  */
 @Service
 public class ShippingService {

@@ -1,7 +1,7 @@
 {
-  "_hint": "复制到 parity/cases.json 后按项目改。字段说明见 references/behavior-parity.md。删除本字段不影响运行。",
-  "suite": "<项目名> · 行为基线",
-  "description": "一个 endpoint 至少一条；错误路径与成功路径同权；顺序即语义。",
+  "_hint": "Copy to parity/cases.json and adapt to the project. See references/behavior-parity.md for field descriptions. This field can be removed without affecting execution.",
+  "suite": "<Project name> · Behavior Baseline",
+  "description": "At least one case per endpoint; error paths are as important as success paths; order is semantics.",
   "headers": {
     "Content-Type": "application/json",
     "Accept": "application/json"
@@ -29,20 +29,20 @@
     {
       "case": "create-201",
       "field": "header:ordertotal",
-      "reason": "Camel 把 exchange header 写进 HTTP 响应；MVC 不泄露内部 header。需确认无下游依赖该头"
+      "reason": "Camel writes exchange headers into HTTP responses; MVC does not leak internal headers. Confirm no downstream depends on this header"
     }
   ],
   "cases": [
     {
       "id": "list-empty",
       "routeId": "rest-order-list",
-      "description": "空库返回空数组，不是 null",
+      "description": "Empty database returns an empty array, not null",
       "request": { "method": "GET", "path": "/orders" }
     },
     {
       "id": "create-201",
       "routeId": "rest-order-create",
-      "description": "合法下单 → 201，回填 id 与 total",
+      "description": "Valid order → 201, with id and total populated",
       "capture": { "orderId": "$.id" },
       "request": {
         "method": "POST",
@@ -57,13 +57,13 @@
     {
       "id": "get-200",
       "routeId": "rest-order-get",
-      "description": "用上一步捕获的 id 读回，验证状态已持久化",
+      "description": "Read back using the id captured in the previous step to verify state was persisted",
       "request": { "method": "GET", "path": "/orders/${orderId}" }
     },
     {
       "id": "create-400-empty",
       "routeId": "rest-order-create",
-      "description": "无行项目 → 400，错误文案也是契约",
+      "description": "No line items → 400; the error message is part of the contract",
       "request": {
         "method": "POST",
         "path": "/orders",
@@ -73,7 +73,7 @@
     {
       "id": "get-404",
       "routeId": "rest-order-get",
-      "description": "不存在 → 404",
+      "description": "Not found → 404",
       "request": { "method": "GET", "path": "/orders/NOPE" }
     }
   ]

@@ -1,30 +1,30 @@
-# API 全覆盖用例设计
+# Designing Full-Coverage API Cases
 
-目标是同一份用例在迁移前后产生可比的输入输出。覆盖优先于用例数量：每个入口先把四类场景写全，再补业务分支，不要只写 happy path。
+The goal is for the same test suite to produce comparable inputs and outputs before and after the migration. Coverage matters more than raw case count: cover the four basic scenarios for every entry point first, then add business branches — do not write only the happy path.
 
-## 0. 自动生成起点
+## 0. Auto-generated starting point
 
-`scripts/generate_cases.py` 从 `api-inventory.json` + 源码生成骨架：每个 HTTP 入口给 happy、validation（`{}`，400）、not-found（若路径含参数）、unauthorized（若有鉴权注解）；每个 MQ 消费者给两条 `disabled` 的 trigger 草稿。草稿带 `_draft: true`，代表其取值由推断得到，必须人工核对。
+`scripts/generate_cases.py` builds the skeleton from `api-inventory.json` + source code: every HTTP entry point gets happy, validation (`{}`, 400), not-found (if the path has variables), and unauthorized (if authorization annotations are present); every MQ consumer gets two `disabled` trigger drafts. Drafts carry `_draft: true`, meaning their values are inferred and must be verified manually.
 
-骨架只覆盖"入口级"最小矩阵，以下必须人工补：业务状态冲突、边界值、Content-Type 变体、真实 seed 值、MQ 发送命令（补完后删掉 `disabled`）。`disabled: true` 的用例会被 `run_cases.py` 跳过，不能留到最终用例集里。
+The skeleton only covers the minimal "entry-point-level" matrix. The following must be added by hand: business state conflicts, boundary values, Content-Type variants, real seed values, and MQ send commands (and removing `disabled` afterward). Cases with `disabled: true` are skipped by `run_cases.py` and must not remain in the final suite.
 
-## 1. 每个 HTTP 入口的最小矩阵
+## 1. Minimal matrix per HTTP entry point
 
-| 场景 | 何时需要 | 例子 |
+| Scenario | When needed | Example |
 | --- | --- | --- |
-| 正常路径 | 必有 | 合法 JSON + 存在的 ID → 200/201，body 含关键字段 |
-| 参数校验失败 | 有 `@Valid`/手写校验/必填参数 | 缺必填字段、类型错误（`"qty": "abc"`）、非法枚举、负数量 → 400 |
-| 资源不存在 | 路径含 `{id}`/`{sku}` | 用不存在的 ID → 404（或项目约定的错误码） |
-| 鉴权失败 | 有鉴权 | 不带 token → 401；角色不足 → 403 |
-| 状态冲突/业务失败 | 有状态机/库存/幂等 | 重复创建、库存不足、重复请求 → 409/422 |
-| Content-Type 变体 | 支持 XML/表单/multipart | 发错 Content-Type → 415 |
-| 边界值 | 数值/长度限制 | qty=0、qty=上限、超长字符串、空列表分页 |
+| Happy path | Always | Valid JSON + an existing ID → 200/201 with key fields in the body |
+| Validation failure | `@Valid` / manual validation / required parameters | Missing required field, wrong type (`"qty": "abc"`), invalid enum, negative quantity → 400 |
+| Resource not found | Path contains `{id}`/`{sku}` | Use a non-existent ID → 404 (or the project's error code) |
+| Authorization failure | Endpoint is protected | No token → 401; insufficient role → 403 |
+| State conflict / business failure | State machines, inventory, idempotency | Duplicate create, out of stock, duplicate request → 409/422 |
+| Content-Type variants | XML/form/multipart supported | Wrong Content-Type → 415 |
+| Boundary values | Numeric/length limits | qty=0, qty at max, overlong strings, empty-list pagination |
 
-同一路径的不同 method 各算一个入口。
+Different methods on the same path count as separate entry points.
 
-## 2. MQ 消费用例
+## 2. MQ consumer cases
 
-Camel 的 `from("jms:queue:orders")` 没有 HTTP 输入，用 `kind: "trigger"` 用例：
+Camel's `from("jms:queue:orders")` has no HTTP input; use a `kind: "trigger"` case:
 
 ```json
 {
@@ -35,43 +35,43 @@ Camel 的 `from("jms:queue:orders")` 没有 HTTP 输入，用 `kind: "trigger"` 
 }
 ```
 
-要求：
-- `command` 发送的消息体与真实生产者一致（字段名、类型、Content-Type）
-- `settleMs` 足够消费完成；若消费链路长（再调下游 HTTP），再加长
-- 一个消费入口至少一条正常消息 + 一条异常消息（畸形 JSON、缺字段、未知类型），后者用于验证错误处理/死信行为
-- 发送脚本放在 `parity-tests/`，与用例一起入库
+Requirements:
+- The message sent by `command` matches what the real producer sends (field names, types, Content-Type)
+- `settleMs` gives consumption enough time to finish; increase it if the consumption chain is long (e.g. it calls downstream HTTP)
+- Each consumer entry point needs at least one normal message and one malformed message (bad JSON, missing field, unknown type); the latter verifies error handling / dead-letter behavior
+- Send scripts live under `parity-tests/` and are committed with the cases
 
-MQ 消费线程没有入站 HTTP trace，相关事件会出现在 `background.json`（见 `references/tape-coverage.md`），对比时需要单独看 background。
+MQ consumer threads have no inbound HTTP trace, so their events appear in `background.json` (see `references/tape-coverage.md`); inspect background separately during comparison.
 
-## 3. 用例字段
+## 3. Case fields
 
-| 字段 | 必填 | 说明 |
+| Field | Required | Description |
 | --- | --- | --- |
-| `id` | 是 | 唯一，匹配 `^[A-Za-z0-9][A-Za-z0-9._-]*$`；自动作为 `X-Tape-Trace-Id`；命名 `<资源>-<动作>-<场景>` |
-| `kind` | 否 | `http`（默认）或 `trigger`（只执行 command，不发 HTTP） |
-| `method` | http 时 | GET/POST/PUT/DELETE/PATCH |
-| `path` | http 时 | 相对路径，如 `/api/orders`；可带 query `?page=1` |
-| `url` | 否 | 绝对 URL，覆盖 `path` |
-| `headers` | 否 | 额外请求头；http 用例自动加 `X-Tape-Trace-Id` |
-| `body` | 否 | 对象/数组 → JSON 自动加 `Content-Type: application/json`；字符串 → 原样发送 |
-| `expectStatus` | 建议 | 整数或数组。不匹配会把用例标为失败（录制仍会进行） |
-| `setup` | 否 | 请求前执行的 shell 命令数组，用于准备状态（如先建一条数据） |
-| `settleMs` | 否 | 用例执行后等待的毫秒数，用于异步消费完成 |
-| `command` | trigger 时 | 发送 MQ 消息等的 shell 命令 |
-| `traceId` | 否 | 覆盖默认 trace id（一般不用） |
-| `disabled` | 否 | `true` 时执行器跳过该用例（用于未完成的 MQ trigger 草稿）；交付前必须全部补齐并删除 |
+| `id` | Yes | Unique; matches `^[A-Za-z0-9][A-Za-z0-9._-]*$`; used automatically as `X-Tape-Trace-Id`; name as `<resource>-<action>-<scenario>` |
+| `kind` | No | `http` (default) or `trigger` (only runs the command, sends no HTTP request) |
+| `method` | For http | GET/POST/PUT/DELETE/PATCH |
+| `path` | For http | Relative path, e.g. `/api/orders`; may include a query string `?page=1` |
+| `url` | No | Absolute URL; overrides `path` |
+| `headers` | No | Extra request headers; HTTP cases automatically add `X-Tape-Trace-Id` |
+| `body` | No | Object/array → serialized as JSON with `Content-Type: application/json`; string → sent as-is |
+| `expectStatus` | Recommended | Integer or array. A mismatch marks the case failed (recording still proceeds) |
+| `setup` | No | Array of shell commands run before the request, for setting up state (e.g. creating a record first) |
+| `settleMs` | No | Milliseconds to wait after the case runs, for asynchronous consumption to finish |
+| `command` | For trigger | Shell command that sends the MQ message, etc. |
+| `traceId` | No | Overrides the default trace id (rarely needed) |
+| `disabled` | No | When `true`, the runner skips the case (used for unfinished MQ trigger drafts); everything must be completed and `disabled` removed before delivery |
 
-用例文件格式：`{"cases": [ ... ]}` 或直接数组。执行顺序即数组顺序。
+Case file format: `{"cases": [ ... ]}` or a bare array. Execution order is array order.
 
-## 4. 命名与数据
+## 4. Naming and data
 
-- `id` 示例：`orders-create-happy`、`orders-create-missing-qty`、`orders-get-not-found`、`products-get-happy`、`mq-orders-consume-malformed`
-- `id` 会出现在 `requests/*.json` 的 `traceId` 字段里，靠它把文件和用例对上，**不要中途改名**
-- 路径参数用 seed 里确定存在的值（如示例的 `SKU-001`）；固定随机/时间值，避免两次录制输入不同
-- 写操作会改变状态：按顺序执行，并在开始录制前把数据库/文件/MQ 重置到初始 seed；如果两次录制之间状态不同，输出差异无法归因于代码
-- 对响应里的动态字段（时间戳、自增 ID）不需要在用例里处理，比较阶段再归一化；但作为**输入**的字段必须是固定值
+- Example `id`s: `orders-create-happy`, `orders-create-missing-qty`, `orders-get-not-found`, `products-get-happy`, `mq-orders-consume-malformed`
+- `id` appears in the `traceId` field of `requests/*.json`, which is how files are matched to cases — **never rename it midway**
+- Use path-variable values that exist in the seed (e.g. `SKU-001` in the sample); fix random/time values so both recordings receive identical inputs
+- Write operations mutate state: execute in order and reset database/files/MQ to the initial seed before recording; if state differs between the two recordings, output differences cannot be attributed to the code
+- Dynamic fields in responses (timestamps, auto-increment IDs) need no special handling in cases — normalize them during comparison; fields used as **inputs** must be fixed values
 
-## 5. 完整示例
+## 5. Complete example
 
 ```json
 {

@@ -1,30 +1,30 @@
-# parity/ — 行为基线
+# parity/ — Behavior Baseline
 
-这份目录回答一个问题：**迁移到 MVC 之后，从外部看行为有没有变。**
+This directory answers one question: **after migrating to MVC, has external behavior changed?**
 
-- `cases.json` — 用例集（同一份，两侧都用它跑）
-- `baseline/camel.trace.json` — Camel 4.4.1 的录制结果（基线，入库）
-- `candidate/mvc.trace.json` — `samples/mvc-parity-slice` 的回放结果
-- `entrypoints.json` — 入口盘点（`scan` 产出，用于算覆盖率分母）
-- `parity-report.html` — 比对报告
+- `cases.json` — case set (the same file runs against both sides)
+- `baseline/camel.trace.json` — recorded results from Camel 4.4.1 (baseline, committed)
+- `candidate/mvc.trace.json` — replay results from `samples/mvc-parity-slice`
+- `entrypoints.json` — entrypoint inventory (`scan` output, used as the coverage denominator)
+- `parity-report.html` — comparison report
 
-## 怎么复现
+## How to Reproduce
 
 ```bash
-# 1) 起基线（干净状态）
+# 1) Start the baseline (clean state)
 cd samples/camel-omnibus && mvn -q -DskipTests package
-java -jar target/camel-omnibus-1.0.0.jar            # :8080，context-path=/api
+java -jar target/camel-omnibus-1.0.0.jar            # :8080, context-path=/api
 
-# 2) 录基线
+# 2) Record the baseline
 python3 tools/camel_parity.py record --cases parity/cases.json \
   --base http://localhost:8080/api --label "camel 4.4.1" \
   --out parity/baseline/camel.trace.json
 
-# 3) 起候选
+# 3) Start the candidate
 cd samples/mvc-parity-slice && mvn -q -DskipTests package
 java -jar target/mvc-parity-slice-1.0.0.jar         # :8081
 
-# 4) 回放 + 比对
+# 4) Replay and compare
 python3 tools/camel_parity.py record --cases parity/cases.json \
   --base http://localhost:8081/api --label "spring mvc" \
   --out parity/candidate/mvc.trace.json
@@ -34,53 +34,49 @@ python3 tools/camel_parity.py diff \
   --out parity/parity-report.html --fail-on-diff
 ```
 
-关键：**两侧都是从空库启动**。内存仓储的 ID 序列从 1000 起，
-跑第二轮就变成 1002 了 —— 必须重启服务才能复现同一份基线。
+Key point: **both sides start from an empty database**. The in-memory repository's ID sequence starts at 1000 and becomes 1002 on the second run — you must restart the service to reproduce the same baseline.
 
-## 覆盖情况
+## Coverage
 
-`scan` 结果：62 个入口，外部 10 个，其中可黑盒驱动 6 个（http 1 / jms 3 / file 2）。
+`scan` result: 62 entrypoints, 10 external, of which 6 are black-box drivable (http 1 / jms 3 / file 2).
 
-| 入口 | 类型 | 本目录是否覆盖 | 说明 |
+| Entrypoint | Type | Covered here? | Notes |
 |---|---|---|---|
-| `rest:/orders`（5 个动词） | http | ✅ 16 条用例 | 含 201/400×3/200/404×3/204 全部分支与状态演化 |
-| `jms:queue:ORDER_IN` | jms | ❌ | 需要 Artemis 客户端；建议用 `jmsTemplate.convertAndSend` 驱动后断言 `ORDER_EVENTS` 出站消息 |
-| `jms:queue:PAYMENT_DLQ` | jms | ❌ | 只做日志，无可观测输出；改断日志 |
-| `file:target/inbox` | file | ❌ | 可直接驱动：丢文件 → 等 `target/outbox` 出现 → 比对内容；本切片未做 |
-| `timer:heartbeat` / `timer:orderStats` | timer | ❌ | 依赖 60s 周期；替代手段：把周期改 1s 起一个测试 profile，或抽出 Service 直接调 |
-| `quartz:nightlySettlement` | quartz | ❌ | cron 触发；同上 |
-| `kafka:omnibus.orders` | kafka | ❌ | `autoStartup(false)`，示例工程不内置 broker；生产环境需 Testcontainers |
-| 52 个 `direct:` 子路由 | internal | ❌（非黑盒） | 由上游 REST/JMS 入口端到端间接覆盖；分支逻辑靠单测 |
+| `rest:/orders` (5 verbs) | http | ✅ 16 cases | Covers all branches and state transitions: 201/400×3/200/404×3/204 |
+| `jms:queue:ORDER_IN` | jms | ❌ | Requires an Artemis client; recommended: drive with `jmsTemplate.convertAndSend` and assert on outbound `ORDER_EVENTS` messages |
+| `jms:queue:PAYMENT_DLQ` | jms | ❌ | Logging only, no observable output; would require log assertions |
+| `file:target/inbox` | file | ❌ | Directly drivable: drop a file → wait for `target/outbox` → compare content; not done in this slice |
+| `timer:heartbeat` / `timer:orderStats` | timer | ❌ | 60s period; alternative: shorten to 1s in a test profile, or extract the Service and call it directly |
+| `quartz:nightlySettlement` | quartz | ❌ | Cron-triggered; same as above |
+| `kafka:omnibus.orders` | kafka | ❌ | `autoStartup(false)`; the sample project bundles no broker. Production needs Testcontainers |
+| 52 `direct:` sub-routes | internal | ❌ (not black-box) | Covered end-to-end indirectly via upstream REST/JMS entrypoints; branch logic is covered by unit tests |
 
-**结论要如实写**：16 条用例覆盖了 HTTP 入口的全部分支，但只占可驱动入口的 1/6。
-这个比例比「16 条全绿」有意义得多。
+**Report the conclusion honestly**: the 16 cases cover all branches of the HTTP entrypoint, but only 1/6 of drivable entrypoints. That ratio is far more meaningful than "16 cases all green".
 
-## 已知偏差（8 条登记，14 条用例命中）
+## Known Deviations (8 registered, hit by 14 cases)
 
-| 类型 | 登记字段 | 判定 | 原因 |
+| Type | Registered field | Verdict | Reason |
 |---|---|---|---|
-| Camel header 泄露 | `header:id` · `header:invalid` · `header:ordertotal` · `header:customertier` · `header:reason` · `header:status` | **接受** | Camel 把 Exchange header 全量写成 HTTP header；MVC 不暴露内部 header，属对外契约收敛。**前提：确认没有网关或下游脚本读这些头**（本项目已确认：网关只读响应体） |
-| String body 二次编码 | `body.encoding` | **接受并修正** | Camel REST 在 `bindingMode=json` 下把 String body 再序列化一次，调用方需要双重 `JSON.parse`；MVC 输出标准对象。**需通知前端改解析** |
-| 204 带 Content-Type | `header:content-type`（仅 `rest-delete-204`） | **接受** | Spring 的 `noContent()` 不带该头，语义等价 |
+| Camel header leakage | `header:id` · `header:invalid` · `header:ordertotal` · `header:customertier` · `header:reason` · `header:status` | **Accepted** | Camel writes all Exchange headers as HTTP headers; MVC does not expose internal headers, which is a tightening of the external contract. **Prerequisite: confirm no gateway or downstream script reads these headers** (confirmed for this project: the gateway reads only response bodies) |
+| String body double-encoding | `body.encoding` | **Accepted and fixed** | Under `bindingMode=json`, Camel REST serializes String bodies once more, requiring callers to `JSON.parse` twice; MVC emits a standard object. **Frontend must be notified to update parsing** |
+| 204 carries Content-Type | `header:content-type` (only `rest-delete-204`) | **Accepted** | Spring's `noContent()` omits the header; semantically equivalent |
 
-这 8 条在 `cases.json` 的 `known` 里**按字段名逐条**登记了原因，报告里显示为 `KNOWN` 而非 `DIFF`。
+These 8 entries register their reasons **by individual field name** under `known` in `cases.json`, so the report shows them as `KNOWN` rather than `DIFF`.
 
-> 早期版本会**自动**把「基线有、候选没有」的 header 判成「Camel 泄露内部 header」。
-> 已移除：`customerTier` 是内部泄露，`x-trace-id` 是对外契约，脚本区分不了，
-> 自动放行会掩盖真实的头丢失。现在必须逐个字段名表态。
-> 同样地，候选侧（MVC）trace 里自带的 `known` 会被忽略——被审查方不能自己定义什么算可接受差异。
+> Earlier versions would **automatically** classify a "present on baseline, absent on candidate" header as "Camel leaking internal headers".
+> That is removed: `customerTier` is an internal leak while `x-trace-id` is an external contract, and the script cannot tell them apart;
+> auto-accepting would hide genuine header loss. Each field must now be registered explicitly.
+> Likewise, `known` entries carried by the candidate (MVC) trace are ignored — the reviewed side cannot define what counts as an acceptable difference.
 
-## 当前结果
+## Current Results
 
 ```
-用例 16：一致 2 / 已解释 14 / 差异 0 / 单侧缺失 0
-分维度：状态码 16/16 · 响应体语义 16/16 · 响应体编码 9/16 · 响应头契约 2/16
+Cases 16: pass 2 / known 14 / diff 0 / one-sided 0
+By dimension: HTTP status 16/16 · Body semantics 16/16 · Body encoding 9/16 · Header contract 2/16
 ```
 
-- **状态码、响应体语义 100% 一致** —— 迁移没有改变业务行为。
-- 响应体编码 7 条不一致 —— 全是上面的二次编码，已登记。
-- 响应头 14 条不一致 —— 全是 header 泄露，已登记。
+- **HTTP status and body semantics are 100% in parity** — migration did not change business behavior.
+- Body encoding differs on 7 cases — all are the double-encoding described above, already registered.
+- Headers differ on 14 cases — all are header leakage, already registered.
 
-严格一致率只有 12.5%，这个数字**不应该被藏起来**：它准确反映了
-「Camel 把内部实现细节暴露成了对外契约」这件事。迁移的价值之一就是收敛它，
-但收敛必须被看见、被确认，而不是被悄悄抹平。
+Strict parity rate is only 12.5%, and that number **should not be hidden**: it accurately reflects the fact that "Camel exposed internal implementation details as external contracts". One of the values of migration is tightening that contract, but the tightening must be visible and confirmed, not quietly smoothed over.

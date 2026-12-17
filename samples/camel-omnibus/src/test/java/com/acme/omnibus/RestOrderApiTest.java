@@ -15,7 +15,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * REST 契约测试。转换后这份测试可以直接改成 MockMvc，断言不变 —— 这是「可比性」的一部分。
+ * REST contract test. After conversion this test can be switched to MockMvc with unchanged assertions — part of "comparability".
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RestOrderApiTest {

@@ -1,10 +1,10 @@
 {
  "version": 1,
- "description": "Camel → Spring Boot MVC 全量映射表，供 inventory / agent / 报告脚本使用",
+ "description": "Complete Camel → Spring Boot MVC mapping reference for inventory / agent / report scripts",
  "riskLegend": {
-  "A": "A · 可直接转",
-  "B": "B · 需人工确认",
-  "C": "C · 不建议硬转"
+  "A": "A · Straightforward conversion",
+  "B": "B · Needs manual confirmation",
+  "C": "C · Do not force it"
  },
  "counts": {
   "endpoint": 158,
@@ -21,11 +21,11 @@
     "rest"
    ],
    "spring": "@RestController + @RequestMapping(\"/orders\")",
-   "rule": "一个 rest() 配置段 → 一个 Controller；子资源用嵌套 @RequestMapping",
-   "anchor": "类名前缀不变（OrderRoute → OrderController），方法顺序 = DSL 顺序",
+   "rule": "One rest() block → one Controller; nest @RequestMapping for sub-resources",
+   "anchor": "Keep the class-name prefix (OrderRoute → OrderController); method order = DSL order",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "restConfiguration()",
@@ -33,11 +33,11 @@
     "restConfiguration"
    ],
    "spring": "server.* / spring.jackson.* / server.servlet.context-path",
-   "rule": "port→server.port；bindingMode(json)→Jackson；component(servlet|jetty|undertow|netty-http)→对应 starter；contextPath→context-path",
-   "anchor": "配置项逐条对照进迁移计划，删除项要写明去向",
+   "rule": "port→server.port; bindingMode(json)→Jackson; component(servlet|jetty|undertow|netty-http)→corresponding starter; contextPath→context-path",
+   "anchor": "Map each option into the migration plan; document the fate of removed ones",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".get()",
@@ -45,11 +45,11 @@
     "get"
    ],
    "spring": "@GetMapping",
-   "rule": "HTTP 方法、路径逐字一致，不做动词\"优化\"",
-   "anchor": "方法名 = routeId 的驼峰形式，如 order-get → getOrder",
+   "rule": "HTTP method and path must match verbatim; no verb \"improvements\"",
+   "anchor": "Method name = camelCase of routeId, e.g. order-get → getOrder",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".post()",
@@ -57,11 +57,11 @@
     "post"
    ],
    "spring": "@PostMapping",
-   "rule": "同上；注意原 DSL 默认 200，MVC 常写 201，属契约变更",
-   "anchor": "返回码必须显式声明，不给默认值",
+   "rule": "Same as above; note the original DSL defaults to 200 while MVC often uses 201 — that is a contract change",
+   "anchor": "Declare status codes explicitly; no defaults",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".put()",
@@ -69,11 +69,11 @@
     "put"
    ],
    "spring": "@PutMapping",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".delete()",
@@ -81,11 +81,11 @@
     "delete"
    ],
    "spring": "@DeleteMapping",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".patch()",
@@ -93,11 +93,11 @@
     "patch"
    ],
    "spring": "@PatchMapping",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".path(\"/{id}\")",
@@ -105,11 +105,11 @@
     "path"
    ],
    "spring": "@GetMapping(\"/{id}\") + @PathVariable(\"id\")",
-   "rule": "变量名逐字一致，含大小写",
-   "anchor": "参数名写在注解里，别依赖 -parameters 编译参数",
+   "rule": "Variable names match verbatim, including case",
+   "anchor": "Put parameter names in annotations; do not rely on the -parameters compiler flag",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".queryParam(\"status\")",
@@ -117,11 +117,11 @@
     "queryParam"
    ],
    "spring": "@RequestParam(name=\"status\", required=false)",
-   "rule": "Camel 的 queryParam 默认可选，MVC 默认必填，必须显式 required=false",
-   "anchor": "必填项还原 required=true，并在测试里覆盖缺失场景",
+   "rule": "Camel's queryParam is optional by default, MVC is required by default; must set required=false explicitly",
+   "anchor": "Restore required=true for mandatory params and cover missing-param cases in tests",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".consumes(APPLICATION_JSON_VALUE)",
@@ -129,11 +129,11 @@
     "consumes"
    ],
    "spring": "@PostMapping(consumes=...)",
-   "rule": "content-type 集合不变",
-   "anchor": "请求体解析失败的行为要对照（Camel 415 vs MVC 415）",
+   "rule": "Content-Type set unchanged",
+   "anchor": "Compare request-body parse failure behavior (Camel 415 vs MVC 415)",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".produces(APPLICATION_JSON_VALUE)",
@@ -141,11 +141,11 @@
     "produces"
    ],
    "spring": "@PostMapping(produces=...)",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".type(Order.class)",
@@ -153,47 +153,47 @@
     "type"
    ],
    "spring": "@RequestBody Order",
-   "rule": "保留原 DTO，不合并、不裁剪字段",
-   "anchor": "DTO 类名与字段名不变，保证左右对照可读",
+   "rule": "Keep the original DTO; do not merge or trim fields",
+   "anchor": "Keep DTO class and field names unchanged so left/right comparison stays readable",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".outType(Order.class)",
    "tokens": [
     "outType"
    ],
-   "spring": "方法返回类型",
-   "rule": "泛型要还原，List<Order> 不能退化成 Object",
-   "anchor": "同上",
+   "spring": "Method return type",
+   "rule": "Restore generics; List<Order> must not degrade to Object",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".responseMessage()",
    "tokens": [
     "responseMessage"
    ],
-   "spring": "@ApiResponse / 方法 Javadoc",
-   "rule": "仅文档用途，迁移时可以保留描述",
-   "anchor": "不参与运行时逻辑",
+   "spring": "@ApiResponse / method Javadoc",
+   "rule": "Documentation only; keep the description during migration",
+   "anchor": "Does not affect runtime behavior",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".bindingMode(RestBindingMode.json)",
    "tokens": [
     "bindingMode"
    ],
-   "spring": "Jackson 自动绑定",
-   "rule": "json→Jackson；xml→Jackson XML；off→手动 DTO 转换",
-   "anchor": "绑定失败的错误体要与原实现一致",
+   "spring": "Jackson auto-binding",
+   "rule": "json→Jackson; xml→Jackson XML; off→manual DTO conversion",
+   "anchor": "Error body on binding failure must match the original implementation",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": ".to(\"rest:get:/x\")",
@@ -201,23 +201,23 @@
     "rest"
    ],
    "spring": "@GetMapping",
-   "rule": "这是 rest 组件的 consumer 写法，等同 rest DSL",
-   "anchor": "同上",
+   "rule": "This is the rest component consumer form, equivalent to the rest DSL",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"servlet:/x\")",
    "tokens": [
     "servlet"
    ],
-   "spring": "@RestController 方法",
-   "rule": "Camel servlet 组件的 contextPath/mapping 迁到 server.servlet.context-path",
-   "anchor": "原 URL 前缀（如 /camel/*）要还原成 @RequestMapping 前缀，否则调用方 404",
+   "spring": "@RestController method",
+   "rule": "Migrate the Camel servlet component's contextPath/mapping to server.servlet.context-path",
+   "anchor": "Restore the original URL prefix (e.g. /camel/*) as the @RequestMapping prefix, or callers get 404",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"jetty:http://0.0.0.0:8080/x\")",
@@ -225,11 +225,11 @@
     "jetty"
    ],
    "spring": "@RestController + server.port",
-   "rule": "jetty 的线程池、maxThreads 不再需要，MVC 用 Tomcat 默认值",
-   "anchor": "端口/路径必须一致",
+   "rule": "Jetty thread pool and maxThreads are no longer needed; MVC uses Tomcat defaults",
+   "anchor": "Port/path must match",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"undertow:http://0.0.0.0:8080/x\")",
@@ -237,11 +237,11 @@
     "undertow"
    ],
    "spring": "@RestController",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"netty-http:http://0.0.0.0:8080/x\")",
@@ -249,11 +249,11 @@
     "netty-http"
    ],
    "spring": "@RestController",
-   "rule": "Camel 的 netty-http 常带自定义 codec，迁 MVC 后由 Jackson 接管",
-   "anchor": "codec 行为差异要写进审查意见",
+   "rule": "Camel's netty-http often carries a custom codec; under MVC Jackson takes over",
+   "anchor": "Document codec behavior differences in the review comments",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"netty4-http:http://...\")",
@@ -261,11 +261,11 @@
     "netty4-http"
    ],
    "spring": "@RestController",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"platform-http:/x\")",
@@ -273,35 +273,35 @@
     "platform-http"
    ],
    "spring": "@RestController",
-   "rule": "Spring Boot 下 platform-http 本就落在 DispatcherServlet，迁移风险最低",
-   "anchor": "路径原样搬",
+   "rule": "Under Spring Boot, platform-http already runs on DispatcherServlet — lowest migration risk",
+   "anchor": "Move the path as-is",
    "risk": "A",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"cxfrs:bean:...\")",
    "tokens": [
     "cxfrs"
    ],
-   "spring": "@RestController（JAX-RS 风格）",
-   "rule": "@Path/@GET 迁 @RequestMapping；JAX-RS 的 @QueryParam 迁 @RequestParam",
-   "anchor": "资源类名前缀不变",
+   "spring": "@RestController (JAX-RS style)",
+   "rule": "Migrate @Path/@GET to @RequestMapping; JAX-RS @QueryParam to @RequestParam",
+   "anchor": "Keep the resource class-name prefix",
    "risk": "B",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"coap:...\")",
    "tokens": [
     "coap"
    ],
-   "spring": "CoAP 控制器（非 MVC）",
-   "rule": "CoAP 不是 HTTP 语义，迁 MVC 会丢协议特性",
-   "anchor": "建议保留，见 C 档",
+   "spring": "CoAP controller (non-MVC)",
+   "rule": "CoAP is not HTTP semantics; migrating to MVC loses protocol features",
+   "anchor": "Recommend retaining; see category C",
    "risk": "C",
    "kind": "endpoint",
-   "category": "一、HTTP 入口"
+   "category": "1. HTTP Entry Points"
   },
   {
    "camel": "from(\"jms:queue:orders\")",
@@ -309,11 +309,11 @@
     "jms"
    ],
    "spring": "@JmsListener(destination=\"orders\")",
-   "rule": "保持在消息层，独立 Listener 类，不进 Controller；concurrentConsumers→concurrency",
-   "anchor": "类名 OrderRoute → OrderListener，方法名保留 routeId",
+   "rule": "Stay at the messaging layer with a dedicated Listener class, not a Controller; concurrentConsumers→concurrency",
+   "anchor": "Class name OrderRoute → OrderListener; keep routeId as the method name",
    "risk": "A",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"activemq:queue:orders\")",
@@ -321,11 +321,11 @@
     "activemq"
    ],
    "spring": "@JmsListener",
-   "rule": "同上；brokerURL 迁 spring.activemq.broker-url",
-   "anchor": "同上",
+   "rule": "Same as above; brokerURL migrates to spring.activemq.broker-url",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"sjms2:queue:orders\")",
@@ -333,11 +333,11 @@
     "sjms2"
    ],
    "spring": "@JmsListener",
-   "rule": "同上，JMS 1.1/2.0 差异由 starter 决定",
-   "anchor": "同上",
+   "rule": "Same as above; JMS 1.1/2.0 differences are determined by the starter",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"amqp:queue:orders\")",
@@ -345,11 +345,11 @@
     "amqp"
    ],
    "spring": "@RabbitListener(queues=\"orders\")",
-   "rule": "exchange/routingKey 语义要还原成 @RabbitListener 的 bindings",
-   "anchor": "队列声明（Durable/autoDelete）不能丢",
+   "rule": "Restore exchange/routingKey semantics as @RabbitListener bindings",
+   "anchor": "Queue declarations (Durable/autoDelete) must not be lost",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"rabbitmq:exchange?routingKey=x\")",
@@ -357,11 +357,11 @@
     "rabbitmq"
    ],
    "spring": "@RabbitListener + @QueueBinding",
-   "rule": "exchange 类型（direct/topic/fanout）必须显式声明",
-   "anchor": "同上",
+   "rule": "Declare the exchange type (direct/topic/fanout) explicitly",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"kafka:orders?groupId=g1\")",
@@ -369,23 +369,23 @@
     "kafka"
    ],
    "spring": "@KafkaListener(topics=\"orders\", groupId=\"g1\")",
-   "rule": "消费组、offset 提交方式（autoCommit→AckMode）、分区策略照抄",
-   "anchor": "并发度 concurrency 要还原，否则吞吐骤降",
+   "rule": "Copy consumer group, offset commit mode (autoCommit→AckMode), and partition strategy verbatim",
+   "anchor": "Restore concurrency or throughput drops sharply",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"pulsar:persistent://tenant/ns/topic\")",
    "tokens": [
     "pulsar"
    ],
-   "spring": "@PulsarListener（Spring for Apache Pulsar）",
-   "rule": "subscription 类型（Exclusive/Shared/Failover）必须显式",
-   "anchor": "同上",
+   "spring": "@PulsarListener (Spring for Apache Pulsar)",
+   "rule": "Subscription type (Exclusive/Shared/Failover) must be explicit",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"aws2-sqs:queue\")",
@@ -393,47 +393,47 @@
     "aws2-sqs"
    ],
    "spring": "@SqsListener",
-   "rule": "visibilityTimeout、waitTime、批量大小照抄",
-   "anchor": "消息删除策略（成功即删 vs 手动）要对齐",
+   "rule": "Copy visibilityTimeout, waitTime, and batch size verbatim",
+   "anchor": "Align message deletion policy (delete-on-success vs manual)",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"aws2-sns:topic\")",
    "tokens": [
     "aws2-sns"
    ],
-   "spring": "@SqsListener（SNS→SQS 订阅）或 HTTP endpoint",
-   "rule": "SNS 无原生 listener，通常经 SQS 或 webhook",
-   "anchor": "订阅过滤策略要还原",
+   "spring": "@SqsListener (SNS→SQS subscription) or HTTP endpoint",
+   "rule": "SNS has no native listener; usually via SQS or a webhook",
+   "anchor": "Restore subscription filter policies",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"aws2-kinesis:stream\")",
    "tokens": [
     "aws2-kinesis"
    ],
-   "spring": "KinesisMessageDrivenChannelAdapter / @Scheduled 轮询",
-   "rule": "分片迭代器类型（LATEST/TRIM_HORIZON）必须显式",
-   "anchor": "检查点语义要对齐",
+   "spring": "KinesisMessageDrivenChannelAdapter / @Scheduled polling",
+   "rule": "Shard iterator type (LATEST/TRIM_HORIZON) must be explicit",
+   "anchor": "Align checkpoint semantics",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"azure-servicebus:queue\")",
    "tokens": [
     "azure-servicebus"
    ],
-   "spring": "@ServiceBusQueueTrigger（Spring Cloud Azure）",
-   "rule": "peekLock、maxConcurrentCalls 照抄",
-   "anchor": "同上",
+   "spring": "@ServiceBusQueueTrigger (Spring Cloud Azure)",
+   "rule": "Copy peekLock and maxConcurrentCalls verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"google-pubsub:project:topic\")",
@@ -441,23 +441,23 @@
     "google-pubsub"
    ],
    "spring": "PubSubSubscriberTemplate",
-   "rule": "ack deadline、并发订阅数照抄",
-   "anchor": "同上",
+   "rule": "Copy ack deadline and concurrent subscriber count verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"mqtt:topic\")",
    "tokens": [
     "mqtt"
    ],
-   "spring": "MqttClient 回调 / Integration MqttPahoMessageDrivenChannelAdapter",
-   "rule": "QoS 等级必须一致",
-   "anchor": "QoS 0/1/2 语义差异写进审查",
+   "spring": "MqttClient callback / Integration MqttPahoMessageDrivenChannelAdapter",
+   "rule": "QoS level must match",
+   "anchor": "Document QoS 0/1/2 semantic differences in the review",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"nats:subject\")",
@@ -465,11 +465,11 @@
     "nats"
    ],
    "spring": "NATS Dispatcher",
-   "rule": "queue group 语义要还原",
-   "anchor": "同上",
+   "rule": "Restore queue group semantics",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"redis:channel\")",
@@ -477,11 +477,11 @@
     "redis"
    ],
    "spring": "RedisMessageListenerContainer",
-   "rule": "pub/sub 无持久化，迁移后仍无",
-   "anchor": "断线重连行为要确认",
+   "rule": "Pub/sub has no persistence; still none after migration",
+   "anchor": "Confirm reconnect behavior on disconnect",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"timer:foo?period=5000\")",
@@ -489,11 +489,11 @@
     "timer"
    ],
    "spring": "@Scheduled(fixedRate=5000)",
-   "rule": "period→fixedRate；delay→initialDelay；fixedRate 与 fixedDelay 语义不同，按原意选",
-   "anchor": "方法名保留 timer 名，如 sweep",
+   "rule": "period→fixedRate; delay→initialDelay; fixedRate and fixedDelay differ semantically — choose per original intent",
+   "anchor": "Keep the timer name as the method name, e.g. sweep",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"timer:foo?cron=...\")",
@@ -501,35 +501,35 @@
     "timer"
    ],
    "spring": "@Scheduled(cron=\"...\")",
-   "rule": "cron 表达式原样搬，注意 Camel 6 段 vs Spring 6 段一致",
-   "anchor": "同上",
+   "rule": "Copy the cron expression verbatim; note Camel 6-field vs Spring 6-field alignment",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"quartz:group/job?cron=...\")",
    "tokens": [
     "quartz"
    ],
-   "spring": "@Scheduled(cron=\"...\") 或 Quartz JobDetail",
-   "rule": "有状态 job、集群、misfire 策略时不要退化成 @Scheduled",
-   "anchor": "misfire 策略丢失是常见事故点",
+   "spring": "@Scheduled(cron=\"...\") or Quartz JobDetail",
+   "rule": "Do not degrade to @Scheduled when using stateful jobs, clustering, or misfire policies",
+   "anchor": "Lost misfire policies are a common incident source",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"quartz2:...\")",
    "tokens": [
     "quartz2"
    ],
-   "spring": "同上",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Same as above",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"cron:tab?schedule=...\")",
@@ -537,11 +537,11 @@
     "cron"
    ],
    "spring": "@Scheduled(cron=\"...\")",
-   "rule": "Camel cron 组件语法（tab/空格分隔）要转成 Spring 6 段",
-   "anchor": "转换后必须人工核对触发时间",
+   "rule": "Convert Camel cron syntax (tab/space separated) to Spring 6 fields",
+   "anchor": "Manually verify trigger times after conversion",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"scheduler:foo?delay=1000\")",
@@ -549,23 +549,23 @@
     "scheduler"
    ],
    "spring": "@Scheduled(fixedDelay=1000)",
-   "rule": "scheduler 是 fixedDelay 语义，不要写成 fixedRate",
-   "anchor": "同上",
+   "rule": "scheduler is fixedDelay semantics; do not write fixedRate",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "二、消息与事件入口"
+   "category": "2. Messaging and Event Entry Points"
   },
   {
    "camel": "from(\"file:inbox?move=.done\")",
    "tokens": [
     "file"
    ],
-   "spring": "@Scheduled 轮询 + Files.move",
-   "rule": "幂等（idempotentRepository）、move/预移动、readLock 必须还原；否则会重复处理或读到半截文件",
-   "anchor": "处理完移走的逻辑要显式，不能省",
+   "spring": "@Scheduled polling + Files.move",
+   "rule": "Must restore idempotency (idempotentRepository), move/pre-move, and readLock; otherwise files get processed twice or read half-written",
+   "anchor": "Make the post-processing move explicit; never omit it",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"ftp://host/dir\")",
@@ -573,11 +573,11 @@
     "ftp"
    ],
    "spring": "@Scheduled + SftpRemoteFileTemplate / Integration FTP",
-   "rule": "被动模式、二进制模式、文件名编码照抄",
-   "anchor": "同上",
+   "rule": "Copy passive mode, binary mode, and filename encoding verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"sftp://host/dir\")",
@@ -585,35 +585,35 @@
     "sftp"
    ],
    "spring": "@Scheduled + SftpRemoteFileTemplate",
-   "rule": "knownHosts、私钥认证配置迁 application.yml",
-   "anchor": "同上",
+   "rule": "Migrate knownHosts and private-key auth config to application.yml",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"ftps://host/dir\")",
    "tokens": [
     "ftps"
    ],
-   "spring": "同上",
-   "rule": "TLS 版本、证书校验不能放宽",
-   "anchor": "同上",
+   "spring": "Same as above",
+   "rule": "TLS version and certificate validation must not be relaxed",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"smb://host/share\")",
    "tokens": [
     "smb"
    ],
-   "spring": "jcifs-ng + 轮询",
-   "rule": "域认证配置照抄",
-   "anchor": "同上",
+   "spring": "jcifs-ng + polling",
+   "rule": "Copy domain authentication config verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"aws2-s3:bucket?prefix=x\")",
@@ -621,11 +621,11 @@
     "aws2-s3"
    ],
    "spring": "@Scheduled + S3Client listObjects",
-   "rule": "deleteAfterRead、moveAfterRead 语义要还原",
-   "anchor": "对象删除时机是资金类系统的常见事故点",
+   "rule": "Restore deleteAfterRead and moveAfterRead semantics",
+   "anchor": "Object deletion timing is a common incident source in financial systems",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"azure-blob:container\")",
@@ -633,11 +633,11 @@
     "azure-blob"
    ],
    "spring": "@Scheduled + BlobContainerClient",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"google-storage:bucket\")",
@@ -645,11 +645,11 @@
     "google-storage"
    ],
    "spring": "@Scheduled + Storage",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"sql:select * from t where status='NEW'\")",
@@ -657,11 +657,11 @@
     "sql"
    ],
    "spring": "@Scheduled + Repository",
-   "rule": "onConsume（消费后更新状态）、useIterator、outputType 必须还原",
-   "anchor": "onConsume 丢失会导致重复消费，属 error 级",
+   "rule": "Must restore onConsume (status update after consumption), useIterator, and outputType",
+   "anchor": "Lost onConsume causes duplicate consumption — error severity",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"jdbc:...\")",
@@ -669,11 +669,11 @@
     "jdbc"
    ],
    "spring": "@Scheduled + JdbcTemplate",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"jpa:com.x.Entity?query=...\")",
@@ -681,11 +681,11 @@
     "jpa"
    ],
    "spring": "@Scheduled + Repository",
-   "rule": "consumeDelete=false 时要显式保留不删除语义",
-   "anchor": "同上",
+   "rule": "When consumeDelete=false, explicitly preserve the no-delete semantics",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"mybatis:selectNodes\")",
@@ -693,23 +693,23 @@
     "mybatis"
    ],
    "spring": "@Scheduled + Mapper",
-   "rule": "statement id 要能在 Mapper XML 找到对应",
-   "anchor": "同上",
+   "rule": "The statement id must resolve in the Mapper XML",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"mongodb:db?collection=x\")",
    "tokens": [
     "mongodb"
    ],
-   "spring": "@Scheduled + MongoTemplate（tailable cursor 除外）",
-   "rule": "tailable/change stream 不要退化成轮询",
-   "anchor": "变更流的实时性会丢",
+   "spring": "@Scheduled + MongoTemplate (except tailable cursors)",
+   "rule": "Do not degrade tailable cursors/change streams into polling",
+   "anchor": "Change-stream real-time behavior is lost",
    "risk": "C",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": "from(\"elasticsearch:...\")",
@@ -717,47 +717,47 @@
     "elasticsearch"
    ],
    "spring": "@Scheduled + ElasticsearchClient",
-   "rule": "scroll 语义要还原",
-   "anchor": "同上",
+   "rule": "Restore scroll semantics",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "三、文件与批处理入口"
+   "category": "3. File and Batch Entry Points"
   },
   {
    "camel": ".to(\"direct:validate\")",
    "tokens": [
     "direct"
    ],
-   "spring": "同类私有方法 / 注入 Service 直接调用",
-   "rule": "direct 是同步进程内调用，语义等价于方法调用",
-   "anchor": "被调方方法名保留 direct 名，如 validateOrder",
+   "spring": "Private method in the same class / injected Service call",
+   "rule": "direct is a synchronous in-process call, semantically equivalent to a method call",
+   "anchor": "Keep the direct name as the target method name, e.g. validateOrder",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"direct:validate\")",
    "tokens": [
     "direct"
    ],
-   "spring": "Service public 方法",
-   "rule": "同上；一个 direct 端点 = 一个可被多处调用的方法",
-   "anchor": "Javadoc 标 Migrated from direct:validate",
+   "spring": "Service public method",
+   "rule": "Same as above; one direct endpoint = one method callable from multiple places",
+   "anchor": "Javadoc: Migrated from direct:validate",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": ".to(\"direct-vm:x\")",
    "tokens": [
     "direct-vm"
    ],
-   "spring": "跨 context 调用改为注入 Bean",
-   "rule": "direct-vm 跨 CamelContext，迁 MVC 后就是普通 Bean 调用",
-   "anchor": "确认两侧生命周期一致",
+   "spring": "Cross-context call becomes an injected Bean",
+   "rule": "direct-vm crosses CamelContexts; in MVC it is a plain Bean call",
+   "anchor": "Confirm lifecycle alignment on both sides",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": ".to(\"seda:x\")",
@@ -765,23 +765,23 @@
     "seda"
    ],
    "spring": "@Async + ThreadPoolTaskExecutor / ApplicationEventPublisher",
-   "rule": "seda 是异步队列：线程、队列容量、拒绝策略必须显式声明",
-   "anchor": "静默变同步是 error 级缺陷",
+   "rule": "seda is an async queue: threads, queue capacity, and rejection policy must be declared explicitly",
+   "anchor": "Silently becoming synchronous is an error-level defect",
    "risk": "B",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"seda:x?concurrentConsumers=5\")",
    "tokens": [
     "seda"
    ],
-   "spring": "@Async(\"xExecutor\") + 自定义线程池",
+   "spring": "@Async(\"xExecutor\") + custom thread pool",
    "rule": "concurrentConsumers→corePoolSize",
-   "anchor": "线程池参数不能默认",
+   "anchor": "Thread pool parameters must not rely on defaults",
    "risk": "B",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": ".to(\"vm:x\")",
@@ -789,59 +789,59 @@
     "vm"
    ],
    "spring": "@Async + Executor",
-   "rule": "同 seda",
-   "anchor": "同上",
+   "rule": "Same as seda",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"vm:x\")",
    "tokens": [
     "vm"
    ],
-   "spring": "@Async 方法",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "@Async method",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"disruptor:queue\")",
    "tokens": [
     "disruptor"
    ],
-   "spring": "@Async + LMAX Disruptor / 有界队列",
-   "rule": "ring buffer 大小、等待策略（BlockingWaitStrategy）必须显式",
-   "anchor": "丢弃策略丢失会导致背压失控",
+   "spring": "@Async + LMAX Disruptor / bounded queue",
+   "rule": "Ring buffer size and wait strategy (BlockingWaitStrategy) must be explicit",
+   "anchor": "Lost discard policies cause runaway backpressure",
    "risk": "C",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": ".to(\"disruptor:queue\")",
    "tokens": [
     "disruptor"
    ],
-   "spring": "同上",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Same as above",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"mock:result\")",
    "tokens": [
     "mock"
    ],
-   "spring": "Mockito verify / MockMvc 断言",
-   "rule": "测试专用，不进生产代码",
-   "anchor": "断言条数要与原 expectedMessageCount 一致",
+   "spring": "Mockito verify / MockMvc assertions",
+   "rule": "Test-only; keep out of production code",
+   "anchor": "Assertion counts must match the original expectedMessageCount",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"mock:result\").expectedMessageCount(1)",
@@ -849,59 +849,59 @@
     "expectedMessageCount"
    ],
    "spring": "MockMvc + jsonPath",
-   "rule": "原断言逐条翻译，不要合并",
-   "anchor": "断言数量一致",
+   "rule": "Translate each original assertion individually; do not merge",
+   "anchor": "Keep assertion counts identical",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"dataset:...\")",
    "tokens": [
     "dataset"
    ],
-   "spring": "@ParameterizedTest + 数据源",
-   "rule": "测试专用",
-   "anchor": "同上",
+   "spring": "@ParameterizedTest + data source",
+   "rule": "Test-only",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"browse:...\")",
    "tokens": [
     "browse"
    ],
-   "spring": "删除（调试用）",
-   "rule": "生产代码里的 browse 是调试残留",
-   "anchor": "删除要在报告里标注\"有意删除\"",
+   "spring": "Delete (debugging aid)",
+   "rule": "browse in production code is leftover debugging",
+   "anchor": "Mark as \"intentionally removed\" in the report",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"controlbus:...\")",
    "tokens": [
     "controlbus"
    ],
-   "spring": "Actuator 端点",
-   "rule": "start/stop route → /actuator 或 @ConditionalOnProperty",
-   "anchor": "运行时控制语义要保留",
+   "spring": "Actuator endpoints",
+   "rule": "start/stop route → /actuator or @ConditionalOnProperty",
+   "anchor": "Preserve runtime control semantics",
    "risk": "B",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": "from(\"ref:...\")",
    "tokens": [
     "ref"
    ],
-   "spring": "注入 Bean",
-   "rule": "ref 指向容器内 Bean，直接 @Autowired",
-   "anchor": "Bean 名要能对应上",
+   "spring": "Inject Bean",
+   "rule": "ref points to a container Bean; use @Autowired directly",
+   "anchor": "Bean names must line up",
    "risk": "A",
    "kind": "endpoint",
-   "category": "四、进程内通道"
+   "category": "4. In-Process Channels"
   },
   {
    "camel": ".to(\"http://host/path\")",
@@ -909,23 +909,23 @@
     "http"
    ],
    "spring": "RestClient / RestClient.Builder",
-   "rule": "超时、重试、连接池必须显式配置；Camel http 默认无超时",
-   "anchor": "超时缺失会导致线程耗尽，属 error 级",
+   "rule": "Configure timeout, retry, and connection pool explicitly; Camel http has no default timeout",
+   "anchor": "Missing timeouts exhaust threads — error severity",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"https://host/path\")",
    "tokens": [
     "https"
    ],
-   "spring": "RestClient + TLS 配置",
-   "rule": "证书校验不能放宽，信任库配置迁 application.yml",
-   "anchor": "同上",
+   "spring": "RestClient + TLS config",
+   "rule": "Do not relax certificate validation; migrate truststore config to application.yml",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"http4://host/path\")",
@@ -933,23 +933,23 @@
     "http4"
    ],
    "spring": "RestClient",
-   "rule": "同上；bridgeEndpoint 语义消失，注意 URL 重写差异",
-   "anchor": "同上",
+   "rule": "Same as above; bridgeEndpoint semantics disappear — watch for URL rewriting differences",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".toD(\"http://host/${header.id}\")",
    "tokens": [
     "toD"
    ],
-   "spring": "RestClient + URI 模板",
-   "rule": "动态 URL → UriComponentsBuilder，注意编码差异",
-   "anchor": "路径变量编码行为要核对",
+   "spring": "RestClient + URI template",
+   "rule": "Dynamic URLs → UriComponentsBuilder; watch encoding differences",
+   "anchor": "Verify path-variable encoding behavior",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"https://host/x?bridgeEndpoint=true\")",
@@ -957,59 +957,59 @@
     "https"
    ],
    "spring": "RestClient",
-   "rule": "bridgeEndpoint 是 Camel 特有，MVC 无对应，易造成 URL 双斜杠",
-   "anchor": "迁移后 URL 拼接要单测",
+   "rule": "bridgeEndpoint is Camel-specific with no MVC equivalent; often causes double slashes in URLs",
+   "anchor": "Unit-test URL assembly after migration",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"bean:orderService?method=create\")",
    "tokens": [
     "bean"
    ],
-   "spring": "注入后直接调用",
-   "rule": "method 名保持，参数按类型匹配",
-   "anchor": "保留原方法名，便于 grep 对照",
+   "spring": "Direct call after injection",
+   "rule": "Keep the method name; match arguments by type",
+   "anchor": "Keep original method names so grep comparison works",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".process(new OrderProcessor())",
    "tokens": [
     "process"
    ],
-   "spring": "@Service 方法",
-   "rule": "无状态 Processor → Service 方法；有成员变量 → 独立 Bean，状态改显式参数",
-   "anchor": "Exchange 不许传进 Service",
+   "spring": "@Service method",
+   "rule": "Stateless Processor → Service method; with member state → standalone Bean with explicit state parameters",
+   "anchor": "Never pass Exchange into a Service",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".process(exchange -> {...})",
    "tokens": [
     "process"
    ],
-   "spring": "Service 私有方法",
-   "rule": "lambda 内对 Exchange 的读写要拆成入参/返回值",
-   "anchor": "拆解后方法体顺序 = 原 lambda 语句顺序",
+   "spring": "Private Service method",
+   "rule": "Split Exchange reads/writes in the lambda into parameters/return values",
+   "anchor": "Preserve statement order from the original lambda",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"class:com.x.Foo?method=bar\")",
    "tokens": [
     "class"
    ],
-   "spring": "new Foo().bar() / 注入",
-   "rule": "class 端点绕过容器，迁 MVC 后应改为 Bean",
-   "anchor": "确认原类是否依赖注入",
+   "spring": "new Foo().bar() / injection",
+   "rule": "The class endpoint bypasses the container; convert to a Bean in MVC",
+   "anchor": "Check whether the original class relies on injection",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"ref:foo\")",
@@ -1017,23 +1017,23 @@
     "ref"
    ],
    "spring": "@Autowired Foo",
-   "rule": "同上",
-   "anchor": "Bean 名对应",
+   "rule": "Same as above",
+   "anchor": "Match Bean names",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"language:simple:...\")",
    "tokens": [
     "language"
    ],
-   "spring": "表达式求值（见表达式章节）",
-   "rule": "建议直接把表达式翻译成 Java",
-   "anchor": "复杂表达式见 C 档",
+   "spring": "Expression evaluation (see the expression section)",
+   "rule": "Prefer translating the expression directly into Java",
+   "anchor": "Complex expressions fall under category C",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"dataformat:json:unmarshal\")",
@@ -1041,11 +1041,11 @@
     "dataformat"
    ],
    "spring": "ObjectMapper.readValue",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"jms:queue:audit\")",
@@ -1053,11 +1053,11 @@
     "jms"
    ],
    "spring": "JmsTemplate.convertAndSend(\"audit\", payload)",
-   "rule": "持久化模式（persistent）、优先级、TTL 照抄",
-   "anchor": "默认持久化不能悄悄变非持久",
+   "rule": "Copy persistence mode (persistent), priority, and TTL verbatim",
+   "anchor": "Do not silently turn persistent delivery into non-persistent",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"activemq:queue:audit\")",
@@ -1065,11 +1065,11 @@
     "activemq"
    ],
    "spring": "JmsTemplate",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"kafka:topic?acks=all\")",
@@ -1077,11 +1077,11 @@
     "kafka"
    ],
    "spring": "KafkaTemplate.send",
-   "rule": "acks、key、分区器、事务照抄",
-   "anchor": "acks=all→默认值差异要显式",
+   "rule": "Copy acks, key, partitioner, and transactions verbatim",
+   "anchor": "Make the acks=all vs default difference explicit",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"rabbitmq:exchange?routingKey=k\")",
@@ -1089,11 +1089,11 @@
     "rabbitmq"
    ],
    "spring": "RabbitTemplate.convertAndSend",
-   "rule": "mandatory、confirm 模式照抄",
-   "anchor": "同上",
+   "rule": "Copy mandatory and confirm mode verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"aws2-s3:bucket?key=x\")",
@@ -1101,11 +1101,11 @@
     "aws2-s3"
    ],
    "spring": "S3Client.putObject",
-   "rule": "content-type、加密、存储类照抄",
-   "anchor": "同上",
+   "rule": "Copy content-type, encryption, and storage class verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"aws2-sqs:queue\")",
@@ -1113,11 +1113,11 @@
     "aws2-sqs"
    ],
    "spring": "SqsClient.sendMessage",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"redis:key\")",
@@ -1125,11 +1125,11 @@
     "redis"
    ],
    "spring": "RedisTemplate",
-   "rule": "序列化器必须显式（StringRedisSerializer vs JDK）",
-   "anchor": "序列化不一致会导致读不出来",
+   "rule": "Specify the serializer explicitly (StringRedisSerializer vs JDK)",
+   "anchor": "Serializer mismatch makes data unreadable",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"mongodb:db?collection=x\")",
@@ -1137,11 +1137,11 @@
     "mongodb"
    ],
    "spring": "MongoTemplate.save",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"jdbc:insert...\")",
@@ -1149,11 +1149,11 @@
     "jdbc"
    ],
    "spring": "JdbcTemplate.update",
-   "rule": "SQL 原样搬，参数绑定顺序一致",
-   "anchor": "SQL 文本保持可 grep",
+   "rule": "Copy the SQL verbatim; keep parameter binding order",
+   "anchor": "Keep SQL text greppable",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"sql:insert...\")",
@@ -1161,11 +1161,11 @@
     "sql"
    ],
    "spring": "JdbcTemplate.update",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"file:outbox\")",
@@ -1173,11 +1173,11 @@
     "file"
    ],
    "spring": "Files.write / FileChannel",
-   "rule": "字符集、换行、临时文件+rename 原子性",
-   "anchor": "半截文件问题",
+   "rule": "Charset, line endings, temp-file + rename atomicity",
+   "anchor": "Partial-file problems",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"ftp://host/dir\")",
@@ -1185,11 +1185,11 @@
     "ftp"
    ],
    "spring": "SftpRemoteFileTemplate.put",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"mail:smtp://host\")",
@@ -1197,11 +1197,11 @@
     "mail"
    ],
    "spring": "JavaMailSender.send",
-   "rule": "主题/正文编码、附件 MIME 类型照抄",
-   "anchor": "同上",
+   "rule": "Copy subject/body encoding and attachment MIME types verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"smtp://host\")",
@@ -1209,11 +1209,11 @@
     "smtp"
    ],
    "spring": "JavaMailSender",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"log:foo?level=INFO\")",
@@ -1221,11 +1221,11 @@
     "log"
    ],
    "spring": "log.info(...)",
-   "rule": "保留原消息措辞与关键字段，level 映射到对应日志级别",
-   "anchor": "日志文本保持可比，便于线上对照",
+   "rule": "Keep the original message wording and key fields; map level to the matching log level",
+   "anchor": "Keep log text comparable for production cross-checking",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"exec:cmd\")",
@@ -1233,11 +1233,11 @@
     "exec"
    ],
    "spring": "ProcessBuilder",
-   "rule": "工作目录、环境变量、超时照抄",
-   "anchor": "无超时会导致线程挂死",
+   "rule": "Copy working directory, environment variables, and timeout verbatim",
+   "anchor": "No timeout hangs threads forever",
    "risk": "C",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"caffeine:cache\")",
@@ -1245,11 +1245,11 @@
     "caffeine"
    ],
    "spring": "@Cacheable / Caffeine Cache",
-   "rule": "key 生成规则要一致",
-   "anchor": "同上",
+   "rule": "Key generation rules must match",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"micrometer:counter:x\")",
@@ -1257,11 +1257,11 @@
     "micrometer"
    ],
    "spring": "MeterRegistry.counter(\"x\").increment()",
-   "rule": "指标名、标签照抄，否则看板断档",
-   "anchor": "指标名是外部契约，不能改",
+   "rule": "Copy metric names and tags verbatim or dashboards break",
+   "anchor": "Metric names are external contracts; never change them",
    "risk": "A",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": ".to(\"spring-redis:...\")",
@@ -1269,119 +1269,119 @@
     "spring-redis"
    ],
    "spring": "RedisTemplate",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "五、调用外部系统的出站端点"
+   "category": "5. Outbound Endpoints to External Systems"
   },
   {
    "camel": "from(\"cxf:bean:orderService\")",
    "tokens": [
     "cxf"
    ],
-   "spring": "JAX-WS 客户端（cxf-spring-boot-starter-jaxws）",
-   "rule": "SOAP 不是 MVC 语义；consumer 侧建议保留，producer 侧换 WebServiceTemplate",
-   "anchor": "保留原 WSDL 契约",
+   "spring": "JAX-WS client (cxf-spring-boot-starter-jaxws)",
+   "rule": "SOAP is not MVC semantics; keep on the consumer side, switch producers to WebServiceTemplate",
+   "anchor": "Keep the original WSDL contract",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"spring-ws:...\")",
    "tokens": [
     "spring-ws"
    ],
-   "spring": "@Endpoint + @PayloadRoot（Spring Web Services）",
-   "rule": "SOAP 端点用 Spring WS 注解，不要混进 @RestController",
-   "anchor": "XML 契约（XSD）不变",
+   "spring": "@Endpoint + @PayloadRoot (Spring Web Services)",
+   "rule": "Use Spring WS annotations for SOAP endpoints; do not mix into @RestController",
+   "anchor": "Keep the XML contract (XSD) unchanged",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"grpc:...\")",
    "tokens": [
     "grpc"
    ],
-   "spring": "gRPC Service（grpc-spring-boot-starter）",
-   "rule": "HTTP/2 + protobuf，与 MVC 协议不同",
-   "anchor": "proto 文件不动",
+   "spring": "gRPC Service (grpc-spring-boot-starter)",
+   "rule": "HTTP/2 + protobuf; a different protocol from MVC",
+   "anchor": "Do not touch .proto files",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"thrift:...\")",
    "tokens": [
     "thrift"
    ],
-   "spring": "TServlet / Thrift 处理器",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "TServlet / Thrift processor",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"netty:tcp://...\")",
    "tokens": [
     "netty"
    ],
-   "spring": "TCP 服务器（Netty / Spring Integration）",
-   "rule": "裸 TCP 不是 HTTP，MVC 接不了",
-   "anchor": "同上",
+   "spring": "TCP server (Netty / Spring Integration)",
+   "rule": "Raw TCP is not HTTP; MVC cannot host it",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"netty4:tcp://...\")",
    "tokens": [
     "netty4"
    ],
-   "spring": "同上",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Same as above",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"mina:tcp://...\")",
    "tokens": [
     "mina"
    ],
-   "spring": "同上",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Same as above",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"mllp:...\")",
    "tokens": [
     "mllp"
    ],
-   "spring": "HL7 MLLP 服务器",
-   "rule": "医疗协议，建议保留",
-   "anchor": "同上",
+   "spring": "HL7 MLLP server",
+   "rule": "Healthcare protocol; recommend retaining",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"fhir:...\")",
    "tokens": [
     "fhir"
    ],
-   "spring": "HAPI FHIR 服务器",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "HAPI FHIR server",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"websocket:...\")",
@@ -1389,11 +1389,11 @@
     "websocket"
    ],
    "spring": "@ServerEndpoint / WebSocketHandler",
-   "rule": "WS 不是 MVC，但可与 MVC 共存",
-   "anchor": "路径与原一致",
+   "rule": "WS is not MVC but can coexist with it",
+   "anchor": "Keep paths identical",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"stomp:...\")",
@@ -1401,59 +1401,59 @@
     "stomp"
    ],
    "spring": "STOMP over WebSocket",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"jira:...\")",
    "tokens": [
     "jira"
    ],
-   "spring": "@Scheduled + Jira REST Client，或 @RestController 接 webhook",
-   "rule": "轮询 vs webhook 二选一，与原实现一致",
-   "anchor": "触发方式不能变",
+   "spring": "@Scheduled + Jira REST Client, or @RestController webhook",
+   "rule": "Choose polling vs webhook to match the original implementation",
+   "anchor": "Trigger mode must not change",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"github:...\")",
    "tokens": [
     "github"
    ],
-   "spring": "@RestController（webhook）+ 签名校验",
-   "rule": "webhook 必须验签，不能裸奔",
-   "anchor": "验签属安全边界，缺失是 error",
+   "spring": "@RestController (webhook) + signature verification",
+   "rule": "Webhooks must verify signatures; never leave them open",
+   "anchor": "Signature verification is a security boundary; missing is an error",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"slack:...\")",
    "tokens": [
     "slack"
    ],
-   "spring": "@RestController（Events API）+ 签名校验",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "@RestController (Events API) + signature verification",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"telegram:...\")",
    "tokens": [
     "telegram"
    ],
-   "spring": "@Scheduled 长轮询 / @RestController（webhook）",
-   "rule": "token 走配置，不进代码",
-   "anchor": "同上",
+   "spring": "@Scheduled long polling / @RestController (webhook)",
+   "rule": "Token comes from configuration; never in code",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"salesforce:...\")",
@@ -1461,11 +1461,11 @@
     "salesforce"
    ],
    "spring": "@Scheduled + Salesforce REST Client",
-   "rule": "认证用 OAuth2，凭据外置",
-   "anchor": "同上",
+   "rule": "Use OAuth2; keep credentials external",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"google-mail:...\")",
@@ -1473,11 +1473,11 @@
     "google-mail"
    ],
    "spring": "@Scheduled + Gmail API",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"google-calendar:...\")",
@@ -1485,11 +1485,11 @@
     "google-calendar"
    ],
    "spring": "@Scheduled + Calendar API",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"google-drive:...\")",
@@ -1497,35 +1497,35 @@
     "google-drive"
    ],
    "spring": "@Scheduled + Drive API",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"aws2-ddb:...\")",
    "tokens": [
     "aws2-ddb"
    ],
-   "spring": "DynamoDB Streams（Kinesis Adapter）",
-   "rule": "流式语义不能退化成轮询",
-   "anchor": "同上",
+   "spring": "DynamoDB Streams (Kinesis Adapter)",
+   "rule": "Streaming semantics must not degrade into polling",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"aws2-lambda:...\")",
    "tokens": [
     "aws2-lambda"
    ],
-   "spring": "Lambda Handler / @Scheduled 调用",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Lambda Handler / @Scheduled invocation",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"aws2-kinesis:...\")",
@@ -1533,11 +1533,11 @@
     "aws2-kinesis"
    ],
    "spring": "KinesisMessageDrivenChannelAdapter",
-   "rule": "迭代器位置语义",
-   "anchor": "同上",
+   "rule": "Iterator position semantics",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"kubernetes:...\")",
@@ -1545,11 +1545,11 @@
     "kubernetes"
    ],
    "spring": "Fabric8 Kubernetes Client + @Scheduled",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"consul:...\")",
@@ -1557,11 +1557,11 @@
     "consul"
    ],
    "spring": "Spring Cloud Consul",
-   "rule": "服务发现/配置中心交给 Spring Cloud",
-   "anchor": "同上",
+   "rule": "Service discovery/config center moves to Spring Cloud",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"eureka:...\")",
@@ -1569,11 +1569,11 @@
     "eureka"
    ],
    "spring": "Spring Cloud Netflix Eureka",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"zookeeper:...\")",
@@ -1581,11 +1581,11 @@
     "zookeeper"
    ],
    "spring": "Curator + @Scheduled",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"ssh:...\")",
@@ -1593,11 +1593,11 @@
     "ssh"
    ],
    "spring": "JSch / Apache MINA SSHD + @Scheduled",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"jmx:...\")",
@@ -1605,11 +1605,11 @@
     "jmx"
    ],
    "spring": "JMX MBean / Actuator",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"snmp:...\")",
@@ -1617,11 +1617,11 @@
     "snmp"
    ],
    "spring": "SNMP4J + @Scheduled",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"sip:...\")",
@@ -1629,23 +1629,23 @@
     "sip"
    ],
    "spring": "SIP Servlet",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"smpp:...\")",
    "tokens": [
     "smpp"
    ],
-   "spring": "SMPP 客户端库",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "SMPP client library",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"xmpp:...\")",
@@ -1653,11 +1653,11 @@
     "xmpp"
    ],
    "spring": "Smack",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"weather:...\")",
@@ -1665,11 +1665,11 @@
     "weather"
    ],
    "spring": "RestClient",
-   "rule": "纯 HTTP 查询，直接换 RestClient",
-   "anchor": "同上",
+   "rule": "Pure HTTP query; switch directly to RestClient",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"geocoder:...\")",
@@ -1677,11 +1677,11 @@
     "geocoder"
    ],
    "spring": "RestClient",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"dns:...\")",
@@ -1689,11 +1689,11 @@
     "dns"
    ],
    "spring": "InetAddress / dnsjava",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"solr:...\")",
@@ -1701,23 +1701,23 @@
     "solr"
    ],
    "spring": "SolrJ + @Scheduled",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"couchdb:...\")",
    "tokens": [
     "couchdb"
    ],
-   "spring": "CouchDB 客户端",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "CouchDB client",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"cassandra:...\")",
@@ -1725,11 +1725,11 @@
     "cassandra"
    ],
    "spring": "Cassandra Driver + @Scheduled",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"neo4j:...\")",
@@ -1737,11 +1737,11 @@
     "neo4j"
    ],
    "spring": "Neo4j Driver",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"influxdb:...\")",
@@ -1749,11 +1749,11 @@
     "influxdb"
    ],
    "spring": "InfluxDB Client",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"clickhouse:...\")",
@@ -1761,11 +1761,11 @@
     "clickhouse"
    ],
    "spring": "ClickHouse JDBC",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"hashicorp-vault:...\")",
@@ -1773,11 +1773,11 @@
     "hashicorp-vault"
    ],
    "spring": "Spring Vault",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"etcd3:...\")",
@@ -1785,11 +1785,11 @@
     "etcd3"
    ],
    "spring": "Jetcd",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"hbase:...\")",
@@ -1797,11 +1797,11 @@
     "hbase"
    ],
    "spring": "HBase Client",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"jt400:...\")",
@@ -1809,11 +1809,11 @@
     "jt400"
    ],
    "spring": "JTOpen + @Scheduled",
-   "rule": "AS/400，建议保留",
-   "anchor": "同上",
+   "rule": "AS/400; recommend retaining",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"sap:...\")",
@@ -1821,11 +1821,11 @@
     "sap"
    ],
    "spring": "SAP JCo + @Scheduled",
-   "rule": "SAP RFC，建议保留",
-   "anchor": "同上",
+   "rule": "SAP RFC; recommend retaining",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"quickfix:...\")",
@@ -1833,47 +1833,47 @@
     "quickfix"
    ],
    "spring": "QuickFIX/J Application",
-   "rule": "FIX 协议，建议保留",
-   "anchor": "同上",
+   "rule": "FIX protocol; recommend retaining",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"opcua:...\")",
    "tokens": [
     "opcua"
    ],
-   "spring": "OPC UA 栈",
-   "rule": "工业协议，建议保留",
-   "anchor": "同上",
+   "spring": "OPC UA stack",
+   "rule": "Industrial protocol; recommend retaining",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"modbus:...\")",
    "tokens": [
     "modbus"
    ],
-   "spring": "Modbus 库",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Modbus library",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"iec60870:...\")",
    "tokens": [
     "iec60870"
    ],
-   "spring": "IEC 60870 库",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "IEC 60870 library",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"ldap:...\")",
@@ -1881,11 +1881,11 @@
     "ldap"
    ],
    "spring": "Spring LDAP",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"elasticsearch-rest:...\")",
@@ -1893,11 +1893,11 @@
     "elasticsearch-rest"
    ],
    "spring": "ElasticsearchClient",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": "from(\"airtable:...\")",
@@ -1905,11 +1905,11 @@
     "airtable"
    ],
    "spring": "RestClient",
-   "rule": "SaaS 表格，直接换 RestClient",
-   "anchor": "同上",
+   "rule": "SaaS spreadsheet; switch directly to RestClient",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "endpoint",
-   "category": "六、协议与 SaaS 接入（长尾 component）"
+   "category": "6. Protocol and SaaS Integrations (Long-Tail Components)"
   },
   {
    "camel": ".choice()",
@@ -1917,23 +1917,23 @@
     "choice"
    ],
    "spring": "if / else if / switch",
-   "rule": "分支顺序、条件表达式逐条对应，不合并条件、不调整顺序",
-   "anchor": "一个 when 一个 if 分支，顺序即 DSL 顺序",
+   "rule": "Branch order and conditions map one-to-one; do not merge conditions or reorder",
+   "anchor": "One when → one if branch; order = DSL order",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".when(simple(\"${header.type} == 'A'\"))",
    "tokens": [
     "when"
    ],
-   "spring": "if (条件)",
-   "rule": "simple/xpath 表达式要能直译成 Java 布尔表达式",
-   "anchor": "条件文本写进注释，便于对照",
+   "spring": "if (condition)",
+   "rule": "simple/xpath expressions must translate directly into Java boolean expressions",
+   "anchor": "Put the original condition text in a comment for comparison",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".when(header(\"x\").isEqualTo(1))",
@@ -1941,11 +1941,11 @@
     "when"
    ],
    "spring": "if (\"1\".equals(...))",
-   "rule": "Header 值是 String，\"1\" 与 1 的比较要显式转换",
-   "anchor": "类型转换差异要写进审查",
+   "rule": "Header values are Strings; comparisons like \"1\" vs 1 need explicit conversion",
+   "anchor": "Document type-conversion differences in the review",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".otherwise()",
@@ -1953,11 +1953,11 @@
     "otherwise"
    ],
    "spring": "else",
-   "rule": "Camel 的 otherwise 覆盖其余全部情况，MVC 要保证没有遗漏分支",
-   "anchor": "最后一个 else 必须存在",
+   "rule": "Camel's otherwise covers all remaining cases; MVC must guarantee no branch is missed",
+   "anchor": "The final else must exist",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".end()",
@@ -1965,23 +1965,23 @@
     "end"
    ],
    "spring": "}",
-   "rule": "DSL 块结束，只影响缩进",
-   "anchor": "无",
+   "rule": "Ends a DSL block; only affects indentation",
+   "anchor": "None",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".filter(simple(\"${body} != null\"))",
    "tokens": [
     "filter"
    ],
-   "spring": "if (...) { ... } 或提前 return",
-   "rule": "被过滤时的行为要与原逻辑一致（通常是静默丢弃）",
-   "anchor": "过滤条件写注释",
+   "spring": "if (...) { ... } or early return",
+   "rule": "Behavior when filtered out must match the original (usually silent drop)",
+   "anchor": "Put the filter condition in a comment",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".split(body())",
@@ -1989,167 +1989,167 @@
     "split"
    ],
    "spring": "for / Stream.flatMap",
-   "rule": "并行度、streaming、聚合策略必须显式",
-   "anchor": "split 后每条消息的异常处理语义不能变",
+   "rule": "Parallelism, streaming, and aggregation strategy must be explicit",
+   "anchor": "Per-message exception handling semantics must not change after split",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".split(body()).parallelProcessing()",
    "tokens": [
     "parallelProcessing"
    ],
-   "spring": "parallelStream() 或显式 Executor",
-   "rule": "Camel 默认线程池 10，commonPool 是 CPU-1；单条异常会中断整个批次",
-   "anchor": "并发度与异常隔离必须显式，属 error 高发点",
+   "spring": "parallelStream() or explicit Executor",
+   "rule": "Camel's default pool is 10; commonPool is CPU-1; one failure aborts the whole batch",
+   "anchor": "Concurrency and failure isolation must be explicit — a high-frequency error source",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".split(body()).streaming()",
    "tokens": [
     "streaming"
    ],
-   "spring": "Stream / Iterator 惰性遍历",
-   "rule": "streaming 降低内存，但聚合前不能排序",
-   "anchor": "大集合要注意 OOM",
+   "spring": "Stream / Iterator lazy traversal",
+   "rule": "streaming reduces memory, but no sorting before aggregation",
+   "anchor": "Watch for OOM on large collections",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".aggregate(header(\"id\"), new MyAggregationStrategy())",
    "tokens": [
     "aggregate"
    ],
-   "spring": "Collectors.groupingBy / 有状态 Service",
-   "rule": "完成条件（completionSize/Timeout/Predicate）、并发、超时必须显式",
-   "anchor": "聚合超时丢失会导致请求永久挂起",
+   "spring": "Collectors.groupingBy / stateful Service",
+   "rule": "Completion conditions (completionSize/Timeout/Predicate), concurrency, and timeout must be explicit",
+   "anchor": "Lost aggregation timeouts leave requests hanging forever",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".aggregationStrategy(...)",
    "tokens": [
     "aggregationStrategy"
    ],
-   "spring": "BinaryOperator 合并函数",
-   "rule": "合并顺序（先到先合并）要与原策略一致",
-   "anchor": "同上",
+   "spring": "BinaryOperator merge function",
+   "rule": "Merge order (first-arrived first-merged) must match the original strategy",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".completionSize(10)",
    "tokens": [
     "completionSize"
    ],
-   "spring": "分批 10 条",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Batch of 10",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".completionTimeout(2000)",
    "tokens": [
     "completionTimeout"
    ],
-   "spring": "定时 flush / 超时兜底",
-   "rule": "超时后未满批次如何处理（丢弃 / 落库 / 补发）必须显式",
-   "anchor": "超时批次静默丢失是常见事故",
+   "spring": "Timed flush / timeout fallback",
+   "rule": "Must specify what happens to incomplete batches (drop / persist / resend)",
+   "anchor": "Silently dropped timeout batches are a common incident",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".multicast()",
    "tokens": [
     "multicast"
    ],
-   "spring": "遍历 handler 列表（串行/并行）",
-   "rule": "parallelProcessing 与 stopOnException 必须还原",
-   "anchor": "同上",
+   "spring": "Iterate handler list (serial/parallel)",
+   "rule": "parallelProcessing and stopOnException must be restored",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".recipientList(header(\"targets\"))",
    "tokens": [
     "recipientList"
    ],
-   "spring": "Map<String, Handler> 策略分发",
-   "rule": "动态 endpoint 名 → 策略 key，未知 key 的兜底行为要保留",
-   "anchor": "同上",
+   "spring": "Map<String, Handler> strategy dispatch",
+   "rule": "Dynamic endpoint name → strategy key; preserve unknown-key fallback behavior",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".routingSlip(header(\"slip\"))",
    "tokens": [
     "routingSlip"
    ],
-   "spring": "责任链 / 递归分派",
-   "rule": "slip 中途失败时的已完成步骤不回滚，语义要保持",
-   "anchor": "同上",
+   "spring": "Chain of responsibility / recursive dispatch",
+   "rule": "Completed steps do not roll back when a later slip step fails; preserve that semantics",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".dynamicRouter(bean(...))",
    "tokens": [
     "dynamicRouter"
    ],
-   "spring": "递归路由表",
-   "rule": "Camel 用返回值决定下一跳，MVC 里要显式循环",
-   "anchor": "同上",
+   "spring": "Recursive routing table",
+   "rule": "Camel uses the return value to pick the next hop; model it as an explicit loop in MVC",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".loadBalance().roundRobin()",
    "tokens": [
     "loadBalance"
    ],
-   "spring": "AtomicInteger 轮询 / Spring 的 @LoadBalanced",
-   "rule": "算法（roundRobin/random/sticky/failover/weighted）必须一致",
-   "anchor": "sticky 依赖 exchange 状态，MVC 需自行维护",
+   "spring": "AtomicInteger round-robin / Spring's @LoadBalanced",
+   "rule": "Algorithm (roundRobin/random/sticky/failover/weighted) must match",
+   "anchor": "sticky depends on exchange state; MVC must maintain its own",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".loadBalance().roundRobin().to(a, b)",
    "tokens": [
     "roundRobin"
    ],
-   "spring": "AtomicInteger 取模轮询",
-   "rule": "计数器要线程安全，起点与重置策略一致",
-   "anchor": "并发下用普通 int 会丢轮询",
+   "spring": "AtomicInteger modulo round-robin",
+   "rule": "Counter must be thread-safe; start point and reset policy must match",
+   "anchor": "Plain int loses turns under concurrency",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".recipientList(...).ignoreInvalidEndpoints()",
    "tokens": [
     "ignoreInvalidEndpoints"
    ],
-   "spring": "未匹配目标忽略并告警",
-   "rule": "原语义是「忽略」还是「失败」必须确认，不能默默改成抛异常",
-   "anchor": "改成失败会造成可用性下降",
+   "spring": "Ignore unknown targets and warn",
+   "rule": "Confirm whether the original semantics is \"ignore\" or \"fail\"; do not silently turn it into an exception",
+   "anchor": "Changing it to fail reduces availability",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".throttle(100)",
@@ -2157,35 +2157,35 @@
     "throttle"
    ],
    "spring": "Resilience4j RateLimiter / Bucket4j",
-   "rule": "时间窗口、并发上限、拒绝策略照抄",
-   "anchor": "被限流时的返回要一致",
+   "rule": "Copy time window, concurrency limit, and rejection policy verbatim",
+   "anchor": "Response when throttled must match",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".throttle(5).timePeriodMillis(1000)",
    "tokens": [
     "timePeriodMillis"
    ],
-   "spring": "RateLimiter 的刷新周期",
-   "rule": "Camel 默认按固定周期补充许可，与令牌桶的平滑补充不同",
-   "anchor": "突发流量表现会不同",
+   "spring": "RateLimiter refresh period",
+   "rule": "Camel refills permits on a fixed period, unlike the smooth refill of a token bucket",
+   "anchor": "Burst behavior differs",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".delay(1000)",
    "tokens": [
     "delay"
    ],
-   "spring": "ScheduledExecutorService / Thread.sleep（禁止）",
-   "rule": "阻塞 Web 线程是事故，必须异步延迟",
-   "anchor": "禁止在 Controller 里 sleep",
+   "spring": "ScheduledExecutorService / Thread.sleep (forbidden)",
+   "rule": "Blocking a web thread is an incident; delay must be asynchronous",
+   "anchor": "Never sleep inside a Controller",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".loop(3)",
@@ -2193,23 +2193,23 @@
     "loop"
    ],
    "spring": "for (int i=0;i<3;i++)",
-   "rule": "循环体内的消息副本语义",
-   "anchor": "同上",
+   "rule": "Semantics of the message copy inside the loop",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".sampling(1)",
    "tokens": [
     "sampling"
    ],
-   "spring": "计数器 / 概率判断",
-   "rule": "采样率语义一致",
-   "anchor": "同上",
+   "spring": "Counter / probability check",
+   "rule": "Sampling rate semantics must match",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".sort(body(), comparator)",
@@ -2217,119 +2217,119 @@
     "sort"
    ],
    "spring": "List.sort / Stream.sorted",
-   "rule": "比较器必须一致（含 null 处理）",
-   "anchor": "同上",
+   "rule": "Comparator must be identical (including null handling)",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".wireTap(\"direct:audit\")",
    "tokens": [
     "wireTap"
    ],
-   "spring": "ApplicationEventPublisher.publishEvent + @Async 监听",
-   "rule": "必须真正异步，且监听方异常不外溢主流程；copy 语义（默认深拷贝）",
-   "anchor": "wireTap 变同步是 error 级",
+   "spring": "ApplicationEventPublisher.publishEvent + @Async listeners",
+   "rule": "Must be truly asynchronous and listener failures must not leak into the main flow; preserve copy semantics (deep copy by default)",
+   "anchor": "Synchronous wireTap is an error-level defect",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".enrich(\"http://x\", strategy)",
    "tokens": [
     "enrich"
    ],
-   "spring": "Service 组合调用（先取再合并）",
-   "rule": "超时、合并策略、原 body 保留规则",
-   "anchor": "超时缺失会拖死主流程",
+   "spring": "Composed Service calls (fetch then merge)",
+   "rule": "Timeout, merge strategy, and original-body retention rules",
+   "anchor": "Missing timeout drags down the main flow",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".pollEnrich(\"file:inbox\")",
    "tokens": [
     "pollEnrich"
    ],
-   "spring": "@Scheduled 拉取 / 一次性查询",
-   "rule": "pollEnrich 无数据时的超时行为（默认立即返回 null）",
-   "anchor": "同上",
+   "spring": "@Scheduled fetch / one-shot query",
+   "rule": "pollEnrich timeout behavior when no data (returns null immediately by default)",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".idempotentConsumer(header(\"id\"), repo)",
    "tokens": [
     "idempotentConsumer"
    ],
-   "spring": "唯一约束 + 幂等表 / Redis SETNX",
-   "rule": "key 构造规则必须一致；重复消息的处理（跳过 vs 报错）",
-   "anchor": "幂等键变更会导致重复入账",
+   "spring": "Unique constraint + idempotency table / Redis SETNX",
+   "rule": "Key construction rules must match; duplicate handling (skip vs error)",
+   "anchor": "Changing the idempotency key causes double postings",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".claimCheck(...)",
    "tokens": [
     "claimCheck"
    ],
-   "spring": "对象存储暂存 + 引用",
-   "rule": "大消息外置的阈值与清理策略",
-   "anchor": "同上",
+   "spring": "Object-storage staging + references",
+   "rule": "Size threshold for externalizing large messages and cleanup policy",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".resequence(header(\"seq\"))",
    "tokens": [
     "resequence"
    ],
-   "spring": "DB 排序 / 有状态缓冲区",
-   "rule": "容量、超时、拒绝策略必须显式",
-   "anchor": "同上",
+   "spring": "DB ordering / stateful buffer",
+   "rule": "Capacity, timeout, and rejection policy must be explicit",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".resequence(...).batch()",
    "tokens": [
     "batch"
    ],
-   "spring": "先缓冲再排序（不能流式）",
-   "rule": "batch 必须等齐或超时，转换后要有等价的缓冲实现",
-   "anchor": "缓冲无上限会 OOM",
+   "spring": "Buffer first, then sort (cannot stream)",
+   "rule": "batch must wait for all items or timeout; reproduce equivalent buffering after conversion",
+   "anchor": "Unbounded buffering causes OOM",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".resequence(...).timeout(1000)",
    "tokens": [
     "timeout"
    ],
-   "spring": "超时 flush 定时器",
-   "rule": "超时值必须一致，且要有兜底 flush",
-   "anchor": "超时丢失会让消息卡住",
+   "spring": "Timeout flush timer",
+   "rule": "Timeout value must match and a fallback flush must exist",
+   "anchor": "Lost timeouts leave messages stuck",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".saga()",
    "tokens": [
     "saga"
    ],
-   "spring": "Saga 编排（状态机 / 补偿服务）",
-   "rule": "补偿动作必须逐条实现，Camel 的 saga 是内存/委托实现",
-   "anchor": "补偿缺失会导致数据不一致",
+   "spring": "Saga orchestration (state machine / compensation service)",
+   "rule": "Every compensation action must be implemented; Camel's saga is in-memory/delegated",
+   "anchor": "Missing compensation causes data inconsistency",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".circuitBreaker()",
@@ -2337,107 +2337,107 @@
     "circuitBreaker"
    ],
    "spring": "Resilience4j @CircuitBreaker",
-   "rule": "阈值、半开、熔断时长照抄",
-   "anchor": "同上",
+   "rule": "Copy thresholds, half-open, and open duration verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".onFallback()",
    "tokens": [
     "onFallback"
    ],
-   "spring": "fallback 方法 / 降级响应",
-   "rule": "降级返回值要一致",
-   "anchor": "同上",
+   "spring": "Fallback method / degraded response",
+   "rule": "Fallback return value must match",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".convertBodyTo(Order.class)",
    "tokens": [
     "convertBodyTo"
    ],
-   "spring": "类型化方法参数 / ObjectMapper.convertValue",
-   "rule": "隐式转换显式化，转换失败异常类型要对齐",
-   "anchor": "同上",
+   "spring": "Typed method parameter / ObjectMapper.convertValue",
+   "rule": "Make implicit conversion explicit; conversion failure exception types must align",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".transform(body())",
    "tokens": [
     "transform"
    ],
-   "spring": "赋值 / map 表达式",
-   "rule": "表达式翻译成 Java",
-   "anchor": "同上",
+   "spring": "Assignment / map expression",
+   "rule": "Translate the expression into Java",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".setBody(constant(\"ok\"))",
    "tokens": [
     "setBody"
    ],
-   "spring": "return \"ok\" / 赋值",
-   "rule": "常量、表达式、方法引用三种形态分别处理",
-   "anchor": "同上",
+   "spring": "return \"ok\" / assignment",
+   "rule": "Handle constants, expressions, and method references separately",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".setHeader(\"k\", constant(\"v\"))",
    "tokens": [
     "setHeader"
    ],
-   "spring": "局部变量 / DTO 字段",
-   "rule": "不要用 request.setAttribute 模拟 Header",
-   "anchor": "Header 名与值语义保持",
+   "spring": "Local variable / DTO field",
+   "rule": "Do not simulate headers with request.setAttribute",
+   "anchor": "Keep header names and value semantics",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".setHeaders(map)",
    "tokens": [
     "setHeaders"
    ],
-   "spring": "批量赋值 / Map 构造",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Batch assignment / Map construction",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".removeHeader(\"k\")",
    "tokens": [
     "removeHeader"
    ],
-   "spring": "删除（MVC 无 Header 污染）",
-   "rule": "在报告标注\"有意删除\"",
-   "anchor": "无",
+   "spring": "Remove (MVC does not leak headers)",
+   "rule": "Mark as \"intentionally removed\" in the report",
+   "anchor": "None",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".removeHeaders(\"*\")",
    "tokens": [
     "removeHeaders"
    ],
-   "spring": "删除",
-   "rule": "同上",
-   "anchor": "无",
+   "spring": "Remove",
+   "rule": "Same as above",
+   "anchor": "None",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".copyHeaders(map)",
@@ -2445,59 +2445,59 @@
     "copyHeaders"
    ],
    "spring": "Map.putAll",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".setProperty(\"p\", v)",
    "tokens": [
     "setProperty"
    ],
-   "spring": "局部变量",
-   "rule": "property 是 exchange 级，跨线程不传递，MVC 里就是方法内变量",
-   "anchor": "跨异步边界要显式传参",
+   "spring": "Local variable",
+   "rule": "Properties are exchange-scoped and not propagated across threads; in MVC they are method-local variables",
+   "anchor": "Pass explicitly across async boundaries",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".removeProperty(\"p\")",
    "tokens": [
     "removeProperty"
    ],
-   "spring": "删除",
-   "rule": "同上",
-   "anchor": "无",
+   "spring": "Remove",
+   "rule": "Same as above",
+   "anchor": "None",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".setVariable(\"v\", x)",
    "tokens": [
     "setVariable"
    ],
-   "spring": "局部变量（Camel 4 语义）",
-   "rule": "同上",
-   "anchor": "无",
+   "spring": "Local variable (Camel 4 semantics)",
+   "rule": "Same as above",
+   "anchor": "None",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".setExchangePattern(InOnly)",
    "tokens": [
     "setExchangePattern"
    ],
-   "spring": "void 方法 / 异步发送",
-   "rule": "InOnly 表示不等响应，MVC 里要显式异步",
-   "anchor": "语义变化写进审查",
+   "spring": "void method / async send",
+   "rule": "InOnly means fire-and-forget; make it explicitly async in MVC",
+   "anchor": "Document semantic changes in the review",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".marshal().json()",
@@ -2505,11 +2505,11 @@
     "marshal"
    ],
    "spring": "@ResponseBody + Jackson",
-   "rule": "ObjectMapper 配置（命名策略、日期格式）要与原 dataFormat 一致",
-   "anchor": "字段名大小写策略不能变",
+   "rule": "ObjectMapper configuration (naming strategy, date format) must match the original dataFormat",
+   "anchor": "Do not change field-name casing strategy",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".unmarshal().json(Order.class)",
@@ -2517,11 +2517,11 @@
     "unmarshal"
    ],
    "spring": "@RequestBody / ObjectMapper.readValue",
-   "rule": "未知字段处理（FAIL_ON_UNKNOWN_PROPERTIES）要一致",
-   "anchor": "同上",
+   "rule": "Unknown-field handling (FAIL_ON_UNKNOWN_PROPERTIES) must match",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".validate()",
@@ -2529,23 +2529,23 @@
     "validate"
    ],
    "spring": "@Valid + Bean Validation",
-   "rule": "校验消息、字段顺序、失败返回码",
-   "anchor": "校验注解要能一一对应原规则",
+   "rule": "Validation messages, field order, and failure status codes",
+   "anchor": "Validation annotations must map one-to-one to original rules",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".script(\"groovy\", ...)",
    "tokens": [
     "script"
    ],
-   "spring": "翻译成 Java 或保留脚本引擎",
-   "rule": "脚本逻辑不可静态分析，优先手写等价 Java",
-   "anchor": "脚本必须逐行对照翻译",
+   "spring": "Translate to Java or keep a script engine",
+   "rule": "Script logic cannot be analyzed statically; prefer hand-written equivalent Java",
+   "anchor": "Translate scripts line by line",
    "risk": "C",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".doTry()",
@@ -2553,11 +2553,11 @@
     "doTry"
    ],
    "spring": "try {",
-   "rule": "Camel 的 doTry 是局部异常边界",
-   "anchor": "异常边界不能扩大",
+   "rule": "Camel's doTry is a local exception boundary",
+   "anchor": "Exception boundaries must not widen",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".doCatch(Exception.class)",
@@ -2565,11 +2565,11 @@
     "doCatch"
    ],
    "spring": "catch (Exception e)",
-   "rule": "catch 的匹配顺序要与 DSL 一致",
-   "anchor": "同上",
+   "rule": "Catch matching order must follow the DSL",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".doFinally()",
@@ -2577,11 +2577,11 @@
     "doFinally"
    ],
    "spring": "finally",
-   "rule": "finally 里的清理动作不能丢",
-   "anchor": "资源泄漏点",
+   "rule": "Cleanup in finally must not be lost",
+   "anchor": "Resource leak point",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".log(\"received ${body}\")",
@@ -2589,11 +2589,11 @@
     "log"
    ],
    "spring": "log.info(\"received {}\", body)",
-   "rule": "保留原消息措辞与关键字段；level 映射到日志级别",
-   "anchor": "日志文本保持可比，线上可对照",
+   "rule": "Keep original wording and key fields; map level to log level",
+   "anchor": "Keep log text comparable for production cross-checking",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".throwException(new OrderException())",
@@ -2601,83 +2601,83 @@
     "throwException"
    ],
    "spring": "throw new OrderException()",
-   "rule": "异常类型与消息不变",
-   "anchor": "同上",
+   "rule": "Exception type and message unchanged",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".policy(...)",
    "tokens": [
     "policy"
    ],
-   "spring": "AOP 切面 / HandlerInterceptor",
-   "rule": "横切逻辑（审计、权限）抽成切面，不要塞进业务方法",
-   "anchor": "切面顺序要一致",
+   "spring": "AOP aspect / HandlerInterceptor",
+   "rule": "Extract cross-cutting logic (audit, authorization) into aspects; do not inline into business methods",
+   "anchor": "Aspect ordering must match",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".stop()",
    "tokens": [
     "stop"
    ],
-   "spring": "return（提前结束）",
-   "rule": "stop 之后不再执行后续步骤，MVC 里就是 return",
-   "anchor": "后续步骤不能被执行",
+   "spring": "return (early exit)",
+   "rule": "No steps execute after stop; in MVC that is a return",
+   "anchor": "Subsequent steps must not execute",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".inOnly()",
    "tokens": [
     "inOnly"
    ],
-   "spring": "void / 异步",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "void / async",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": ".inOut()",
    "tokens": [
     "inOut"
    ],
-   "spring": "同步返回",
-   "rule": "默认模式，通常无感",
-   "anchor": "同上",
+   "spring": "Synchronous return",
+   "rule": "Default mode; usually transparent",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "七、路由与分发（EIP）"
+   "category": "7. Routing and Distribution (EIP)"
   },
   {
    "camel": "onException(IllegalArgumentException.class)",
    "tokens": [
     "onException"
    ],
-   "spring": "@ExceptionHandler（@RestControllerAdvice）",
-   "rule": "仅当异常在 HTTP 边界处理；Service 内部消化用 try/catch + 领域异常",
-   "anchor": "Advice 方法名对应异常类型，便于对照",
+   "spring": "@ExceptionHandler (@RestControllerAdvice)",
+   "rule": "Only for exceptions handled at the HTTP boundary; internal Service handling uses try/catch + domain exceptions",
+   "anchor": "Advice method name maps to the exception type for easy comparison",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".handled(true)",
    "tokens": [
     "handled"
    ],
-   "spring": "catch 后不再抛出",
-   "rule": "handled(true) 表示异常被吞，MVC 里要显式转成响应而不是让 500",
-   "anchor": "吞异常会让监控失去信号，需记录日志",
+   "spring": "Do not rethrow after catch",
+   "rule": "handled(true) swallows the exception; in MVC convert it to a response instead of letting it become 500",
+   "anchor": "Swallowing exceptions blinds monitoring; log them",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".handled(false)",
@@ -2685,23 +2685,23 @@
     "handled"
    ],
    "spring": "throw / ResponseStatusException",
-   "rule": "状态码映射要与原 setHeader(HTTP_RESPONSE_CODE) 一致",
-   "anchor": "同上",
+   "rule": "Status code mapping must match the original setHeader(HTTP_RESPONSE_CODE)",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".continued(true)",
    "tokens": [
     "continued"
    ],
-   "spring": "catch 后继续（少见）",
-   "rule": "Camel 的 continued 是继续路由，MVC 无直接对应",
-   "anchor": "建议改写为显式流程",
+   "spring": "Continue after catch (rare)",
+   "rule": "Camel's continued keeps routing; no direct MVC equivalent",
+   "anchor": "Rewrite as an explicit flow",
    "risk": "C",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".maximumRedeliveries(3)",
@@ -2709,11 +2709,11 @@
     "maximumRedeliveries"
    ],
    "spring": "@Retryable(maxAttempts=4)",
-   "rule": "Camel 的 N 次重投 = 首次 + N 次重试，Spring 的 maxAttempts 含首次，差 1",
-   "anchor": "次数差 1 是高频错误",
+   "rule": "Camel's N redeliveries = initial + N retries; Spring's maxAttempts includes the initial attempt — off by one",
+   "anchor": "The off-by-one is a high-frequency mistake",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".redeliveryDelay(2000)",
@@ -2721,11 +2721,11 @@
     "redeliveryDelay"
    ],
    "spring": "@Retryable(backoff=@Backoff(delay=2000))",
-   "rule": "固定延迟 vs 指数退避，要按原配置选",
-   "anchor": "同上",
+   "rule": "Fixed delay vs exponential backoff; choose per original config",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".backOffMultiplier(2)",
@@ -2733,11 +2733,11 @@
     "backOffMultiplier"
    ],
    "spring": "@Backoff(multiplier=2)",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".useExponentialBackOff()",
@@ -2745,83 +2745,83 @@
     "useExponentialBackOff"
    ],
    "spring": "@Backoff(multiplier=2)",
-   "rule": "线性退避与指数退避必须区分，默认是固定延迟",
-   "anchor": "退避策略错会导致重试风暴",
+   "rule": "Linear and exponential backoff must be distinguished; default is fixed delay",
+   "anchor": "Wrong backoff strategy causes retry storms",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".retryWhile(...)",
    "tokens": [
     "retryWhile"
    ],
-   "spring": "RetryTemplate + 自定义 policy",
-   "rule": "条件重试，Spring 需自定义",
-   "anchor": "同上",
+   "spring": "RetryTemplate + custom policy",
+   "rule": "Conditional retry requires a custom policy in Spring",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".onRedelivery(...)",
    "tokens": [
     "onRedelivery"
    ],
-   "spring": "@Recover / 重试监听",
-   "rule": "每次重投前的加工逻辑不能丢",
-   "anchor": "同上",
+   "spring": "@Recover / retry listener",
+   "rule": "Pre-redelivery processing must not be lost",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".useOriginalMessage()",
    "tokens": [
     "useOriginalMessage"
    ],
-   "spring": "保存原始 payload 副本",
-   "rule": "重试时用原始消息而非被修改过的消息",
-   "anchor": "语义差异会导致重试结果不同",
+   "spring": "Keep a copy of the original payload",
+   "rule": "Retries must use the original message, not the modified one",
+   "anchor": "Semantic differences change retry outcomes",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": "errorHandler(deadLetterChannel(\"jms:queue:DLQ\"))",
    "tokens": [
     "deadLetterChannel"
    ],
-   "spring": "@Retryable + 失败后发 DLQ 的 Service",
-   "rule": "重试次数、退避、DLQ 目标照抄；DLQ 消息头要保留",
-   "anchor": "DLQ 丢失会导致消息永久消失，error 级",
+   "spring": "@Retryable + Service that sends to DLQ on failure",
+   "rule": "Copy retry count, backoff, and DLQ target verbatim; preserve DLQ message headers",
+   "anchor": "Lost DLQ means messages vanish forever — error severity",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": "errorHandler(defaultErrorHandler())",
    "tokens": [
     "defaultErrorHandler"
    ],
-   "spring": "默认异常传播",
-   "rule": "Camel 默认不吞异常，MVC 里 500",
-   "anchor": "状态码要一致",
+   "spring": "Default exception propagation",
+   "rule": "Camel does not swallow by default; MVC returns 500",
+   "anchor": "Status codes must match",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": "errorHandler(noErrorHandler())",
    "tokens": [
     "noErrorHandler"
    ],
-   "spring": "直接抛出",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Throw directly",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".onCompletion()",
@@ -2829,23 +2829,23 @@
     "onCompletion"
    ],
    "spring": "finally / @AfterReturning",
-   "rule": "完成回调（成功/失败两条路径）要分开实现",
-   "anchor": "回调异常不能影响主流程",
+   "rule": "Implement completion callbacks for both success and failure paths separately",
+   "anchor": "Callback failures must not affect the main flow",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".onCompletion().modeBeforeConsumer()",
    "tokens": [
     "modeBeforeConsumer"
    ],
-   "spring": "@AfterReturning（返回前执行）",
-   "rule": "before/after consumer 的时机不同，会影响响应体",
-   "anchor": "时机错会改掉响应",
+   "spring": "@AfterReturning (run before response is returned)",
+   "rule": "before/after consumer timing differs and affects the response body",
+   "anchor": "Wrong timing changes the response",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".onException(...).to(\"log:...\")",
@@ -2853,23 +2853,23 @@
     "log"
    ],
    "spring": "log.error(...)",
-   "rule": "日志级别与措辞保持",
-   "anchor": "同上",
+   "rule": "Keep log level and wording",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".transacted()",
    "tokens": [
     "transacted"
    ],
-   "spring": "@Transactional（Service public 方法）",
-   "rule": "事务边界不能变大也不能变小；Camel 的 transacted 默认 PROPAGATION_REQUIRED",
-   "anchor": "自调用失效是高频坑",
+   "spring": "@Transactional (public Service method)",
+   "rule": "Transaction boundaries must neither grow nor shrink; Camel's transacted defaults to PROPAGATION_REQUIRED",
+   "anchor": "Self-invocation bypass is a common pitfall",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".transacted(\"PROPAGATION_REQUIRES_NEW\")",
@@ -2877,23 +2877,23 @@
     "transacted"
    ],
    "spring": "@Transactional(propagation=REQUIRES_NEW)",
-   "rule": "传播行为逐字对应",
-   "anchor": "同上",
+   "rule": "Propagation behavior maps verbatim",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".rollback()",
    "tokens": [
     "rollback"
    ],
-   "spring": "throw + @Transactional 回滚",
-   "rule": "标记回滚但不抛异常的场景要显式",
-   "anchor": "同上",
+   "spring": "throw + @Transactional rollback",
+   "rule": "Cases that mark rollback without throwing must be explicit",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".markRollbackOnly()",
@@ -2901,23 +2901,23 @@
     "markRollbackOnly"
    ],
    "spring": "TransactionAspectSupport.currentTransactionStatus().setRollbackOnly()",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".routePolicy(...)",
    "tokens": [
     "routePolicy"
    ],
-   "spring": "@Scheduled + 健康检查 / 定时开关",
-   "rule": "路由启停策略（如 cron 时段）要还原",
-   "anchor": "同上",
+   "spring": "@Scheduled + health check / scheduled toggle",
+   "rule": "Restore route start/stop policies (e.g. cron windows)",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "eip",
-   "category": "八、异常与可靠性"
+   "category": "8. Exceptions and Reliability"
   },
   {
    "camel": ".threads(5)",
@@ -2925,11 +2925,11 @@
     "threads"
    ],
    "spring": "ThreadPoolTaskExecutor(core=5)",
-   "rule": "池大小、队列、拒绝策略、keepAlive 必须显式",
-   "anchor": "默认线程池不可用",
+   "rule": "Pool size, queue, rejection policy, and keepAlive must be explicit",
+   "anchor": "Default thread pools are not acceptable",
    "risk": "B",
    "kind": "eip",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "camel": ".threads(5).maxPoolSize(20)",
@@ -2937,11 +2937,11 @@
     "maxPoolSize"
    ],
    "spring": "setMaxPoolSize(20)",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "camel": ".threadPoolProfile(\"p\")",
@@ -2949,11 +2949,11 @@
     "threadPoolProfile"
    ],
    "spring": "@Bean ThreadPoolTaskExecutor",
-   "rule": "profile 名 → Bean 名",
-   "anchor": "Bean 名对应",
+   "rule": "Profile name → Bean name",
+   "anchor": "Match Bean names",
    "risk": "A",
    "kind": "eip",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "camel": ".async()",
@@ -2961,23 +2961,23 @@
     "async"
    ],
    "spring": "@Async",
-   "rule": "必须开启 @EnableAsync 且线程池已定义",
-   "anchor": "默认 SimpleAsyncTaskExecutor 会无界建线程",
+   "rule": "Must enable @EnableAsync and define a thread pool",
+   "anchor": "The default SimpleAsyncTaskExecutor creates unbounded threads",
    "risk": "B",
    "kind": "eip",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "camel": ".executorService(...)",
    "tokens": [
     "executorService"
    ],
-   "spring": "注入 Executor",
-   "rule": "共享线程池 vs 独立线程池要区分",
-   "anchor": "同上",
+   "spring": "Inject Executor",
+   "rule": "Distinguish shared vs dedicated thread pools",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "九、并发与线程"
+   "category": "9. Concurrency and Threading"
   },
   {
    "camel": ".intercept()",
@@ -2985,11 +2985,11 @@
     "intercept"
    ],
    "spring": "HandlerInterceptor / Filter / AOP",
-   "rule": "拦截点（from/to/sendToEndpoint）语义不同，要分别映射",
-   "anchor": "拦截逻辑顺序要一致",
+   "rule": "Interception points (from/to/sendToEndpoint) differ semantically and must be mapped separately",
+   "anchor": "Interceptor order must match",
    "risk": "B",
    "kind": "eip",
-   "category": "十、拦截与横切"
+   "category": "10. Interception and Cross-Cutting Concerns"
   },
   {
    "camel": ".interceptFrom(\"direct:*\")",
@@ -2997,35 +2997,35 @@
     "interceptFrom"
    ],
    "spring": "Filter / @ControllerAdvice",
-   "rule": "按入口拦截 → Servlet Filter",
-   "anchor": "同上",
+   "rule": "Intercept by entry point → Servlet Filter",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "十、拦截与横切"
+   "category": "10. Interception and Cross-Cutting Concerns"
   },
   {
    "camel": ".interceptSendToEndpoint(\"http*\")",
    "tokens": [
     "interceptSendToEndpoint"
    ],
-   "spring": "RestClient 拦截器 / ClientHttpRequestInterceptor",
-   "rule": "按出站目标拦截 → 客户端拦截器",
-   "anchor": "同上",
+   "spring": "RestClient interceptor / ClientHttpRequestInterceptor",
+   "rule": "Intercept by outbound target → client interceptor",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "eip",
-   "category": "十、拦截与横切"
+   "category": "10. Interception and Cross-Cutting Concerns"
   },
   {
    "camel": ".intercept().to(\"log:...\")",
    "tokens": [
     "log"
    ],
-   "spring": "MDC / 日志切面",
-   "rule": "traceId 传播要还原",
-   "anchor": "traceId 断链是常见问题",
+   "spring": "MDC / logging aspect",
+   "rule": "Restore traceId propagation",
+   "anchor": "Broken traceId chains are a common problem",
    "risk": "B",
    "kind": "eip",
-   "category": "十、拦截与横切"
+   "category": "10. Interception and Cross-Cutting Concerns"
   },
   {
    "camel": ".json()",
@@ -3033,11 +3033,11 @@
     "json"
    ],
    "spring": "Jackson ObjectMapper",
-   "rule": "命名策略、日期格式、null 处理、未知字段策略",
-   "anchor": "DTO 字段名不变",
+   "rule": "Naming strategy, date format, null handling, unknown-field policy",
+   "anchor": "Keep DTO field names unchanged",
    "risk": "A",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".jacksonxml()",
@@ -3045,11 +3045,11 @@
     "jacksonxml"
    ],
    "spring": "Jackson XML",
-   "rule": "根元素名、命名空间",
-   "anchor": "同上",
+   "rule": "Root element name, namespaces",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".jaxb()",
@@ -3057,11 +3057,11 @@
     "jaxb"
    ],
    "spring": "JAXB / Jackson XML",
-   "rule": "注解（@XmlRootElement）保留",
-   "anchor": "同上",
+   "rule": "Keep annotations (@XmlRootElement)",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".xml()",
@@ -3069,11 +3069,11 @@
     "xml"
    ],
    "spring": "Jackson XML / DOM",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".soap()",
@@ -3081,11 +3081,11 @@
     "soap"
    ],
    "spring": "JAX-WS / Spring WS",
-   "rule": "SOAP 不是 MVC 语义，建议保留",
-   "anchor": "见 C 档",
+   "rule": "SOAP is not MVC semantics; recommend retaining",
+   "anchor": "See category C",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".csv()",
@@ -3093,11 +3093,11 @@
     "csv"
    ],
    "spring": "OpenCSV / Jackson CSV",
-   "rule": "分隔符、引号、表头、字符集",
-   "anchor": "解析规则一致",
+   "rule": "Delimiter, quoting, header, charset",
+   "anchor": "Parsing rules must match",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".avro()",
@@ -3105,11 +3105,11 @@
     "avro"
    ],
    "spring": "Avro SpecificRecord",
-   "rule": "schema 版本兼容",
-   "anchor": "同上",
+   "rule": "Schema version compatibility",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".protobuf()",
@@ -3117,23 +3117,23 @@
     "protobuf"
    ],
    "spring": "Protobuf Message",
-   "rule": "字段编号不能变",
-   "anchor": "同上",
+   "rule": "Field numbers must not change",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".string()",
    "tokens": [
     "string"
    ],
-   "spring": "String 直传",
-   "rule": "字符集 UTF-8",
-   "anchor": "同上",
+   "spring": "Pass String through",
+   "rule": "UTF-8 charset",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".base64()",
@@ -3141,11 +3141,11 @@
     "base64"
    ],
    "spring": "Base64.getEncoder()",
-   "rule": "换行、URL-safe 变体",
-   "anchor": "同上",
+   "rule": "Line breaks, URL-safe variant",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".marshal().gzipDeflater()",
@@ -3154,11 +3154,11 @@
     "gzipDeflater"
    ],
    "spring": "GZIPOutputStream",
-   "rule": "压缩级别与是否保留原 header 要一致",
-   "anchor": "压缩流必须关闭，否则文件损坏",
+   "rule": "Compression level and whether to keep the original header",
+   "anchor": "Compression streams must be closed or files get corrupted",
    "risk": "A",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".zip()",
@@ -3166,11 +3166,11 @@
     "zip"
    ],
    "spring": "ZipOutputStream",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".tar()",
@@ -3178,11 +3178,11 @@
     "tar"
    ],
    "spring": "Commons Compress",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".yaml()",
@@ -3190,35 +3190,35 @@
     "yaml"
    ],
    "spring": "Jackson YAML",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".beanio()",
    "tokens": [
     "beanio"
    ],
-   "spring": "固定宽/分隔符解析（手写）",
-   "rule": "格式规范必须逐字段对齐",
-   "anchor": "同上",
+   "spring": "Fixed-width/delimited parsing (hand-written)",
+   "rule": "Format specification must align field by field",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".bindy()",
    "tokens": [
     "bindy"
    ],
-   "spring": "手写解析 / BeanIO",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Hand-written parsing / BeanIO",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".hl7()",
@@ -3226,11 +3226,11 @@
     "hl7"
    ],
    "spring": "HAPI HL7",
-   "rule": "消息版本、段结构",
-   "anchor": "同上",
+   "rule": "Message version, segment structure",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".pgp()",
@@ -3238,11 +3238,11 @@
     "pgp"
    ],
    "spring": "BouncyCastle PGP",
-   "rule": "密钥、算法",
-   "anchor": "同上",
+   "rule": "Keys, algorithms",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".crypto()",
@@ -3250,11 +3250,11 @@
     "crypto"
    ],
    "spring": "JCE",
-   "rule": "算法、密钥管理",
-   "anchor": "密钥不能硬编码",
+   "rule": "Algorithm, key management",
+   "anchor": "Keys must not be hard-coded",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".ical()",
@@ -3262,11 +3262,11 @@
     "ical"
    ],
    "spring": "iCal4j",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".rss()",
@@ -3274,11 +3274,11 @@
     "rss"
    ],
    "spring": "ROME",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": ".univocity()",
@@ -3286,23 +3286,23 @@
     "univocity"
    ],
    "spring": "Univocity Parsers",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "dataformat",
-   "category": "十一、数据格式"
+   "category": "11. Data Formats"
   },
   {
    "camel": "simple(\"${header.id}\")",
    "tokens": [
     "simple"
    ],
-   "spring": "方法参数 / 局部变量",
-   "rule": "${header.x}→参数，${body}→入参，${exchangeProperty.x}→局部变量",
-   "anchor": "表达式原文写进注释",
+   "spring": "Method parameter / local variable",
+   "rule": "${header.x}→parameter, ${body}→input parameter, ${exchangeProperty.x}→local variable",
+   "anchor": "Put the original expression in a comment",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "simple(\"${body.id}\")",
@@ -3310,83 +3310,83 @@
     "simple"
    ],
    "spring": "order.getId()",
-   "rule": "嵌套属性访问要处理 null",
-   "anchor": "同上",
+   "rule": "Nested property access must handle null",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "constant(\"x\")",
    "tokens": [
     "constant"
    ],
-   "spring": "字面量",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Literal",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "header(\"x\")",
    "tokens": [
     "header"
    ],
-   "spring": "@RequestHeader(\"x\") / 方法参数",
-   "rule": "Header 名大小写不敏感，值语义一致",
-   "anchor": "同上",
+   "spring": "@RequestHeader(\"x\") / method parameter",
+   "rule": "Header names are case-insensitive; value semantics must match",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "body()",
    "tokens": [
     "body"
    ],
-   "spring": "方法入参",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Method input parameter",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "exchangeProperty(\"p\")",
    "tokens": [
     "exchangeProperty"
    ],
-   "spring": "局部变量",
-   "rule": "property 不跨线程",
-   "anchor": "同上",
+   "spring": "Local variable",
+   "rule": "Properties are not propagated across threads",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "variable(\"v\")",
    "tokens": [
     "variable"
    ],
-   "spring": "局部变量",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Local variable",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "xpath(\"/order/id\")",
    "tokens": [
     "xpath"
    ],
-   "spring": "XPath / JAXB 取值",
-   "rule": "命名空间前缀必须一致",
-   "anchor": "namespace 丢失是高频问题",
+   "spring": "XPath / JAXB extraction",
+   "rule": "Namespace prefixes must match",
+   "anchor": "Lost namespaces are a common problem",
    "risk": "B",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "jsonpath(\"$.order.id\")",
@@ -3394,95 +3394,95 @@
     "jsonpath"
    ],
    "spring": "Jackson JsonNode / JsonPath",
-   "rule": "路径表达式语法差异（Jayway vs Camel）",
-   "anchor": "同上",
+   "rule": "Path-expression syntax differences (Jayway vs Camel)",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "groovy(\"...\")",
    "tokens": [
     "groovy"
    ],
-   "spring": "翻译成 Java",
-   "rule": "不可静态分析",
-   "anchor": "逐行对照",
+   "spring": "Translate to Java",
+   "rule": "Not statically analyzable",
+   "anchor": "Line-by-line comparison",
    "risk": "C",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "js(\"...\")",
    "tokens": [
     "js"
    ],
-   "spring": "翻译成 Java / GraalJS",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Translate to Java / GraalJS",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "jexl(\"...\")",
    "tokens": [
     "jexl"
    ],
-   "spring": "翻译成 Java",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Translate to Java",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "mvel(\"...\")",
    "tokens": [
     "mvel"
    ],
-   "spring": "翻译成 Java",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Translate to Java",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "ognl(\"...\")",
    "tokens": [
     "ognl"
    ],
-   "spring": "翻译成 Java",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Translate to Java",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "spel(\"...\")",
    "tokens": [
     "spel"
    ],
-   "spring": "SpEL 表达式",
-   "rule": "Spring 原生支持，可保留",
-   "anchor": "同上",
+   "spring": "SpEL expression",
+   "rule": "Native in Spring; can be kept",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "method(\"bean\", \"m\")",
    "tokens": [
     "method"
    ],
-   "spring": "直接调用 Bean 方法",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Direct Bean method call",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "ref(\"bean\")",
@@ -3490,11 +3490,11 @@
     "ref"
    ],
    "spring": "@Autowired",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "date(\"yyyy-MM-dd\")",
@@ -3502,11 +3502,11 @@
     "date"
    ],
    "spring": "DateTimeFormatter",
-   "rule": "时区必须显式",
-   "anchor": "时区差异会导致跨天错误",
+   "rule": "Time zone must be explicit",
+   "anchor": "Timezone differences cause off-by-one-day bugs",
    "risk": "B",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "i18n(\"key\")",
@@ -3514,23 +3514,23 @@
     "i18n"
    ],
    "spring": "MessageSource",
-   "rule": "消息 key 与资源文件一致",
-   "anchor": "同上",
+   "rule": "Message keys must match resource files",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "expression",
-   "category": "十二、表达式语言"
+   "category": "12. Expression Languages"
   },
   {
    "camel": "camel.main.*",
    "tokens": [
     "camel-main"
    ],
-   "spring": "application.yml 的 server.* / spring.*",
-   "rule": "逐项对照，删除项写明去向",
-   "anchor": "配置项变更进迁移计划",
+   "spring": "server.* / spring.* in application.yml",
+   "rule": "Map item by item; document the fate of removed entries",
+   "anchor": "Record config changes in the migration plan",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "camel.springboot.*",
@@ -3538,23 +3538,23 @@
     "camel-springboot"
    ],
    "spring": "application.yml",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "camel.servlet.mapping",
    "tokens": [
     "camel-servlet"
    ],
-   "spring": "server.servlet.context-path / @RequestMapping 前缀",
-   "rule": "原 /camel/* 前缀消失会导致 404",
-   "anchor": "同上",
+   "spring": "server.servlet.context-path / @RequestMapping prefix",
+   "rule": "Losing the /camel/* prefix causes 404s",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "camel.rest.*",
@@ -3562,23 +3562,23 @@
     "camel-rest"
    ],
    "spring": "spring.jackson.* + server.*",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "camel.component.xxx.*",
    "tokens": [
     "camel-component"
    ],
-   "spring": "对应 starter 的 spring.* 配置",
-   "rule": "组件级配置逐项迁移",
-   "anchor": "同上",
+   "spring": "spring.* config of the corresponding starter",
+   "rule": "Migrate component-level config item by item",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "properties(\"classpath:app.properties\")",
@@ -3586,11 +3586,11 @@
     "properties"
    ],
    "spring": "@PropertySource / application.yml",
-   "rule": "占位符 ${x} 语法一致",
-   "anchor": "同上",
+   "rule": "Placeholder ${x} syntax must match",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "{{placeholder}}",
@@ -3598,23 +3598,23 @@
     "placeholder"
    ],
    "spring": "${placeholder}",
-   "rule": "Camel 用 {{}}，Spring 用 ${}，批量替换要防误伤",
-   "anchor": "替换后必须编译+启动验证",
+   "rule": "Camel uses {{}}, Spring uses ${}; batch replacement must avoid false matches",
+   "anchor": "Compile and start to verify after replacement",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "routeId(\"order-create\")",
    "tokens": [
     "routeId"
    ],
-   "spring": "@RouteRef(\"order-create\") 注解",
-   "rule": "自定义注解，RUNTIME 保留，供审查与 blame 追溯",
-   "anchor": "方法上必须有，否则报告无法定位",
+   "spring": "@RouteRef(\"order-create\") annotation",
+   "rule": "Custom annotation with RUNTIME retention for review and blame traceability",
+   "anchor": "Must be on the method, or the report cannot locate it",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": ".routeDescription(\"...\")",
@@ -3622,23 +3622,23 @@
     "routeDescription"
    ],
    "spring": "Javadoc",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": ".routeGroup(\"orders\")",
    "tokens": [
     "routeGroup"
    ],
-   "spring": "类级注释 / 包划分",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Class-level comment / package grouping",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": ".startupOrder(1)",
@@ -3646,11 +3646,11 @@
     "startupOrder"
    ],
    "spring": "@DependsOn / @Order",
-   "rule": "启动顺序影响依赖就绪",
-   "anchor": "顺序错会导致启动失败",
+   "rule": "Startup order affects dependency readiness",
+   "anchor": "Wrong order causes startup failure",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": ".autoStartup(false)",
@@ -3658,47 +3658,47 @@
     "autoStartup"
    ],
    "spring": "@ConditionalOnProperty",
-   "rule": "默认不启动的路由要保留开关",
-   "anchor": "同上",
+   "rule": "Preserve the switch for routes disabled by default",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": ".routeTemplate(\"t\")",
    "tokens": [
     "routeTemplate"
    ],
-   "spring": "模板方法 / 工厂",
-   "rule": "动态路由，静态化成本高",
-   "anchor": "见 C 档",
+   "spring": "Template method / factory",
+   "rule": "Dynamic routing; high cost to staticize",
+   "anchor": "See category C",
    "risk": "C",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "kamelet:xxx",
    "tokens": [
     "kamelet"
    ],
-   "spring": "无对应（Kamelet 是 Camel 生态）",
-   "rule": "建议保留为独立模块",
-   "anchor": "同上",
+   "spring": "No equivalent (Kamelet is a Camel ecosystem feature)",
+   "rule": "Recommend keeping as an independent module",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "getContext().addRoutes(...)",
    "tokens": [
     "addRoutes"
    ],
-   "spring": "@Bean 动态注册",
-   "rule": "运行时动态建路由，MVC 无等价物",
-   "anchor": "同上",
+   "spring": "@Bean dynamic registration",
+   "rule": "Dynamic route creation at runtime has no MVC equivalent",
+   "anchor": "Same as above",
    "risk": "C",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "Exchange.HTTP_RESPONSE_CODE",
@@ -3706,11 +3706,11 @@
     "HTTP_RESPONSE_CODE"
    ],
    "spring": "ResponseEntity.status(...)",
-   "rule": "状态码必须逐个核对",
-   "anchor": "状态码是外部契约",
+   "rule": "Verify status codes one by one",
+   "anchor": "Status codes are external contracts",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "Exchange.HTTP_QUERY / HTTP_PATH",
@@ -3718,11 +3718,11 @@
     "HTTP_QUERY"
    ],
    "spring": "@RequestParam / @PathVariable",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "Exchange.FILE_NAME",
@@ -3730,107 +3730,107 @@
     "FILE_NAME"
    ],
    "spring": "Path.getFileName()",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "getIn().getHeader(\"x\")",
    "tokens": [
     "getHeader"
    ],
-   "spring": "@RequestHeader / 参数",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "@RequestHeader / parameter",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "getIn().getBody()",
    "tokens": [
     "getBody"
    ],
-   "spring": "方法入参",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Method input parameter",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "getIn().setBody(...)",
    "tokens": [
     "setBody"
    ],
-   "spring": "return / 赋值",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "return / assignment",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "ProducerTemplate.requestBody(...)",
    "tokens": [
     "ProducerTemplate"
    ],
-   "spring": "注入 Service 直接调用",
-   "rule": "去掉模板层，别把 ProducerTemplate 带进 MVC",
-   "anchor": "同上",
+   "spring": "Inject Service and call directly",
+   "rule": "Remove the template layer; do not bring ProducerTemplate into MVC",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "ProducerTemplate.sendBody(...)",
    "tokens": [
     "sendBody"
    ],
-   "spring": "同上",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Same as above",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
-   "camel": "MDC / exchange 属性做 traceId",
+   "camel": "MDC / exchange property for traceId",
    "tokens": [
     "MDC"
    ],
    "spring": "MDC.put + Filter",
-   "rule": "traceId 传播链路要补齐",
-   "anchor": "断链会导致排障失真",
+   "rule": "Complete the traceId propagation chain",
+   "anchor": "Broken chains distort troubleshooting",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "streamCaching()",
    "tokens": [
     "streamCaching"
    ],
-   "spring": "无需（MVC 无流式 body）",
-   "rule": "Camel 的流缓存是为了多次读取 body",
-   "anchor": "删除要标注",
+   "spring": "Not needed (MVC has no streaming body)",
+   "rule": "Camel's stream caching enables reading the body multiple times",
+   "anchor": "Mark as removed",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "messageHistory()",
    "tokens": [
     "messageHistory"
    ],
-   "spring": "无需 / Micrometer Tracing",
-   "rule": "调试用途",
-   "anchor": "同上",
+   "spring": "Not needed / Micrometer Tracing",
+   "rule": "Debugging aid",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "tracer()",
@@ -3838,35 +3838,35 @@
     "tracer"
    ],
    "spring": "Micrometer Tracing / OTel",
-   "rule": "可观测性替代方案要给出",
-   "anchor": "同上",
+   "rule": "Provide an observability replacement",
+   "anchor": "Same as above",
    "risk": "B",
    "kind": "config",
-   "category": "十三、配置与生命周期"
+   "category": "13. Configuration and Lifecycle"
   },
   {
    "camel": "MockEndpoint",
    "tokens": [
     "MockEndpoint"
    ],
-   "spring": "MockMvc + jsonPath 断言",
-   "rule": "原 expectedMessageCount / expectedHeaderReceived 逐条翻译",
-   "anchor": "断言数量一致",
+   "spring": "MockMvc + jsonPath assertions",
+   "rule": "Translate each expectedMessageCount / expectedHeaderReceived assertion individually",
+   "anchor": "Keep assertion counts identical",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "AdviceWith",
    "tokens": [
     "AdviceWith"
    ],
-   "spring": "@MockBean / @MockitoBean 替换依赖",
-   "rule": "路由织入 → 替换 Bean",
-   "anchor": "同上",
+   "spring": "@MockBean / @MockitoBean dependency replacement",
+   "rule": "Route weaving → Bean replacement",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "@UseAdviceWith",
@@ -3874,35 +3874,35 @@
     "UseAdviceWith"
    ],
    "spring": "@WebMvcTest",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "NotifyBuilder",
    "tokens": [
     "NotifyBuilder"
    ],
-   "spring": "Awaitility + MockMvc 轮询",
-   "rule": "异步断言，别用 Thread.sleep",
-   "anchor": "超时要显式",
+   "spring": "Awaitility + MockMvc polling",
+   "rule": "Async assertions; never use Thread.sleep",
+   "anchor": "Timeouts must be explicit",
    "risk": "B",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "ProducerTemplate.requestBody(\"direct:x\")",
    "tokens": [
     "ProducerTemplate"
    ],
-   "spring": "直接调用 Service",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "Call the Service directly",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "camel-test-spring-junit5",
@@ -3910,11 +3910,11 @@
     "camel-test"
    ],
    "spring": "@SpringBootTest + MockMvc",
-   "rule": "测试基类替换",
-   "anchor": "同上",
+   "rule": "Replace the test base class",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "@MockEndpoints",
@@ -3922,71 +3922,71 @@
     "MockEndpoints"
    ],
    "spring": "@MockBean",
-   "rule": "同上",
-   "anchor": "同上",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "assertMockEndpointsSatisfied()",
    "tokens": [
     "assertMockEndpointsSatisfied"
    ],
-   "spring": "MockMvc 断言 + verify()",
-   "rule": "同上",
-   "anchor": "同上",
+   "spring": "MockMvc assertions + verify()",
+   "rule": "Same as above",
+   "anchor": "Same as above",
    "risk": "A",
    "kind": "test",
-   "category": "十四、测试"
+   "category": "14. Testing"
   },
   {
    "camel": "<camelContext>",
    "tokens": [
     "camelContext"
    ],
-   "spring": "@SpringBootApplication + 删除 routes-include-pattern",
-   "rule": "XML 的 camelContext 由 Spring 容器接管；camel.main.routes-include-pattern 迁完后必须删除，否则启动重复加载",
-   "anchor": "启动类与 XML 文件一一对应，删除项写进计划",
+   "spring": "@SpringBootApplication + remove routes-include-pattern",
+   "rule": "Spring takes over the XML camelContext; camel.main.routes-include-pattern must be removed after migration or routes load twice at startup",
+   "anchor": "Map the startup class to the XML file one-to-one and document removals in the plan",
    "risk": "A",
    "kind": "config",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   },
   {
    "camel": "<routeContext id=\"x\">",
    "tokens": [
     "routeContext"
    ],
-   "spring": "@Configuration 内按组注册 RouteBuilder / 分组 Service",
-   "rule": "同一 routeContext 的路由在 MVC 里保持同组，不拆散",
-   "anchor": "组名作为 @RouteRef 前缀，便于回溯",
+   "spring": "RouteBuilder per group inside @Configuration / grouped Services",
+   "rule": "Routes in the same routeContext stay grouped in MVC; do not split them",
+   "anchor": "Use the group name as the @RouteRef prefix for traceability",
    "risk": "A",
    "kind": "config",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   },
   {
    "camel": "<routeContextRef ref=\"x\"/>",
    "tokens": [
     "routeContextRef"
    ],
-   "spring": "@Import / 组件扫描",
-   "rule": "引用关系转成 Spring 装配关系",
-   "anchor": "分组边界不能丢，否则报告里路由会被打散",
+   "spring": "@Import / component scanning",
+   "rule": "Convert references into Spring wiring relationships",
+   "anchor": "Group boundaries must be preserved or routes scatter in the report",
    "risk": "A",
    "kind": "config",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   },
   {
    "camel": "<endpoint id=\"x\" uri=\"...\"/>",
    "tokens": [
     "endpoint"
    ],
-   "spring": "@Bean 具名端点 / 常量",
-   "rule": "具名端点在多处引用时用 Bean 或常量替代",
-   "anchor": "端点 id 保持原名",
+   "spring": "@Bean named endpoint / constant",
+   "rule": "Replace named endpoints referenced in multiple places with Beans or constants",
+   "anchor": "Keep the endpoint id unchanged",
    "risk": "A",
    "kind": "config",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   },
   {
    "camel": "<dataFormats><json id=\"j\"/></dataFormats>",
@@ -3994,23 +3994,23 @@
     "dataFormats"
    ],
    "spring": "ObjectMapper Bean",
-   "rule": "命名 data format 在 MVC 里用 ObjectMapper Bean 表达",
-   "anchor": "id 与用途写进迁移计划",
+   "rule": "Express named data formats as ObjectMapper Beans in MVC",
+   "anchor": "Document ids and purposes in the migration plan",
    "risk": "A",
    "kind": "config",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   },
   {
-   "camel": "<routes> 与 <route id=\"x\">",
+   "camel": "<routes> and <route id=\"x\">",
    "tokens": [
     "xmlRoute"
    ],
-   "spring": "Controller 方法 / Service 方法",
-   "rule": "每个 XML route 一个方法；route 只做编排，逻辑抽 Service",
-   "anchor": "@RouteRef 用 XML 的 id；报告「原代码」列直接给 XML 片段",
+   "spring": "Controller method / Service method",
+   "rule": "One method per XML route; routes only orchestrate, extract logic into Services",
+   "anchor": "Use the XML id for @RouteRef; the \"original code\" column shows the XML snippet",
    "risk": "A",
    "kind": "config",
-   "category": "十五、XML DSL 结构"
+   "category": "15. XML DSL Structure"
   }
  ]
 }

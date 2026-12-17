@@ -5,11 +5,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Camel 全量特性示例工程。
+ * Full-feature Camel sample project.
  *
- * <p>这个工程的存在目的不是业务，而是把 Camel 的各类入口、EIP、数据格式、表达式、
- * 配置项在一套可编译、可测试的代码里铺开，作为 Camel → Spring Boot MVC 转换的输入样本。
- * 每个 route 都有稳定的 routeId，转换后可以按 routeId 一对一核对。
+ * <p>This project exists not as a business system but to spread Camel's entrypoints, EIPs, data formats,
+ * expressions, and configuration across compilable, testable code as an input sample for Camel → Spring Boot MVC conversion.
+ * Every route has a stable routeId so it can be matched one-to-one after conversion.
  */
 @SpringBootApplication
 @EnableScheduling

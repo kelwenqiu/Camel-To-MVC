@@ -6,8 +6,8 @@ import org.apache.camel.Processor;
 import org.springframework.stereotype.Component;
 
 /**
- * REST 的 {id} 路径变量会进 header，而 PUT 的 body 里没有 id。
- * XML DSL 里没有便捷的 setter 组合，所以用一个 processor 把两者拼起来。
+ * REST's {id} path variable goes into the header, while PUT's body contains no id.
+ * XML DSL has no convenient setter composition, so a processor combines the two.
  */
 @Component("statusBinder")
 public class StatusBinder implements Processor {

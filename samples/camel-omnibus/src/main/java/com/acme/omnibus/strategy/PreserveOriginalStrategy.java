@@ -4,7 +4,7 @@ import org.apache.camel.Exchange;
 import org.apache.camel.AggregationStrategy;
 
 /**
- * multicast 的聚合策略：保留进入 multicast 时的原始消息，分支结果只作副作用。
+ * Aggregation strategy for multicast: keeps the original message entering multicast; branch results are side effects only.
  */
 public class PreserveOriginalStrategy implements AggregationStrategy {
 
