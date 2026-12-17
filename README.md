@@ -72,6 +72,10 @@ samples/camel-xml-dsl/                         纯 XML DSL 示例（18 route / 2
 samples/mvc-parity-slice/                      REST 切片的 MVC 对照实现（用于回放比对）
 parity/                                        用例集 + 基线 trace + 比对报告（实跑产物）
 examples/camel-to-mvc-report.example.html      三列审查报告实跑样例
+.opencode/agents/camel-to-spring-mvc.md        多 Agent 流程中的转换角色（上游 Copilot agent 的 OpenCode 适配）
+.opencode/skills/camel-to-spring-mvc/          转换 skill（映射表 + 盘点/骨架/报告脚本）
+.opencode/skills/camel-mvc-parity/             录制验收 skill（用例生成、stub 脚手架、Tape 录制、前后对比脚本与规范）
+.opencode/agents/camel-mvc-*.md                多 Agent 编排：orchestrator / test / stub / qa
 ```
 
 ## 示例工程：`samples/camel-omnibus`
@@ -284,6 +288,37 @@ python3 tools/camel_parity.py diff   --baseline parity/baseline/camel.trace.json
 
 > 关键约束：两侧必须**从同一个干净状态**、用**同一份用例**、**同一顺序**跑。
 > 内存库的 ID 序列跑第二轮就变了，基线立刻失真。
+
+## OpenCode 多 Agent 协作（Tape 录制验收）
+
+把「Camel 迁移到 Spring MVC 前后的功能确定性测试」做成可自动编排的六步流水线：
+**test 生成全覆盖用例 → stub 生成 HTTP/MQ 确定性替身 → 录制 before → camel-to-spring-mvc 转换 → 同一脚本录制 after → QA 对比评审**。
+
+| 角色 | 模式 | 职责 |
+|---|---|---|
+| `camel-mvc-orchestrator` | primary | 编排六步流程、检查 gate、失败回退、最终汇报（不直接改代码/跑命令） |
+| `camel-mvc-test` | subagent | 第 1 步扫描代码生成全覆盖用例；第 3 步挂 Tape 录 `recordings/before`；第 5 步用同一份用例录 `recordings/after` |
+| `camel-mvc-stub` | subagent | 第 2 步生成 WireMock mappings、MQ 发送/重置脚本、docker-compose |
+| `camel-to-spring-mvc` | subagent | 第 4 步执行转换：沿用本仓库阶段 0–6 流水线（盘点 → 映射计划 → L1/L2 骨架 → 逐路由迁移 → 三列报告），行为基线读取 Tape `recordings/before` |
+| `camel-mvc-qa` | subagent | 第 6 步运行 `compare_runs.py` 逐条 review 差异，输出 `parity-tests/qa/qa-report.md`（PASS / FAIL / NEEDS_REVIEW） |
+
+与上面 `camel_parity.py` 方案的区别：基线改用 Tape Java Agent 录制，除 HTTP 响应外还记录 SQL、文件、下游 HTTP、MQ 事件（每请求一个格式化 JSON），适合下游更复杂的迁移验收。
+
+使用方式：在目标 Camel 工程根目录放入 `.opencode/agents/` 与 `.opencode/skills/{camel-mvc-parity,camel-to-spring-mvc}/`，在 OpenCode 中切换到 `camel-mvc-orchestrator`，提供项目根、app jar、端口/健康检查、`tape-agent.jar`、`tape.properties` 与 stub 端口等参数。
+
+**必须准备的运行件**
+
+- `tape-agent.jar`（`-javaagent` 方式挂载，启动应用时传入）与 `tape.properties`（建议 `excludePaths=^/actuator(/.*)?$`）
+- 下游 stub 运行环境：WireMock（默认 8089）与所需 MQ broker（Kafka / RabbitMQ 等），由 `.opencode/skills/camel-mvc-parity/scripts/scaffold_stubs.py` 生成 `docker-compose.yml`、mapping、发送与重置脚本
+
+**关键门禁与产物**
+
+- 用例：每个 HTTP 入口覆盖 happy / validation / not-found（如适用）/ unauthorized（如适用），每个 MQ 消费者有可执行 trigger，无 `_draft` / `disabled` 残留
+- 录制：`manifest.status=finished`，`verify_run.py` 通过，`results.json` 无 failed / skipped，`counts` 覆盖预期事件类别
+- 转换：`.camel-migration/inventory.json` 中 `unmapped=0`、`degraded` 为空；`docs/camel-migration-plan.md` + `.camel-migration/mapping.json` 经确认；`camel_diff_report.py --fail-under 0.9 --strict-unmapped` 退出码 0；未改 `cases` / `stubs` / `recordings`
+- 对比：`parity-tests/qa/compare-report.*` 与 `qa-report.md`，回归差异为 0 或全部有证据归为已批准预期
+
+产物目录（目标工程根）：`parity-tests/{api-inventory.json,cases/,stubs/,migration/,qa/}`、`recordings/{before,after}`、`.camel-migration/`、`docs/`。流程、gate 回退与规范见 `.opencode/skills/camel-mvc-parity/references/workflow.md`，stub 与 QA 规范见 `stub-guide.md`、`qa-review.md`，Tape 埋点覆盖边界见 `tape-coverage.md`。
 
 ## 两个契约文件
 

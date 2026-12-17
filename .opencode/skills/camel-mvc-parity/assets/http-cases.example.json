@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "products-get-happy",
+      "method": "GET",
+      "path": "/api/products/SKU-001",
+      "expectStatus": 200,
+      "headers": {
+        "Accept": "application/json"
+      }
+    },
+    {
+      "id": "products-get-not-found",
+      "method": "GET",
+      "path": "/api/products/SKU-404",
+      "expectStatus": 404
+    },
+    {
+      "id": "orders-create-happy",
+      "method": "POST",
+      "path": "/api/orders",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "customer": "alice",
+        "sku": "SKU-001",
+        "qty": 2
+      },
+      "expectStatus": 201
+    },
+    {
+      "id": "orders-create-missing-field",
+      "method": "POST",
+      "path": "/api/orders",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "customer": "alice",
+        "sku": "SKU-001"
+      },
+      "expectStatus": 400
+    },
+    {
+      "id": "orders-get-first",
+      "method": "GET",
+      "path": "/api/orders/1",
+      "expectStatus": 200
+    },
+    {
+      "id": "orders-get-not-found",
+      "method": "GET",
+      "path": "/api/orders/999999",
+      "expectStatus": 404
+    },
+    {
+      "id": "mq-order-created-consume",
+      "kind": "trigger",
+      "command": "python3 send_mq.py --queue orders.created --file fixtures/order-created.json",
+      "settleMs": 2000
+    }
+  ]
+}
