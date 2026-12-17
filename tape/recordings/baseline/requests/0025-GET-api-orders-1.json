@@ -1,0 +1,66 @@
+{
+  "runId": "baseline",
+  "requestId": "0025-GET-api-orders-1",
+  "traceId": "demo-3",
+  "timestamp": "2026-12-16T08:36:31.999200534Z",
+  "durationMs": 5,
+  "request": {
+    "method": "GET",
+    "path": "/api/orders/1",
+    "query": null,
+    "headers": {
+      "accept": "*/*",
+      "host": "127.0.0.1:18080",
+      "user-agent": "curl/8.5.0",
+      "x-tape-trace-id": "demo-3"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 0,
+    "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body": "",
+    "bodyTruncated": false,
+    "bodyRef": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 136,
+    "bodySha256": "22d0ae7b016d27ca86c5b2794e1fce5818a2feb56698fae23905e880e2efa8a1",
+    "body": "{\"id\":1,\"customer\":\"alice\",\"sku\":\"SKU-001\",\"qty\":2,\"unitPrice\":19.99,\"total\":39.98,\"status\":\"CREATED\",\"createdAt\":\"2026-12-16T16:36:31\"}",
+    "bodyTruncated": false,
+    "bodyRef": null,
+    "error": null
+  },
+  "events": [
+    {
+      "seq": 24,
+      "type": "sql",
+      "timestamp": "2026-12-16T08:36:31.997841701Z",
+      "durationMs": 1,
+      "operation": "query",
+      "sql": "select id, customer, sku, qty, unit_price, total, status, created_at from orders where id = ?",
+      "params": [
+        1
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "customer": "alice",
+          "sku": "SKU-001",
+          "qty": 2,
+          "unit_price": 19.99,
+          "total": 39.98,
+          "status": "CREATED",
+          "created_at": "2026-12-16 16:36:31.0"
+        }
+      ],
+      "rowCount": 1,
+      "rowsTruncated": false,
+      "updateCount": null,
+      "error": null
+    }
+  ]
+}

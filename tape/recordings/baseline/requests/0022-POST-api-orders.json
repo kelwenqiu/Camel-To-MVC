@@ -1,0 +1,151 @@
+{
+  "runId": "baseline",
+  "requestId": "0022-POST-api-orders",
+  "traceId": "demo-2",
+  "timestamp": "2026-12-16T08:36:31.984267296Z",
+  "durationMs": 175,
+  "request": {
+    "method": "POST",
+    "path": "/api/orders",
+    "query": null,
+    "headers": {
+      "accept": "*/*",
+      "content-length": "44",
+      "content-type": "application/json",
+      "host": "127.0.0.1:18080",
+      "user-agent": "curl/8.5.0",
+      "x-tape-trace-id": "demo-2"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 44,
+    "bodySha256": "d85dfa4d34e3d523d3621ec37210cdb9c0c68299d92eff233150b9b5377d0526",
+    "body": "{\"customer\":\"alice\",\"sku\":\"SKU-001\",\"qty\":2}",
+    "bodyTruncated": false,
+    "bodyRef": null
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 136,
+    "bodySha256": "22d0ae7b016d27ca86c5b2794e1fce5818a2feb56698fae23905e880e2efa8a1",
+    "body": "{\"id\":1,\"customer\":\"alice\",\"sku\":\"SKU-001\",\"qty\":2,\"unitPrice\":19.99,\"total\":39.98,\"status\":\"CREATED\",\"createdAt\":\"2026-12-16T16:36:31\"}",
+    "bodyTruncated": false,
+    "bodyRef": null,
+    "error": null
+  },
+  "events": [
+    {
+      "seq": 17,
+      "type": "sql",
+      "timestamp": "2026-12-16T08:36:31.874664549Z",
+      "durationMs": 0,
+      "operation": "query",
+      "sql": "select sku, name, unit_price from products where sku = ?",
+      "params": [
+        "SKU-001"
+      ],
+      "rows": [
+        {
+          "sku": "SKU-001",
+          "name": "Mechanical Keyboard",
+          "unit_price": 19.99
+        }
+      ],
+      "rowCount": 1,
+      "rowsTruncated": false,
+      "updateCount": null,
+      "error": null
+    },
+    {
+      "seq": 18,
+      "type": "http_client",
+      "timestamp": "2026-12-16T08:36:31.953552742Z",
+      "durationMs": 66,
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:42403/quote?sku=SKU-001&qty=2",
+        "headers": {
+          "accept": "application/json, application/*+json"
+        },
+        "bodyEncoding": "text",
+        "bodySize": 0,
+        "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body": "",
+        "bodyTruncated": false,
+        "bodyRef": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-length": "81",
+          "content-type": "application/json",
+          "date": "Wed, 16 Dec 2026 08:36:31 GMT"
+        },
+        "bodyEncoding": "text",
+        "bodySize": 81,
+        "bodySha256": "168e656b93dc1a87088cddf687aca491a690283cb8d981e45b4dc853989550b4",
+        "body": "{\"sku\":\"SKU-001\",\"qty\":2,\"unitPrice\":19.99,\"total\":39.98,\"quoteId\":\"Q-SKU-001-2\"}",
+        "bodyTruncated": false,
+        "bodyRef": null,
+        "error": null
+      }
+    },
+    {
+      "seq": 19,
+      "type": "sql",
+      "timestamp": "2026-12-16T08:36:31.959833611Z",
+      "durationMs": 1,
+      "operation": "update",
+      "sql": "insert into orders (customer, sku, qty, unit_price, total, status, created_at) values (?, ?, ?, ?, ?, ?, ?)",
+      "params": [
+        "alice",
+        "SKU-001",
+        2,
+        19.99,
+        39.98,
+        "CREATED",
+        "2026-12-16 16:36:31.0"
+      ],
+      "rows": null,
+      "rowCount": null,
+      "rowsTruncated": false,
+      "updateCount": 1,
+      "error": null
+    },
+    {
+      "seq": 20,
+      "type": "file",
+      "timestamp": "2026-12-16T08:36:31.977724750Z",
+      "operation": "write",
+      "path": "out/order-1.txt",
+      "content": "Order 1 | customer=alice | sku=SKU-001 | qty=2 | total=39.98 | status=CREATED\n",
+      "contentEncoding": "text",
+      "contentSize": 78,
+      "contentSha256": "188837d5feb750e8db3ebd25f12accc480a3370f7be01136e22105a8f14e09a9",
+      "contentTruncated": false,
+      "contentRef": null
+    },
+    {
+      "seq": 21,
+      "type": "message",
+      "timestamp": "2026-12-16T08:36:31.978689078Z",
+      "durationMs": 0,
+      "channel": "spring-event",
+      "operation": "publish",
+      "target": "io.tape.sample.OrderCreatedEvent",
+      "headers": {
+        "event-class": "io.tape.sample.OrderCreatedEvent"
+      },
+      "payloadEncoding": "text",
+      "payloadSize": 99,
+      "payloadSha256": "930c8be03503d79990d68c0c315b42fab7ae683d692a8f1b66fcfb8aed133d42",
+      "payload": "OrderCreatedEvent{orderId=1, customer='alice', sku='SKU-001', qty=2, total=39.98, status='CREATED'}",
+      "payloadTruncated": false,
+      "payloadRef": null,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "runId": "baseline",
+  "requestId": "0015-GET-api-products-sku-001",
+  "traceId": "demo-1",
+  "timestamp": "2026-12-16T08:36:31.783021189Z",
+  "durationMs": 133,
+  "request": {
+    "method": "GET",
+    "path": "/api/products/SKU-001",
+    "query": null,
+    "headers": {
+      "accept": "*/*",
+      "host": "127.0.0.1:18080",
+      "user-agent": "curl/8.5.0",
+      "x-tape-trace-id": "demo-1"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 0,
+    "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body": "",
+    "bodyTruncated": false,
+    "bodyRef": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 64,
+    "bodySha256": "a1f1d715fae8ec84cd45f8d8ac503ab4713677af848007706eb0235eb840b691",
+    "body": "{\"sku\":\"SKU-001\",\"name\":\"Mechanical Keyboard\",\"unitPrice\":19.99}",
+    "bodyTruncated": false,
+    "bodyRef": null,
+    "error": null
+  },
+  "events": [
+    {
+      "seq": 14,
+      "type": "sql",
+      "timestamp": "2026-12-16T08:36:31.713989589Z",
+      "durationMs": 11,
+      "operation": "query",
+      "sql": "select sku, name, unit_price from products where sku = ?",
+      "params": [
+        "SKU-001"
+      ],
+      "rows": [
+        {
+          "sku": "SKU-001",
+          "name": "Mechanical Keyboard",
+          "unit_price": 19.99
+        }
+      ],
+      "rowCount": 1,
+      "rowsTruncated": false,
+      "updateCount": null,
+      "error": null
+    }
+  ]
+}

@@ -14,7 +14,7 @@ description: 为 Camel 迁移到 Spring MVC 的功能确定性测试录制基线
 ## 开始前确认（缺失就问用户，不要猜）
 
 1. **项目根目录**：待测应用代码所在目录
-2. **Tape agent jar**：默认 `<tape 仓库>/tape-agent/target/tape-agent.jar`；不存在时先在 tape 仓库执行 `mvn -q -DskipTests package`
+2. **Tape agent jar**：默认 `tape/tape-agent/target/tape-agent.jar`（本仓库 `tape/` 模块）；不存在时先在 `tape/` 执行 `mvn -q -DskipTests package`
 3. **启动方式**：可执行 jar 路径、主端口、健康检查 URL（如 `/actuator/health` 或任意返回 200 的 GET）
 4. **下游依赖**：HTTP 下游地址与 stub 启动方式；MQ broker 地址与清空方式（见第 3 步）
 5. **run 名**：改造前用 `before`，改造后用 `after`；输出目录默认 `./recordings/<run>`

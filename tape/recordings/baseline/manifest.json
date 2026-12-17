@@ -1,0 +1,54 @@
+{
+  "tool": "tape-agent",
+  "version": "0.1.0",
+  "runId": "baseline",
+  "runDir": "/workspace/tape-agent/recordings/baseline",
+  "status": "finished",
+  "startedAt": "2026-12-16T08:36:28.134791852Z",
+  "finishedAt": "2026-12-16T08:36:32.219481754Z",
+  "capturedCategories": [
+    "http-server",
+    "http-client",
+    "sql",
+    "file",
+    "message"
+  ],
+  "counts": {
+    "http-server": 7,
+    "http-client": 3,
+    "sql": 14,
+    "file": 3,
+    "message": 15
+  },
+  "requestFiles": 7,
+  "backgroundEvents": 20,
+  "layout": {
+    "background": "background.json (events without a trace, e.g. startup SQL)",
+    "requests": "requests/<seq>-<METHOD>-<path>.json (one formatted JSON file per inbound HTTP request)"
+  },
+  "config": {
+    "outputDir": "/workspace/tape-agent/recordings",
+    "requestedRunId": "baseline",
+    "enabled": true,
+    "httpServer": true,
+    "httpClient": true,
+    "jdbc": true,
+    "file": true,
+    "message": true,
+    "maxInlineBytes": 262144,
+    "maxSqlRows": 10000,
+    "fileRoot": "/workspace/tape-agent/examples/sample-springboot/target/sample-files",
+    "redactHeaders": [
+      "authorization",
+      "cookie",
+      "set-cookie",
+      "proxy-authorization"
+    ],
+    "excludePaths": [
+      "^/actuator(/.*)?$"
+    ]
+  },
+  "javaVersion": "20",
+  "javaVendor": "Azul Systems, Inc.",
+  "pid": 6975
+}

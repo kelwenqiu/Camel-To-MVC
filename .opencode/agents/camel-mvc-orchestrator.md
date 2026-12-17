@@ -34,7 +34,7 @@ permissions:
 ## 开始前必须确认（缺失就向用户提问，不要猜）
 
 1. **项目根目录**（Camel 应用源码）
-2. **Tape agent jar**：默认 `<tape 仓库>/tape-agent/target/tape-agent.jar`；不存在时告知用户先构建
+2. **Tape agent jar**：默认 `tape/tape-agent/target/tape-agent.jar`（本仓库 `tape/` 模块，`cd tape && mvn -q -DskipTests package`）；不存在时告知用户先构建
 3. **应用构建与启动方式**：app jar 路径、主端口、健康检查 URL（建议 `/actuator/health`）、需要传给应用的参数/profile
 4. **Tape 配置**：`tape.properties` 路径（需包含 `excludePaths` 排除健康检查路径），输出根目录（默认 `./recordings`）
 5. **MQ / HTTP stub 端口**：默认 WireMock 8089；MQ broker 端口与清空方式

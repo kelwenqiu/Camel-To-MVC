@@ -1,0 +1,52 @@
+{
+  "runId": "baseline",
+  "requestId": "0028-GET-api-orders-1-confirmation",
+  "traceId": "demo-4",
+  "timestamp": "2026-12-16T08:36:32.011078770Z",
+  "durationMs": 3,
+  "request": {
+    "method": "GET",
+    "path": "/api/orders/1/confirmation",
+    "query": null,
+    "headers": {
+      "accept": "*/*",
+      "host": "127.0.0.1:18080",
+      "user-agent": "curl/8.5.0",
+      "x-tape-trace-id": "demo-4"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 0,
+    "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body": "",
+    "bodyTruncated": false,
+    "bodyRef": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain;charset=UTF-8"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 78,
+    "bodySha256": "188837d5feb750e8db3ebd25f12accc480a3370f7be01136e22105a8f14e09a9",
+    "body": "Order 1 | customer=alice | sku=SKU-001 | qty=2 | total=39.98 | status=CREATED\n",
+    "bodyTruncated": false,
+    "bodyRef": null,
+    "error": null
+  },
+  "events": [
+    {
+      "seq": 27,
+      "type": "file",
+      "timestamp": "2026-12-16T08:36:32.008357976Z",
+      "operation": "read",
+      "path": "out/order-1.txt",
+      "content": "Order 1 | customer=alice | sku=SKU-001 | qty=2 | total=39.98 | status=CREATED\n",
+      "contentEncoding": "text",
+      "contentSize": 78,
+      "contentSha256": "188837d5feb750e8db3ebd25f12accc480a3370f7be01136e22105a8f14e09a9",
+      "contentTruncated": false,
+      "contentRef": null
+    }
+  ]
+}

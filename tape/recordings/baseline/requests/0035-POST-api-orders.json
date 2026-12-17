@@ -1,0 +1,151 @@
+{
+  "runId": "baseline",
+  "requestId": "0035-POST-api-orders",
+  "traceId": "demo-5",
+  "timestamp": "2026-12-16T08:36:32.024079983Z",
+  "durationMs": 6,
+  "request": {
+    "method": "POST",
+    "path": "/api/orders",
+    "query": null,
+    "headers": {
+      "accept": "*/*",
+      "content-length": "42",
+      "content-type": "application/json",
+      "host": "127.0.0.1:18080",
+      "user-agent": "curl/8.5.0",
+      "x-tape-trace-id": "demo-5"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 42,
+    "bodySha256": "3662553e6f333eab2ceb8fd2b6bec521f48aee08219d9b823fc44954f257b25d",
+    "body": "{\"customer\":\"bob\",\"sku\":\"SKU-002\",\"qty\":3}",
+    "bodyTruncated": false,
+    "bodyRef": null
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 135,
+    "bodySha256": "209ea40a0dc7ccdb2d16b966917bfe855c34dd625242ca73d94bbc590e85ce15",
+    "body": "{\"id\":2,\"customer\":\"bob\",\"sku\":\"SKU-002\",\"qty\":3,\"unitPrice\":49.50,\"total\":148.50,\"status\":\"CREATED\",\"createdAt\":\"2026-12-16T16:36:32\"}",
+    "bodyTruncated": false,
+    "bodyRef": null,
+    "error": null
+  },
+  "events": [
+    {
+      "seq": 30,
+      "type": "sql",
+      "timestamp": "2026-12-16T08:36:32.019258725Z",
+      "durationMs": 0,
+      "operation": "query",
+      "sql": "select sku, name, unit_price from products where sku = ?",
+      "params": [
+        "SKU-002"
+      ],
+      "rows": [
+        {
+          "sku": "SKU-002",
+          "name": "USB-C Hub",
+          "unit_price": 49.50
+        }
+      ],
+      "rowCount": 1,
+      "rowsTruncated": false,
+      "updateCount": null,
+      "error": null
+    },
+    {
+      "seq": 31,
+      "type": "http_client",
+      "timestamp": "2026-12-16T08:36:32.021743893Z",
+      "durationMs": 2,
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:42403/quote?sku=SKU-002&qty=3",
+        "headers": {
+          "accept": "application/json, application/*+json"
+        },
+        "bodyEncoding": "text",
+        "bodySize": 0,
+        "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body": "",
+        "bodyTruncated": false,
+        "bodyRef": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-length": "82",
+          "content-type": "application/json",
+          "date": "Wed, 16 Dec 2026 08:36:32 GMT"
+        },
+        "bodyEncoding": "text",
+        "bodySize": 82,
+        "bodySha256": "86fa1cf6cd0c54f767851fc1d7da20d6d09523b65d6c4836fc9c32a80338591e",
+        "body": "{\"sku\":\"SKU-002\",\"qty\":3,\"unitPrice\":49.50,\"total\":148.50,\"quoteId\":\"Q-SKU-002-3\"}",
+        "bodyTruncated": false,
+        "bodyRef": null,
+        "error": null
+      }
+    },
+    {
+      "seq": 32,
+      "type": "sql",
+      "timestamp": "2026-12-16T08:36:32.022363325Z",
+      "durationMs": 0,
+      "operation": "update",
+      "sql": "insert into orders (customer, sku, qty, unit_price, total, status, created_at) values (?, ?, ?, ?, ?, ?, ?)",
+      "params": [
+        "bob",
+        "SKU-002",
+        3,
+        49.50,
+        148.50,
+        "CREATED",
+        "2026-12-16 16:36:32.0"
+      ],
+      "rows": null,
+      "rowCount": null,
+      "rowsTruncated": false,
+      "updateCount": 1,
+      "error": null
+    },
+    {
+      "seq": 33,
+      "type": "file",
+      "timestamp": "2026-12-16T08:36:32.022807159Z",
+      "operation": "write",
+      "path": "out/order-2.txt",
+      "content": "Order 2 | customer=bob | sku=SKU-002 | qty=3 | total=148.50 | status=CREATED\n",
+      "contentEncoding": "text",
+      "contentSize": 77,
+      "contentSha256": "07c72ceba25ae4542504f9daf4b2908265eeafc4768c99c21bb0daabc4831eca",
+      "contentTruncated": false,
+      "contentRef": null
+    },
+    {
+      "seq": 34,
+      "type": "message",
+      "timestamp": "2026-12-16T08:36:32.023016917Z",
+      "durationMs": 0,
+      "channel": "spring-event",
+      "operation": "publish",
+      "target": "io.tape.sample.OrderCreatedEvent",
+      "headers": {
+        "event-class": "io.tape.sample.OrderCreatedEvent"
+      },
+      "payloadEncoding": "text",
+      "payloadSize": 98,
+      "payloadSha256": "f92de5bbcfedb4ac689901e648bbf5eacd12d2fcb0b4ca490836212b8f29d442",
+      "payload": "OrderCreatedEvent{orderId=2, customer='bob', sku='SKU-002', qty=3, total=148.50, status='CREATED'}",
+      "payloadTruncated": false,
+      "payloadRef": null,
+      "error": null
+    }
+  ]
+}

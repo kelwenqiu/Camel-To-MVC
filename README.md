@@ -76,6 +76,7 @@ examples/camel-to-mvc-report.example.html      三列审查报告实跑样例
 .opencode/skills/camel-to-spring-mvc/          转换 skill（映射表 + 盘点/骨架/报告脚本）
 .opencode/skills/camel-mvc-parity/             录制验收 skill（用例生成、stub 脚手架、Tape 录制、前后对比脚本与规范）
 .opencode/agents/camel-mvc-*.md                多 Agent 编排：orchestrator / test / stub / qa
+tape/                                          Tape Java Agent 源码（tape-runtime / tape-agent / 示例应用 / demo 与录制样例）
 ```
 
 ## 示例工程：`samples/camel-omnibus`
@@ -308,7 +309,7 @@ python3 tools/camel_parity.py diff   --baseline parity/baseline/camel.trace.json
 
 **必须准备的运行件**
 
-- `tape-agent.jar`（`-javaagent` 方式挂载，启动应用时传入）与 `tape.properties`（建议 `excludePaths=^/actuator(/.*)?$`）
+- `tape-agent.jar`（`-javaagent` 方式挂载，启动应用时传入）：源码已在本仓库 `tape/`，执行 `cd tape && mvn -q -DskipTests package` 构建出 `tape/tape-agent/target/tape-agent.jar`；另需 `tape.properties`（建议 `excludePaths=^/actuator(/.*)?$`）
 - 下游 stub 运行环境：WireMock（默认 8089）与所需 MQ broker（Kafka / RabbitMQ 等），由 `.opencode/skills/camel-mvc-parity/scripts/scaffold_stubs.py` 生成 `docker-compose.yml`、mapping、发送与重置脚本
 
 **关键门禁与产物**

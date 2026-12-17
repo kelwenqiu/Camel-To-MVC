@@ -1,0 +1,75 @@
+{
+  "runId": "baseline",
+  "requestId": "0041-POST-api-echo",
+  "traceId": "demo-7",
+  "timestamp": "2026-12-16T08:36:32.216560612Z",
+  "durationMs": 176,
+  "request": {
+    "method": "POST",
+    "path": "/api/echo",
+    "query": null,
+    "headers": {
+      "accept": "*/*",
+      "content-length": "30",
+      "content-type": "application/json",
+      "host": "127.0.0.1:18080",
+      "user-agent": "curl/8.5.0",
+      "x-tape-trace-id": "demo-7"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 30,
+    "bodySha256": "ea55fb7b2b241a8797906fe40ad8fbde68ab12347c3dc043d727896c727539a4",
+    "body": "{\"message\":\"hello-restclient\"}",
+    "bodyTruncated": false,
+    "bodyRef": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyEncoding": "text",
+    "bodySize": 71,
+    "bodySha256": "b1b37edb5beca276fa1f3ce5bf0f0570695d5d8da0197d0c28264d6441567f4f",
+    "body": "{\"echo\":\"{\\\"message\\\":\\\"{\\\\\\\"message\\\\\\\":\\\\\\\"hello-restclient\\\\\\\"}\\\"}\"}",
+    "bodyTruncated": false,
+    "bodyRef": null,
+    "error": null
+  },
+  "events": [
+    {
+      "seq": 40,
+      "type": "http_client",
+      "timestamp": "2026-12-16T08:36:32.215743652Z",
+      "durationMs": 60,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:42403/echo",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "bodyEncoding": "text",
+        "bodySize": 48,
+        "bodySha256": "8204faf47dc59585120d484f8cec4b7633d4504dd0aa68b6de9d94ef2a27da71",
+        "body": "{\"message\":\"{\\\"message\\\":\\\"hello-restclient\\\"}\"}",
+        "bodyTruncated": false,
+        "bodyRef": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-length": "71",
+          "content-type": "application/json",
+          "date": "Wed, 16 Dec 2026 08:36:32 GMT"
+        },
+        "bodyEncoding": "text",
+        "bodySize": 71,
+        "bodySha256": "b1b37edb5beca276fa1f3ce5bf0f0570695d5d8da0197d0c28264d6441567f4f",
+        "body": "{\"echo\":\"{\\\"message\\\":\\\"{\\\\\\\"message\\\\\\\":\\\\\\\"hello-restclient\\\\\\\"}\\\"}\"}",
+        "bodyTruncated": false,
+        "bodyRef": null,
+        "error": null
+      }
+    }
+  ]
+}
