@@ -1,0 +1,7 @@
+.security-review/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store

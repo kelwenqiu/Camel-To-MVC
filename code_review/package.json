@@ -1,0 +1,16 @@
+{
+  "name": "opencode-onto-api-review",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ontology-driven, endpoint-centric API security review agents for OpenCode V2",
+  "scripts": {
+    "test": "python3 -m pytest -q",
+    "typecheck:plugin": "tsc -p tsconfig.plugin.json"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.7",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

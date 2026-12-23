@@ -1,0 +1,512 @@
+version: "1.0.0"
+updated: "2026-12-22"
+name: OWASP endpoint review catalog
+description: >-
+  Review questions, code signals and cross-taxonomy hints used by endpoint-reviewer.
+  Coverage must be reported for every category for every endpoint; "not_applicable"
+  requires a concrete reason, and "checked_no_issue" requires relevant code to have
+  been read.
+
+taxonomies:
+  owasp_api_2023:
+    title: OWASP API Security Top 10 2023
+    url: https://owasp.org/API-Security/editions/2023/en/0x11-t10/
+    categories:
+      API1:2023:
+        name: Broken Object Level Authorization
+        focus: >-
+          Every object identifier supplied by the client must be bound to an
+          authorization decision on the server before data is read or mutated.
+        endpoint_questions:
+          - Does the handler load an object using a client-controlled id, then return or mutate it?
+          - Is ownership, tenant, organization or sharing permission checked against the authenticated principal?
+          - Is the check applied in the data query (scoped lookup) or only after loading the object?
+          - Are nested resources, bulk endpoints, exports, search and GraphQL resolvers covered?
+          - Can a parent id be swapped for a child id, or a child id used under another parent?
+          - Do admin or internal endpoints reuse the same object lookup without additional scope checks?
+        code_signals:
+          - findById / get / findOne / query by request id without an owner or tenant predicate
+          - comparison against a client-supplied owner_id, tenant_id or role claim
+          - authorization check only in a frontend, gateway or after the data has already been returned
+          - batch or list endpoints that accept arbitrary ids
+          - soft-deleted or historical records still reachable by id
+        review_evidence:
+          - handler signature and parameter source
+          - repository or ORM query with its where-clause
+          - ownership or policy check, or the absence of one
+        not_applicable_when: The endpoint does not read, mutate or derive a specific stored object (for example a static health check).
+        maps_to: [A01:2025]
+
+      API2:2023:
+        name: Broken Authentication
+        focus: >-
+          Authentication mechanisms must reliably establish the caller identity
+          and reject forged, expired, replayed or downgraded credentials.
+        endpoint_questions:
+          - Which authentication middleware or dependency protects the handler, and is it always executed?
+          - Are JWTs signature-verified with an expected algorithm, issuer, audience and expiry?
+          - Are API keys, session cookies and service tokens validated server-side with constant-time comparison where relevant?
+          - Is there a path that skips authentication (optional auth, health, debug, method override, internal header trust)?
+          - Are brute-force, credential-stuffing and token-replay protections present on login, OTP and refresh flows?
+          - Are secrets, signing keys and password hashes handled without hardcoding or weak algorithms?
+        code_signals:
+          - verify_signature false, jwt.decode without verification, missing algorithms allowlist
+          - hardcoded JWT secret, API key or default password
+          - trusting X-User-Id, X-Forwarded-User or X-Admin headers from untrusted networks
+          - optional authentication middleware on a sensitive route
+          - long-lived tokens without revocation or rotation
+          - password comparison with == or weak hashing (MD5, SHA1, unsalted)
+        review_evidence:
+          - authentication dependency or middleware registration
+          - token verification options and key source
+          - route-level overrides that disable authentication
+        not_applicable_when: The endpoint is intentionally public and performs no identity-dependent action.
+        maps_to: [A07:2025, A04:2025]
+
+      API3:2023:
+        name: Broken Object Property Level Authorization
+        focus: >-
+          Clients must not read or write object properties they are not authorized
+          for. This combines excessive data exposure and mass assignment.
+        endpoint_questions:
+          - Does the response serialize the full database model or entity instead of an explicit output DTO?
+          - Are sensitive fields (password hashes, tokens, internal flags, PII, cost, tenant ids) filtered per caller?
+          - Does the handler bind the whole request body to a model (Object.assign, **kwargs, Model(**body), automatic binding)?
+          - Are writable fields allowlisted by role and operation, especially role, is_admin, tenant_id, owner_id, price and status?
+          - Can a caller update fields that are readable but never writable?
+          - Do different roles see different projections of the same object?
+        code_signals:
+          - return orm_object / serializer without fields or exclude
+          - Object.assign(entity, req.body), setattr(obj, key, value), Model(**request.json)
+          - mass-assignment allowlist missing on PATCH/PUT/POST
+          - GraphQL type exposing internal fields
+          - response contains password, token, secret, internal notes or raw PII
+        review_evidence:
+          - input model or DTO definition
+          - field assignment or update call
+          - response serializer or projection
+        not_applicable_when: The endpoint reads or writes no object properties (for example a static ping).
+        maps_to: [A01:2025]
+
+      API4:2023:
+        name: Unrestricted Resource Consumption
+        focus: >-
+          Requests must not be able to consume unbounded CPU, memory, storage,
+          bandwidth, money or third-party quota.
+        endpoint_questions:
+          - Are pagination limits mandatory and capped, with bounded page size?
+          - Are request body, file upload, header and query sizes limited?
+          - Are expensive operations (regex, exports, reports, image processing, search, LLM calls) bounded and rate limited?
+          - Are timeouts and concurrency caps set on outbound calls and database queries?
+          - Can a single request trigger unbounded fan-out or repeated third-party calls?
+          - Are GraphQL depth/complexity and batch sizes limited?
+        code_signals:
+          - limit/offset/page_size taken from request without a maximum
+          - .all() / full-table export or unbounded streaming
+          - user-controlled regex or recursive parsing
+          - missing timeout, retry storm, unbounded Promise.all over user input
+          - file upload without size/type limits
+          - no rate limiter on login, OTP, search or costly endpoints
+        review_evidence:
+          - pagination and size validation
+          - loop, recursion or fan-out bounds
+          - middleware rate limits and timeouts
+        not_applicable_when: The endpoint is a constant-time static response with no input and no downstream work.
+        maps_to: [A06:2025]
+
+      API5:2023:
+        name: Broken Function Level Authorization
+        focus: >-
+          Every function or HTTP method must enforce role, permission or policy
+          checks. Administrative and internal functions need explicit protection.
+        endpoint_questions:
+          - Does the route require a role, permission, scope or policy check in addition to authentication?
+          - Can a regular user call an admin, support, internal, export, refund or debug function?
+          - Are alternative HTTP methods, case variations, trailing slashes or path normalization bypasses handled?
+          - Are checks centralized and deny-by-default, or scattered and easy to forget?
+          - Does the handler trust a role or permission claim from the request body or query?
+          - Are batch/bulk operations authorized per item and per action?
+        code_signals:
+          - authenticated route with no role/permission middleware or decorator
+          - admin path only protected by a frontend route guard or API gateway rule not visible in code
+          - missing method-level check on PATCH, DELETE, PUT compared with GET
+          - "`if role == \"admin\"` only in one branch while another branch mutates data"
+          - header or body supplied role/permission
+        review_evidence:
+          - route decorator and middleware chain
+          - role/permission/policy predicate in handler or policy layer
+          - test or configuration that shows the intended role model
+        not_applicable_when: The endpoint is public and does not perform a privileged or user-specific function.
+        maps_to: [A01:2025]
+
+      API6:2023:
+        name: Unrestricted Access to Sensitive Business Flows
+        focus: >-
+          Business flows that can be abused by automation (purchases, refunds,
+          coupons, invitations, reviews, bookings, OTP) need anti-automation and
+          business invariants, not only technical authorization.
+        endpoint_questions:
+          - What business action can be repeated or automated for profit or harm?
+          - Are there rate limits, quotas, idempotency keys, CAPTCHA or device/risk controls?
+          - Are business invariants enforced server-side (one refund per order, coupon per user, stock bounds, price recomputation)?
+          - Can state transitions be skipped or replayed?
+          - Is the flow protected against concurrent duplicate requests?
+          - Are high-value actions logged and monitored?
+        code_signals:
+          - refund, redeem, coupon, vote, invite, book, purchase, reset-password, OTP handlers
+          - no idempotency or uniqueness constraint on the action
+          - price, discount, quantity or status trusted from the client
+          - missing transaction/locking around state transitions
+          - no rate limit or abuse monitoring
+        review_evidence:
+          - handler state machine and invariants
+          - database constraints or transactional locks
+          - rate-limit or risk-control hooks
+        not_applicable_when: The endpoint has no business action that can be repeated or abused (for example reading a static catalog page).
+        maps_to: [A06:2025]
+
+      API7:2023:
+        name: Server Side Request Forgery
+        focus: >-
+          User-controlled destinations, URLs, hosts or protocols used by the server
+          must be constrained so the server cannot be coerced into reaching
+          unintended internal or metadata resources.
+        endpoint_questions:
+          - Does the handler fetch a URL, webhook, image, document or callback supplied by the user?
+          - Is the destination validated against an allowlist after canonicalization and DNS resolution?
+          - Are schemes limited to http/https, redirects disabled or revalidated, and private/link-local/metadata IPs blocked?
+          - Can a hostname, path, port or header influence the outbound request?
+          - Are cloud metadata endpoints, Unix sockets and alternate IP encodings blocked?
+          - Are responses from the fetched URL returned to the caller (full-read SSRF)?
+        code_signals:
+          - requests.get(user_url), axios.get(url), fetch(url), http.Get(url), curl
+          - urlopen or webhook delivery using request fields
+          - allowlist check before redirect but not after
+          - only a prefix or regex check on the URL string
+          - DNS resolution and request use different hostnames (rebinding)
+        review_evidence:
+          - source of the URL or host
+          - validation, allowlist and redirect handling
+          - what is done with the response
+        not_applicable_when: The endpoint makes no outbound request whose destination can be influenced by input.
+        maps_to: [A01:2025]
+
+      API8:2023:
+        name: Security Misconfiguration
+        focus: >-
+          Framework, server and application configuration must be hardened:
+          CORS, errors, debug modes, default features, headers, TLS and exposed
+          management surfaces.
+        endpoint_questions:
+          - Is CORS restricted to trusted origins, and not `*` together with credentials?
+          - Are stack traces, debug pages, SQL errors or internal details returned to clients?
+          - Are debug, actuator, metrics, swagger, graphql playground or admin endpoints exposed?
+          - Are verbose HTTP methods, directory listing, default credentials or sample apps disabled?
+          - Are security headers and TLS enforcement configured where relevant?
+          - Are framework defaults overridden safely (auto-binding, static file serving, template autoescape)?
+        code_signals:
+          - Access-Control-Allow-Origin * with credentials true
+          - debug=true, stack traces, error.message returned
+          - exposed actuator, /debug, /metrics, /swagger without auth
+          - default secret, verbose server banner, disabled TLS verification
+          - unsafe deserialization or template autoescape disabled
+        review_evidence:
+          - app/bootstrap configuration and middleware ordering
+          - error handler and response shaping
+          - CORS, debug and management endpoint setup
+        not_applicable_when: The endpoint is unaffected by configurable framework or deployment behavior (rare; use needs_context if deployment config is not in the workspace).
+        maps_to: [A02:2025]
+
+      API9:2023:
+        name: Improper Inventory Management
+        focus: >-
+          Old, shadow, debug, internal or undocumented API versions must not remain
+          reachable without the same controls as current APIs.
+        endpoint_questions:
+          - Is this an old API version, deprecated route, shadow route or debug endpoint still registered?
+          - Does it bypass gateway, authentication or rate limits applied to newer versions?
+          - Are API versions, hosts and environments clearly separated and documented?
+          - Are documentation, OpenAPI/Swagger and GraphQL introspection endpoints protected?
+          - Does a legacy handler reuse the same sensitive data with weaker checks?
+        code_signals:
+          - /v1, /v2, /legacy, /old, /internal, /debug, /test routes
+          - duplicate handler for deprecated version without the new middleware
+          - exposed swagger, openapi.json, graphql playground, actuator env
+          - environment-specific routes registered unconditionally
+        review_evidence:
+          - route registration and versioning strategy
+          - middleware applied to this version compared with current routes
+          - API inventory or API list metadata
+        not_applicable_when: The repository has a single documented version and the endpoint is part of the current inventory (mark checked_no_issue after checking route registration).
+        maps_to: [A02:2025, A01:2025]
+
+      API10:2023:
+        name: Unsafe Consumption of APIs
+        focus: >-
+          Data and redirects from third-party services must be treated as untrusted
+          input, and transport to them must be authenticated and encrypted.
+        endpoint_questions:
+          - Does the handler call a third-party API using data originating from the user or from the third party?
+          - Is the upstream response validated, size-limited and safely parsed before use?
+          - Could upstream data reach SQL, shell, templates, eval, file paths or redirects?
+          - Is TLS verification enabled and is the upstream authenticated with scoped credentials?
+          - Are timeouts, retries and circuit breakers bounded?
+          - Are webhooks verified (signature, timestamp, replay protection)?
+        code_signals:
+          - fetch/axios/requests call to external service followed by eval, exec, SQL or raw template use
+          - verify=false, rejectUnauthorized false
+          - webhook handler without signature verification
+          - trusting upstream `role`, `price`, `status`, `url` fields
+          - no response size/timeout limits
+        review_evidence:
+          - outbound call site and credentials/TLS settings
+          - response validation and downstream sink
+          - webhook signature verification
+        not_applicable_when: The endpoint makes no third-party call and consumes no third-party data.
+        maps_to: [A08:2025, A03:2025]
+
+  owasp_top10_2025:
+    title: OWASP Top 10 2025
+    url: https://top10.owasp.org/
+    categories:
+      A01:2025:
+        name: Broken Access Control
+        focus: >-
+          Access control must be enforced server-side and deny by default,
+          including object, function, property, path and SSRF boundaries.
+        endpoint_questions:
+          - Can a caller act outside intended permissions by changing an id, path, method or claim?
+          - Are object ownership and tenant isolation enforced in the query or immediately after load?
+          - Are admin and privileged functions protected by explicit role/permission checks?
+          - Can path traversal, forced browsing, CORS or SSRF bypass the intended boundary?
+          - Are access control failures logged and denied by default?
+        code_signals:
+          - missing ownership predicate, missing role check
+          - path.join with user input and res.sendFile/readFile
+          - open redirect or permissive CORS
+          - SSRF to internal addresses
+          - authz only in frontend or gateway config not in workspace
+        review_evidence:
+          - route authn/authz chain and data query
+          - file path construction and containment check
+          - URL fetch allowlist and redirect handling
+        not_applicable_when: The endpoint is a static public resource with no access-controlled data or action.
+        maps_to: [API1:2023, API3:2023, API5:2023, API7:2023]
+
+      A02:2025:
+        name: Security Misconfiguration
+        focus: >-
+          Hardened defaults across application, framework, server, cloud and
+          API gateway configuration; no debug surfaces or permissive CORS.
+        endpoint_questions:
+          - Are debug mode, stack traces, directory listing or management endpoints exposed?
+          - Is CORS overly permissive, especially with credentials?
+          - Are default credentials, sample apps or unused features enabled?
+          - Are errors sanitized and security headers/TLS configured?
+          - Does configuration differ safely between environments?
+        code_signals:
+          - debug=True, NODE_ENV not production, stack trace in response
+          - Access-Control-Allow-Origin *, credentials true
+          - swagger/actuator/debug endpoints public
+          - default secrets, disabled TLS verification
+        review_evidence:
+          - app configuration, middleware, error handlers
+          - deployment or env files in the repository
+        not_applicable_when: The endpoint has no configuration-dependent behavior; if deployment config is outside the workspace use needs_context.
+        maps_to: [API8:2023, API9:2023]
+
+      A03:2025:
+        name: Software Supply Chain Failures
+        focus: >-
+          Dependencies, build and release pipelines, and third-party packages must
+          be tracked, trusted, pinned and patched.
+        endpoint_questions:
+          - Does the endpoint depend on a package or runtime with known dangerous patterns or unpinned versions?
+          - Are manifests and lockfiles present and consistent, with trusted registries?
+          - Are install scripts, git dependencies or typosquatted packages used?
+          - Does the build pipeline or container configuration execute untrusted input or use privileged settings?
+          - Is there an SBOM or dependency scanning control in the repository?
+          - Is a vulnerable third-party API consumed without validation?
+        code_signals:
+          - unpinned `latest` dependencies, git+http dependencies, missing lockfile
+          - install hooks executing remote scripts
+          - package.json scripts or CI invoking curl | bash
+          - no lockfile, no SBOM, no dependency scanning config
+        review_evidence:
+          - dependency manifest and lockfile for the repo
+          - endpoint imports that reach the risky dependency
+          - CI/build configuration if present
+        not_applicable_when: The endpoint uses only platform built-ins and no third-party dependency; prefer checked_no_issue only when manifests were reviewed, otherwise needs_context.
+        maps_to: [API10:2023]
+
+      A04:2025:
+        name: Cryptographic Failures
+        focus: >-
+          Sensitive data must be protected in transit and at rest with current
+          algorithms, proper key management and secure randomness.
+        endpoint_questions:
+          - Are secrets, tokens or keys hardcoded, committed or derivable from source?
+          - Is TLS verification disabled for outbound calls or HTTP used for sensitive data?
+          - Are passwords hashed with a strong adaptive algorithm and unique salt?
+          - Are weak ciphers/hashes (MD5, SHA1, DES, RC4, ECB) or static IVs used?
+          - Is randomness from a cryptographically secure source for tokens and ids?
+          - Are sensitive values exposed in URLs, logs or responses?
+        code_signals:
+          - hardcoded JWT secret, API key, DB password
+          - verify=false / rejectUnauthorized false / InsecureSkipVerify true
+          - md5/sha1 for passwords, Math.random for tokens
+          - http:// for sensitive endpoints
+          - secrets in logs
+        review_evidence:
+          - key/secret definitions and loading path
+          - hashing/encryption calls
+          - TLS client configuration
+        not_applicable_when: The endpoint handles no credentials, secrets, tokens or sensitive data.
+        maps_to: [API2:2023]
+
+      A05:2025:
+        name: Injection
+        focus: >-
+          Untrusted input must not be interpreted as code or query syntax in SQL,
+          NoSQL, OS commands, templates, LDAP, XPath, headers or logs.
+        endpoint_questions:
+          - Is any request data concatenated or interpolated into SQL, NoSQL, shell, template or LDAP expressions?
+          - Are parameterized queries, safe APIs or allowlists used?
+          - Can user input reach eval, Function, exec, spawn, system or deserialization?
+          - Are headers, filenames or log fields used in sinks like logs, shell or file paths?
+          - Are ORM raw query escapes or string templates used with user input?
+        code_signals:
+          - f"SELECT ... {q}", string concatenation into query/exec
+          - child_process.exec / os.system / subprocess with shell=True
+          - eval / new Function / pickle.loads / unsafe yaml
+          - template string constructed from user input
+          - raw() or literal SQL with interpolation
+        review_evidence:
+          - source of untrusted input
+          - sink call with exact interpolation
+          - sanitization/parameterization in between
+        not_applicable_when: The endpoint accepts no input and reaches no interpreter/query sink.
+        maps_to: []
+
+      A06:2025:
+        name: Insecure Design
+        focus: >-
+          Missing or ineffective security controls in the design: business logic
+          abuse, missing limits, trust boundary mistakes, no defense in depth.
+        endpoint_questions:
+          - What threat model applies to this business function, and which control is missing by design?
+          - Are rate limits, quotas, idempotency and business invariants absent?
+          - Does the flow trust a client-side decision or a hidden field?
+          - Are there missing limits on bulk operations, exports or retries?
+          - Is failure handled safely by design (fail closed, transaction rollback)?
+          - Is there a missing security control that tests cannot catch because it was never designed?
+        code_signals:
+          - no pagination cap, no rate limit, no idempotency key
+          - price/quantity/status accepted from client
+          - no transaction/lock around multi-step state change
+          - privileged action with no approval/step-up design
+        review_evidence:
+          - handler flow and state transitions
+          - missing limit/lock/transaction
+          - comments or API docs describing intended business rules
+        not_applicable_when: The endpoint is a trivial read-only lookup with no business flow; if the design intent is unavailable use needs_context.
+        maps_to: [API4:2023, API6:2023]
+
+      A07:2025:
+        name: Authentication Failures
+        focus: >-
+          Authentication and session management must resist bypass, forgery,
+          replay, brute force and credential stuffing.
+        endpoint_questions:
+          - Is authentication applied to every protected route and enforced server-side?
+          - Are tokens verified (signature, algorithm, issuer, audience, expiry) and bound to a session or device?
+          - Are login, OTP, refresh and reset flows rate limited and resistant to enumeration?
+          - Are sessions invalidated on logout and privilege change?
+          - Are default or weak credentials possible?
+          - Can authentication be skipped via alternate paths, methods or headers?
+        code_signals:
+          - missing auth dependency/middleware
+          - jwt.decode or verify_signature false, untrusted key source
+          - no rate limit on login/OTP
+          - session not revoked, long-lived token
+          - fallback user or debug bypass
+        review_evidence:
+          - auth middleware/dependency registration
+          - token verification and session storage
+          - login/OTP handlers and throttling
+        not_applicable_when: The endpoint is intentionally public and identity-independent.
+        maps_to: [API2:2023]
+
+      A08:2025:
+        name: Software or Data Integrity Failures
+        focus: >-
+          Code, updates, serialized data and upstream inputs must be verified
+          before being trusted or executed.
+        endpoint_questions:
+          - Is untrusted serialized data deserialized into objects or executed (pickle, YAML, Java serialization, JSON reviver)?
+          - Are webhooks or callbacks verified with signatures and replay protection?
+          - Is upstream data trusted for authorization or business decisions?
+          - Are updates, plugins or artifacts loaded without signature/integrity checks?
+          - Can prototype pollution alter object behavior?
+          - Are CI/CD artifacts built from untrusted inputs?
+        code_signals:
+          - pickle.loads, yaml.load, unserialize, readObject, ObjectInputStream
+          - webhook without signature verification
+          - merging untrusted JSON deeply into objects (prototype pollution)
+          - auto-update without signature
+          - trusting upstream response fields for roles/prices
+        review_evidence:
+          - deserialization or webhook verification call
+          - upstream data use in trust decisions
+          - integrity check or its absence
+        not_applicable_when: The endpoint neither deserializes untrusted data nor relies on third-party or artifact integrity.
+        maps_to: [API10:2023]
+
+      A09:2025:
+        name: Security Logging and Alerting Failures
+        focus: >-
+          Security-relevant events must be logged without secrets, monitored and
+          alerted; failures to log must not silently hide attacks.
+        endpoint_questions:
+          - Are authentication failures, authorization denials and sensitive actions logged with enough context?
+          - Are logs free of passwords, tokens, PII and untrusted newlines (log injection)?
+          - Are repeated failures or anomalies alerted, not just written to a file?
+          - Do error handlers swallow security exceptions without logging?
+          - Can attackers suppress or overwrite logs?
+        code_signals:
+          - catch block silently ignoring authn/authz failure
+          - no audit log for refund, role change, export, admin action
+          - logging whole request body/token
+          - logger.debug(user_input) without encoding
+          - missing monitoring/alert configuration
+        review_evidence:
+          - error handling and audit logging in the handler
+          - log statements and redaction
+          - alerting/monitoring hooks if present
+        not_applicable_when: The endpoint has no security-relevant event and no error path; otherwise checked_no_issue requires a logging review.
+        maps_to: []
+
+      A10:2025:
+        name: Mishandling of Exceptional Conditions
+        focus: >-
+          Errors and edge cases must fail closed, preserve transaction integrity,
+          avoid information leaks and clean up resources.
+        endpoint_questions:
+          - Does any catch block or fallback fail open (allow on error, swallow authz errors)?
+          - Are exceptions from auth or policy checks handled separately from generic errors?
+          - Are transactions rolled back and resources released on failure?
+          - Can errors leak stack traces, SQL, internal paths or secrets?
+          - Are missing parameters, nulls, overflow and malformed input handled predictably?
+          - Could concurrent or repeated failures corrupt state (race, double spend)?
+        code_signals:
+          - "try/except: pass or allow-on-error"
+          - catch (e) { next() } around auth checks
+          - return error.stack or exception string to client
+          - transaction without rollback, lock/file not released on exception
+          - "`or true`, `?.` silently skipping authorization"
+        review_evidence:
+          - try/catch/finally and fallback branch
+          - error response construction
+          - transaction/lock/resource cleanup
+        not_applicable_when: The endpoint has no error path or external interaction; if error handling lives outside the repo use needs_context.
+        maps_to: []

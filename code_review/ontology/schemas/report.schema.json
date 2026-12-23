@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srr:schema:review-report:1.0.0",
+  "title": "ReviewReport",
+  "type": "object",
+  "required": [
+    "@context",
+    "@type",
+    "schema_version",
+    "ontology_version",
+    "run_id",
+    "generated_at",
+    "workspace",
+    "repositories",
+    "scope",
+    "summary",
+    "review",
+    "coverage",
+    "findings",
+    "limitations",
+    "quality_gates",
+    "artifacts",
+    "authorization_evidence"
+  ],
+  "properties": {
+    "@context": {
+      "type": "object"
+    },
+    "@type": {
+      "const": "srr:ReviewReport"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "ontology_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "workspace": {
+      "type": "object",
+      "required": [
+        "root",
+        "output_dir"
+      ],
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "output_dir": {
+          "type": "string"
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "api_list_source",
+        "total_endpoints",
+        "endpoints_by_repo"
+      ],
+      "properties": {
+        "api_list_source": {
+          "enum": [
+            "provided",
+            "generated"
+          ]
+        },
+        "total_endpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endpoints_by_repo": {
+          "type": "object"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "status",
+        "endpoints_total",
+        "endpoints_reviewed",
+        "endpoints_partial",
+        "endpoints_not_reviewed",
+        "findings_total",
+        "findings_by_severity",
+        "tasks_total",
+        "tasks_done",
+        "tasks_failed",
+        "owasp_coverage_percent",
+        "authorization_decided_percent"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "complete_with_limitations",
+            "incomplete"
+          ]
+        },
+        "findings_by_severity": {
+          "type": "object",
+          "required": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ]
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "tasks",
+        "endpoints"
+      ],
+      "properties": {
+        "tasks": {
+          "type": "array"
+        },
+        "endpoints": {
+          "type": "array"
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "overall",
+        "authorization",
+        "owasp"
+      ],
+      "properties": {
+        "overall": {
+          "type": "object",
+          "required": [
+            "owasp",
+            "api",
+            "web",
+            "authorization"
+          ]
+        },
+        "authorization": {
+          "type": "object",
+          "required": [
+            "dimensions",
+            "by_endpoint"
+          ]
+        },
+        "owasp": {
+          "type": "object",
+          "required": [
+            "api",
+            "web",
+            "by_endpoint"
+          ]
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "@type",
+          "id",
+          "local_id",
+          "title",
+          "severity",
+          "confidence",
+          "categories",
+          "endpoint_ids",
+          "description",
+          "impact",
+          "evidence",
+          "recommendation",
+          "sources",
+          "fingerprint"
+        ],
+        "properties": {
+          "@type": {
+            "const": "srr:Finding"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^SR-[0-9]{3,}$"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "minItems": 1
+          },
+          "endpoint_ids": {
+            "type": "array",
+            "minItems": 1
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1
+          },
+          "recommendation": {
+            "type": "object",
+            "required": [
+              "summary",
+              "steps",
+              "verification"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quality_gates": {
+      "type": "array"
+    },
+    "artifacts": {
+      "type": "object"
+    },
+    "authorization_evidence": {
+      "type": "array",
+      "description": "Per-endpoint authorization conclusions with the code evidence that supports each pass.",
+      "items": {
+        "type": "object",
+        "required": [
+          "endpoint_id",
+          "repo",
+          "method",
+          "path",
+          "dimensions"
+        ]
+      }
+    }
+  }
+}

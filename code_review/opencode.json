@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "security-review-lead",
+  "instructions": ["AGENTS.md"],
+  "plugins": [
+    {
+      "package": "./plugins/review-governor",
+      "options": {
+        "maxConcurrentReviewers": 10,
+        "orchestratorAgent": "security-review-lead",
+        "reviewerAgent": "endpoint-reviewer"
+      }
+    }
+  ]
+}

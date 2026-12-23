@@ -1,0 +1,42 @@
+# Sample user-provided API review scope (YAML top-level list format).
+# Usage: copy into the workspace, then run `python3 scripts/reviewctl.py prepare --api-list examples/api-list/orders-api.yaml`
+# or place it at security-review/api-list.yaml for automatic loading by config.
+# Conventions:
+#   - When source=provided, subagents may only add location annotations such as file/line/handler; endpoints cannot be added or removed.
+#   - Use normalized placeholders for path (e.g. {order_id}, :id) and uppercase HTTP methods.
+- repo: orders-api
+  method: GET
+  path: /health
+  handler: health
+  file: app/main.py
+  notes: Health check, anonymous access (policy to be confirmed)
+- repo: orders-api
+  method: GET
+  path: /v1/orders/{order_id}
+  handler: get_order
+  file: app/main.py
+  auth: Bearer JWT (get_current_user)
+- repo: orders-api
+  method: GET
+  path: /v1/orders/search
+  handler: search_orders
+  file: app/main.py
+  auth: Bearer JWT (get_current_user)
+- repo: orders-api
+  method: POST
+  path: /v1/orders/{order_id}/refund
+  handler: refund_order
+  file: app/main.py
+  auth: Bearer JWT (get_current_user)
+- repo: orders-api
+  method: POST
+  path: /v1/orders/{order_id}/receipt
+  handler: send_receipt
+  file: app/main.py
+  auth: Bearer JWT (get_current_user)
+- repo: orders-api
+  method: GET
+  path: /v1/orders/export
+  handler: export_orders
+  file: app/main.py
+  auth: Bearer JWT (get_current_user)

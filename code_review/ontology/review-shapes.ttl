@@ -1,0 +1,142 @@
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix srr: <urn:srr:> .
+
+# Human-readable SHACL mirror of the validation rules enforced by reviewctl.
+# The JSON representations in ontology/schemas/ are the executable contract;
+# these shapes document the same constraints in RDF for ontology tooling.
+
+srr:FindingShape
+    a sh:NodeShape ;
+    sh:targetClass srr:Finding ;
+    sh:property [
+        sh:path srr:findingTitle ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 4 ;
+    ] ;
+    sh:property [
+        sh:path srr:severity ;
+        sh:minCount 1 ;
+        sh:in ( srr:CriticalSeverity srr:HighSeverity srr:MediumSeverity srr:LowSeverity srr:InfoSeverity ) ;
+    ] ;
+    sh:property [
+        sh:path srr:confidence ;
+        sh:minCount 1 ;
+        sh:in ( srr:HighConfidence srr:MediumConfidence srr:LowConfidence ) ;
+    ] ;
+    sh:property [
+        sh:path srr:affectsEndpoint ;
+        sh:minCount 1 ;
+    ] ;
+    sh:property [
+        sh:path srr:hasCategory ;
+        sh:minCount 1 ;
+    ] ;
+    sh:property [
+        sh:path srr:hasEvidence ;
+        sh:minCount 1 ;
+    ] ;
+    sh:property [
+        sh:path srr:hasRecommendation ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] .
+
+srr:EvidenceShape
+    a sh:NodeShape ;
+    sh:targetClass srr:Evidence ;
+    sh:property [
+        sh:path srr:atLocation ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] .
+
+srr:RecommendationShape
+    a sh:NodeShape ;
+    sh:targetClass srr:Recommendation ;
+    sh:property [
+        sh:path srr:summary ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path srr:verification ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] .
+
+srr:CoverageClaimShape
+    a sh:NodeShape ;
+    sh:targetClass srr:CoverageClaim ;
+    sh:property [
+        sh:path srr:coverageStatus ;
+        sh:minCount 0 ;
+        sh:maxCount 1 ;
+        sh:in ( srr:CheckedNoIssue srr:IssueFound srr:NotApplicable srr:NotAssessed srr:NeedsContext ) ;
+    ] ;
+    sh:property [
+        sh:path srr:authorizationStatus ;
+        sh:minCount 0 ;
+        sh:maxCount 1 ;
+        sh:in ( srr:AuthPass srr:AuthFail srr:AuthNotApplicable srr:AuthNotAssessed ) ;
+    ] ;
+    sh:property [
+        sh:path srr:protectionEvidence ;
+        sh:minCount 0 ;
+        sh:comment "Authorization pass conclusions must reference code evidence proving the control is implemented."@en ;
+    ] ;
+    sh:or (
+        [ sh:property [ sh:path srr:coverageStatus ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path srr:authorizationStatus ; sh:minCount 1 ] ]
+    ) .
+
+srr:EndpointAssessmentShape
+    a sh:NodeShape ;
+    sh:targetClass srr:EndpointAssessment ;
+    sh:property [
+        sh:path srr:assessesEndpoint ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] ;
+    sh:property [
+        sh:path srr:reviewStatus ;
+        sh:minCount 1 ;
+        sh:in ( srr:Reviewed srr:PartiallyReviewed srr:NotReviewed ) ;
+    ] .
+
+srr:ReviewTaskShape
+    a sh:NodeShape ;
+    sh:targetClass srr:ReviewTask ;
+    sh:property [
+        sh:path srr:reviewsEndpoint ;
+        sh:minCount 1 ;
+    ] .
+
+srr:OWASPCategoryShape
+    a sh:NodeShape ;
+    sh:targetClass srr:OWASPCategory ;
+    sh:property [
+        sh:path srr:catalogId ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] ;
+    sh:property [
+        sh:path srr:taxonomy ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:in ( "owasp-api-2023" "owasp-top10-2025" ) ;
+    ] .
+
+srr:ReviewReportShape
+    a sh:NodeShape ;
+    sh:targetClass srr:ReviewReport ;
+    sh:property [
+        sh:path srr:runId ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] ;
+    sh:property [
+        sh:path srr:hasTask ;
+        sh:minCount 1 ;
+    ] .

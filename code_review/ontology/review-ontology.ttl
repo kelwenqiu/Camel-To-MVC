@@ -1,0 +1,490 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix srr:  <urn:srr:> .
+
+<urn:srr:ontology>
+    a owl:Ontology ;
+    rdfs:label "Endpoint-Centric API Security Review Ontology"@en ;
+    rdfs:comment "Shared vocabulary for planning, executing, validating and reporting ontology-driven API security code reviews across multiple repositories."@en ;
+    owl:versionIRI <urn:srr:ontology/1.0.0> ;
+    owl:versionInfo "1.0.0" ;
+    dct:created "2026-12-22"^^xsd:date ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> .
+
+###############################################################################
+# Core entities
+###############################################################################
+
+srr:Workspace
+    a owl:Class ;
+    rdfs:label "Workspace"@en ;
+    rdfs:comment "A directory that contains one or more repositories plus the review configuration and runtime artifacts."@en .
+
+srr:Repository
+    a owl:Class ;
+    rdfs:label "Repository"@en ;
+    rdfs:comment "A source repository inside the workspace. Identity is the configured repository name."@en .
+
+srr:Endpoint
+    a owl:Class ;
+    rdfs:label "Endpoint"@en ;
+    rdfs:comment "An HTTP API endpoint exposed by a repository. Identity is (repository, HTTP method, normalized path)."@en .
+
+srr:EndpointGroup
+    a owl:Class ;
+    rdfs:label "Endpoint Group"@en ;
+    rdfs:comment "A named set of endpoints sharing a router, prefix or business capability; used only for presentation and sharding."@en .
+
+srr:CodeLocation
+    a owl:Class ;
+    rdfs:label "Code Location"@en ;
+    rdfs:comment "A repository-relative file path with an optional line range and symbol."@en .
+
+srr:EntryPoint
+    a owl:Class ;
+    rdfs:label "Entry Point"@en ;
+    rdfs:comment "The route declaration or handler that exposes an Endpoint."@en ;
+    rdfs:subClassOf srr:CodeLocation .
+
+srr:AuthorizationDimension
+    a owl:Class ;
+    rdfs:label "Authorization Dimension"@en ;
+    rdfs:comment "One of authentication, object-level, function-level or property-level access control."@en .
+
+srr:AuthenticationDimension a owl:NamedIndividual, srr:AuthorizationDimension ;
+    rdfs:label "Authentication"@en .
+srr:ObjectLevelDimension a owl:NamedIndividual, srr:AuthorizationDimension ;
+    rdfs:label "Object-Level Authorization"@en .
+srr:FunctionLevelDimension a owl:NamedIndividual, srr:AuthorizationDimension ;
+    rdfs:label "Function-Level Authorization"@en .
+srr:PropertyLevelDimension a owl:NamedIndividual, srr:AuthorizationDimension ;
+    rdfs:label "Property-Level Authorization"@en .
+
+srr:OWASPCategory
+    a owl:Class ;
+    rdfs:label "OWASP Category"@en ;
+    rdfs:comment "A category from OWASP API Security Top 10 2023 or OWASP Top 10 2025."@en .
+
+srr:ReviewRun
+    a owl:Class ;
+    rdfs:label "Review Run"@en ;
+    rdfs:comment "One end-to-end execution identified by run_id."@en .
+
+srr:ScopeAssessment
+    a owl:Class ;
+    rdfs:label "Scope Assessment"@en ;
+    rdfs:comment "The result of validating or generating the API review list."@en .
+
+srr:ReviewTask
+    a owl:Class ;
+    rdfs:label "Review Task"@en ;
+    rdfs:comment "A shard of endpoints assigned to exactly one reviewer subagent."@en .
+
+srr:TaskResult
+    a owl:Class ;
+    rdfs:label "Task Result"@en ;
+    rdfs:comment "The structured output of one ReviewTask."@en .
+
+srr:EndpointAssessment
+    a owl:Class ;
+    rdfs:label "Endpoint Assessment"@en ;
+    rdfs:comment "What was reviewed and what was covered for one endpoint."@en .
+
+srr:CoverageClaim
+    a owl:Class ;
+    rdfs:label "Coverage Claim"@en ;
+    rdfs:comment "An explicit statement that a category or authorization dimension was assessed for an endpoint, with one controlled status."@en .
+
+srr:Finding
+    a owl:Class ;
+    rdfs:label "Finding"@en ;
+    rdfs:comment "A security issue supported by code evidence and a concrete remediation."@en .
+
+srr:Evidence
+    a owl:Class ;
+    rdfs:label "Evidence"@en ;
+    rdfs:comment "A verifiable code location and explanation supporting a Finding or proving that an authorization control is implemented."@en .
+
+srr:Recommendation
+    a owl:Class ;
+    rdfs:label "Recommendation"@en ;
+    rdfs:comment "Concrete remediation steps and verification guidance for a Finding."@en .
+
+srr:Limitation
+    a owl:Class ;
+    rdfs:label "Limitation"@en ;
+    rdfs:comment "A stated boundary of the review, such as unreviewed code, missing runtime context or an unsupported framework."@en .
+
+srr:ReviewReport
+    a owl:Class ;
+    rdfs:label "Review Report"@en ;
+    rdfs:comment "The aggregated, validated view of a ReviewRun."@en .
+
+###############################################################################
+# Value classes (controlled vocabularies)
+###############################################################################
+
+srr:Severity a owl:Class ;
+    rdfs:label "Severity"@en .
+srr:CriticalSeverity a owl:NamedIndividual, srr:Severity ;
+    rdfs:label "critical"@en .
+srr:HighSeverity a owl:NamedIndividual, srr:Severity ;
+    rdfs:label "high"@en .
+srr:MediumSeverity a owl:NamedIndividual, srr:Severity ;
+    rdfs:label "medium"@en .
+srr:LowSeverity a owl:NamedIndividual, srr:Severity ;
+    rdfs:label "low"@en .
+srr:InfoSeverity a owl:NamedIndividual, srr:Severity ;
+    rdfs:label "info"@en .
+
+srr:Confidence a owl:Class ;
+    rdfs:label "Confidence"@en .
+srr:HighConfidence a owl:NamedIndividual, srr:Confidence ;
+    rdfs:label "high"@en .
+srr:MediumConfidence a owl:NamedIndividual, srr:Confidence ;
+    rdfs:label "medium"@en .
+srr:LowConfidence a owl:NamedIndividual, srr:Confidence ;
+    rdfs:label "low"@en .
+
+srr:ReviewStatus a owl:Class ;
+    rdfs:label "Review Status"@en .
+srr:Reviewed a owl:NamedIndividual, srr:ReviewStatus ;
+    rdfs:label "reviewed"@en .
+srr:PartiallyReviewed a owl:NamedIndividual, srr:ReviewStatus ;
+    rdfs:label "partial"@en .
+srr:NotReviewed a owl:NamedIndividual, srr:ReviewStatus ;
+    rdfs:label "not_reviewed"@en .
+
+srr:CoverageStatus a owl:Class ;
+    rdfs:label "Coverage Status"@en .
+srr:CheckedNoIssue a owl:NamedIndividual, srr:CoverageStatus ;
+    rdfs:label "checked_no_issue"@en .
+srr:IssueFound a owl:NamedIndividual, srr:CoverageStatus ;
+    rdfs:label "issue_found"@en .
+srr:NotApplicable a owl:NamedIndividual, srr:CoverageStatus ;
+    rdfs:label "not_applicable"@en .
+srr:NotAssessed a owl:NamedIndividual, srr:CoverageStatus ;
+    rdfs:label "not_assessed"@en .
+srr:NeedsContext a owl:NamedIndividual, srr:CoverageStatus ;
+    rdfs:label "needs_context"@en .
+
+srr:AuthorizationStatus a owl:Class ;
+    rdfs:label "Authorization Status"@en .
+srr:AuthPass a owl:NamedIndividual, srr:AuthorizationStatus ;
+    rdfs:label "pass"@en .
+srr:AuthFail a owl:NamedIndividual, srr:AuthorizationStatus ;
+    rdfs:label "fail"@en .
+srr:AuthNotApplicable a owl:NamedIndividual, srr:AuthorizationStatus ;
+    rdfs:label "not_applicable"@en .
+srr:AuthNotAssessed a owl:NamedIndividual, srr:AuthorizationStatus ;
+    rdfs:label "not_assessed"@en .
+
+srr:TaskState a owl:Class ;
+    rdfs:label "Task State"@en .
+srr:PendingTask a owl:NamedIndividual, srr:TaskState ;
+    rdfs:label "pending"@en .
+srr:DispatchedTask a owl:NamedIndividual, srr:TaskState ;
+    rdfs:label "dispatched"@en .
+srr:NeedsFixTask a owl:NamedIndividual, srr:TaskState ;
+    rdfs:label "needs_fix"@en .
+srr:FailedTask a owl:NamedIndividual, srr:TaskState ;
+    rdfs:label "failed"@en .
+srr:CompletedTask a owl:NamedIndividual, srr:TaskState ;
+    rdfs:label "completed"@en .
+
+###############################################################################
+# Object properties
+###############################################################################
+
+srr:hasRepository a owl:ObjectProperty ;
+    rdfs:domain srr:Workspace ;
+    rdfs:range srr:Repository ;
+    rdfs:label "has repository"@en .
+
+srr:inRepository a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Endpoint ;
+    rdfs:range srr:Repository ;
+    rdfs:label "in repository"@en ;
+    rdfs:comment "Every endpoint belongs to exactly one repository, so identical paths in different repositories are distinct endpoints."@en .
+
+srr:exposesEndpoint a owl:ObjectProperty ;
+    rdfs:domain srr:Repository ;
+    rdfs:range srr:Endpoint ;
+    owl:inverseOf srr:inRepository ;
+    rdfs:label "exposes endpoint"@en .
+
+srr:hasEntryPoint a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Endpoint ;
+    rdfs:range srr:EntryPoint ;
+    rdfs:label "has entry point"@en .
+
+srr:hasRun a owl:ObjectProperty ;
+    rdfs:domain srr:Workspace ;
+    rdfs:range srr:ReviewRun ;
+    rdfs:label "has review run"@en .
+
+srr:hasScopeAssessment a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:ReviewRun ;
+    rdfs:range srr:ScopeAssessment ;
+    rdfs:label "has scope assessment"@en .
+
+srr:hasTask a owl:ObjectProperty ;
+    rdfs:domain srr:ReviewRun ;
+    rdfs:range srr:ReviewTask ;
+    rdfs:label "has review task"@en .
+
+srr:reviewsEndpoint a owl:ObjectProperty ;
+    rdfs:domain srr:ReviewTask ;
+    rdfs:range srr:Endpoint ;
+    rdfs:label "reviews endpoint"@en ;
+    rdfs:comment "A task covers one or more endpoints; each endpoint is in at most one active task."@en .
+
+srr:hasResult a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:ReviewTask ;
+    rdfs:range srr:TaskResult ;
+    rdfs:label "has result"@en .
+
+srr:resultForTask a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:TaskResult ;
+    rdfs:range srr:ReviewTask ;
+    owl:inverseOf srr:hasResult ;
+    rdfs:label "result for task"@en .
+
+srr:assessesEndpoint a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:EndpointAssessment ;
+    rdfs:range srr:Endpoint ;
+    rdfs:label "assesses endpoint"@en .
+
+srr:recordsCoverage a owl:ObjectProperty ;
+    rdfs:domain srr:TaskResult ;
+    rdfs:range srr:CoverageClaim ;
+    rdfs:label "records coverage"@en .
+
+srr:coversCategory a owl:ObjectProperty ;
+    rdfs:domain srr:CoverageClaim ;
+    rdfs:range srr:OWASPCategory ;
+    rdfs:label "covers OWASP category"@en .
+
+srr:coversDimension a owl:ObjectProperty ;
+    rdfs:domain srr:CoverageClaim ;
+    rdfs:range srr:AuthorizationDimension ;
+    rdfs:label "covers authorization dimension"@en .
+
+srr:reportsFinding a owl:ObjectProperty ;
+    rdfs:domain srr:TaskResult ;
+    rdfs:range srr:Finding ;
+    rdfs:label "reports finding"@en .
+
+srr:affectsEndpoint a owl:ObjectProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range srr:Endpoint ;
+    rdfs:label "affects endpoint"@en .
+
+srr:hasCategory a owl:ObjectProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range srr:OWASPCategory ;
+    rdfs:label "has OWASP category"@en .
+
+srr:hasEvidence a owl:ObjectProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range srr:Evidence ;
+    rdfs:label "has evidence"@en .
+
+srr:supportingEvidence a owl:ObjectProperty ;
+    rdfs:domain srr:Evidence ;
+    rdfs:range srr:Finding ;
+    owl:inverseOf srr:hasEvidence ;
+    rdfs:label "supports finding"@en .
+
+srr:protectionEvidence a owl:ObjectProperty ;
+    rdfs:domain srr:CoverageClaim ;
+    rdfs:range srr:Evidence ;
+    rdfs:label "protection evidence"@en ;
+    rdfs:comment "Code evidence proving that an authorization control is implemented; required whenever an authorization dimension is marked pass."@en .
+
+srr:hasRecommendation a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range srr:Recommendation ;
+    rdfs:label "has recommendation"@en .
+
+srr:recommendationFor a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Recommendation ;
+    rdfs:range srr:Finding ;
+    owl:inverseOf srr:hasRecommendation ;
+    rdfs:label "recommendation for"@en .
+
+srr:atLocation a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Evidence ;
+    rdfs:range srr:CodeLocation ;
+    rdfs:label "at code location"@en .
+
+srr:mitigates a owl:ObjectProperty ;
+    rdfs:domain srr:Recommendation ;
+    rdfs:range srr:Finding ;
+    rdfs:label "mitigates"@en .
+
+srr:recordsLimitation a owl:ObjectProperty ;
+    rdfs:domain srr:ReviewRun ;
+    rdfs:range srr:Limitation ;
+    rdfs:label "records limitation"@en .
+
+srr:mapsToCategory a owl:ObjectProperty ;
+    rdfs:domain srr:OWASPCategory ;
+    rdfs:range srr:OWASPCategory ;
+    rdfs:label "maps to category"@en ;
+    rdfs:comment "A weaker cross-taxonomy relation; it is not an equivalence. A finding may carry several categories."@en .
+
+###############################################################################
+# Datatype properties
+###############################################################################
+
+srr:httpMethod a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Endpoint ;
+    rdfs:range xsd:string ;
+    rdfs:label "HTTP method"@en .
+
+srr:normalizedPath a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Endpoint ;
+    rdfs:range xsd:string ;
+    rdfs:label "normalized path"@en .
+
+srr:handlerSymbol a owl:DatatypeProperty ;
+    rdfs:domain srr:Endpoint ;
+    rdfs:range xsd:string ;
+    rdfs:label "handler symbol"@en .
+
+srr:filePath a owl:DatatypeProperty ;
+    rdfs:domain srr:CodeLocation ;
+    rdfs:range xsd:string ;
+    rdfs:label "repository-relative file path"@en .
+
+srr:lineStart a owl:DatatypeProperty ;
+    rdfs:domain srr:CodeLocation ;
+    rdfs:range xsd:integer ;
+    rdfs:label "line start"@en .
+
+srr:lineEnd a owl:DatatypeProperty ;
+    rdfs:domain srr:CodeLocation ;
+    rdfs:range xsd:integer ;
+    rdfs:label "line end"@en .
+
+srr:catalogId a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:OWASPCategory ;
+    rdfs:range xsd:string ;
+    rdfs:label "catalog ID"@en ;
+    rdfs:comment "Examples: API1:2023, A01:2025."@en .
+
+srr:taxonomy a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:OWASPCategory ;
+    rdfs:range xsd:string ;
+    rdfs:label "taxonomy"@en ;
+    rdfs:comment "Either owasp-api-2023 or owasp-top10-2025."@en .
+
+srr:coverageStatus a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:CoverageClaim ;
+    rdfs:range srr:CoverageStatus ;
+    rdfs:label "coverage status"@en .
+
+srr:authorizationStatus a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:CoverageClaim ;
+    rdfs:range srr:AuthorizationStatus ;
+    rdfs:label "authorization status"@en .
+
+srr:reviewStatus a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:EndpointAssessment ;
+    rdfs:range srr:ReviewStatus ;
+    rdfs:label "review status"@en .
+
+srr:severity a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range srr:Severity ;
+    rdfs:label "severity"@en .
+
+srr:confidence a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range srr:Confidence ;
+    rdfs:label "confidence"@en .
+
+srr:findingTitle a owl:DatatypeProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range xsd:string ;
+    rdfs:label "title"@en .
+
+srr:fingerprint a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:Finding ;
+    rdfs:range xsd:string ;
+    rdfs:label "deduplication fingerprint"@en .
+
+srr:runId a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain srr:ReviewRun ;
+    rdfs:range xsd:string ;
+    rdfs:label "run ID"@en .
+
+srr:summary a owl:DatatypeProperty ;
+    rdfs:domain srr:Recommendation ;
+    rdfs:range xsd:string ;
+    rdfs:label "recommendation summary"@en .
+
+srr:verification a owl:DatatypeProperty ;
+    rdfs:domain srr:Recommendation ;
+    rdfs:range xsd:string ;
+    rdfs:label "verification guidance"@en .
+
+###############################################################################
+# OWL axioms (the reasoning contract used by the reviewers and validators)
+###############################################################################
+
+srr:Finding rdfs:subClassOf
+    [ a owl:Restriction ;
+      owl:onProperty srr:affectsEndpoint ;
+      owl:minCardinality 1 ] ,
+    [ a owl:Restriction ;
+      owl:onProperty srr:hasCategory ;
+      owl:minCardinality 1 ] ,
+    [ a owl:Restriction ;
+      owl:onProperty srr:hasEvidence ;
+      owl:minCardinality 1 ] ,
+    [ a owl:Restriction ;
+      owl:onProperty srr:hasRecommendation ;
+      owl:cardinality 1 ] .
+
+srr:Evidence rdfs:subClassOf
+    [ a owl:Restriction ;
+      owl:onProperty srr:atLocation ;
+      owl:cardinality 1 ] .
+
+srr:ReviewTask rdfs:subClassOf
+    [ a owl:Restriction ;
+      owl:onProperty srr:reviewsEndpoint ;
+      owl:minCardinality 1 ] .
+
+srr:EndpointAssessment rdfs:subClassOf
+    [ a owl:Restriction ;
+      owl:onProperty srr:assessesEndpoint ;
+      owl:cardinality 1 ] .
+
+srr:TaskResult rdfs:subClassOf
+    [ a owl:Restriction ;
+      owl:onProperty srr:resultForTask ;
+      owl:cardinality 1 ] .
+
+srr:ReviewReport rdfs:subClassOf
+    [ a owl:Restriction ;
+      owl:onProperty srr:aggregatesFinding ;
+      owl:minCardinality 0 ] ,
+    [ a owl:Restriction ;
+      owl:onProperty srr:hasTask ;
+      owl:minCardinality 1 ] .
+
+srr:aggregatesFinding a owl:ObjectProperty ;
+    rdfs:domain srr:ReviewReport ;
+    rdfs:range srr:Finding ;
+    rdfs:label "aggregates finding"@en .
+
+[] a owl:AllDisjointClasses ;
+    owl:members ( srr:Repository srr:Endpoint srr:ReviewTask srr:TaskResult srr:Finding
+                  srr:Evidence srr:Recommendation srr:OWASPCategory ) .

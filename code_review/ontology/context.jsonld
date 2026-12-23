@@ -1,0 +1,48 @@
+{
+  "@context": {
+    "srr": "urn:srr:",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "id": "@id",
+    "type": "@type",
+    "ontology_version": "srr:ontologyVersion",
+    "report_id": "srr:runId",
+    "run": "srr:hasReviewRun",
+    "workspace": "srr:inWorkspace",
+    "repos": {
+      "@id": "srr:hasRepository",
+      "@container": "@set"
+    },
+    "tasks": {
+      "@id": "srr:hasTask",
+      "@container": "@set"
+    },
+    "task_endpoints": {
+      "@id": "srr:reviewsEndpoint",
+      "@container": "@set"
+    },
+    "findings": {
+      "@id": "srr:aggregatesFinding",
+      "@container": "@set"
+    },
+    "evidence": {
+      "@id": "srr:hasEvidence",
+      "@container": "@set"
+    },
+    "recommendation": "srr:hasRecommendation",
+    "categories": {
+      "@id": "srr:hasCategory",
+      "@container": "@set"
+    },
+    "endpoint_ids": {
+      "@id": "srr:affectsEndpoint",
+      "@container": "@set"
+    },
+    "severity": "srr:severity",
+    "confidence": "srr:confidence",
+    "http_method": "srr:httpMethod",
+    "path": "srr:normalizedPath",
+    "repo": "srr:inRepository",
+    "authorization_evidence": "srr:protectionEvidence"
+  }
+}
