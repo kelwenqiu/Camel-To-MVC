@@ -276,7 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--allow-missing-scope", action="store_true", help="Debugging: allow a missing scope-assessment.json")
     p.set_defaults(func=cmd_plan)
 
-    p = sub.add_parser("claim", help="Claim up to N pending/needs-fix tasks (N is capped at max_concurrent_reviewers, default 10)")
+    p = sub.add_parser("claim", help="Claim up to N pending/needs-fix tasks (N is capped at review.max_concurrent_reviewers in security-review/config.yaml; omit --limit to use the full cap)")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--reclaim-stale", action="store_true", help="Reclaim dispatched tasks that have been unfinished for longer than stale_task_minutes")
     p.add_argument("--json", action="store_true")

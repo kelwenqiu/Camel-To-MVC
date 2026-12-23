@@ -58,7 +58,7 @@ Namespace: `srr: <urn:srr:>`, version `1.0.0`.
 4. **Authorization conclusions must have code evidence**: `authorization-rules.yaml` is no longer used, and there are no per-endpoint instructions; project-level authorization notes live in the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` for reviewers to check against for every endpoint. Whether or not the notes are filled in, if protection is judged to exist (`pass`), the dimension's `evidence` must provide repository, file, line numbers and verbatim snippet; `reviewctl validate` checks the code location and verbatim text. Without code evidence it must not be marked `pass`; if protection is missing, mark `fail` and raise a finding; only genuinely inapplicable dimensions may be `not_applicable` with a stated reason.
 5. **Actionable remediation**: every recommendation must state where to change, how to change, and how to verify; never just "strengthen validation".
 6. **Task boundary**: findings must reference endpoints within the task; a shared root cause (such as a global JWT validation flaw) may reference multiple endpoints within one task, and cross-task duplicates are merged by the aggregator by "evidence location + category" while preserving sources.
-7. **Task-bounded concurrency**: at most 10 `endpoint-reviewer` subagents run concurrently, and one task goes to exactly one reviewer.
+7. **Task-bounded concurrency**: at most `review.max_concurrent_reviewers` (in `security-review/config.yaml`, default 10) `endpoint-reviewer` subagents run concurrently, and one task goes to exactly one reviewer.
 
 ## 4. Dual OWASP coverage
 

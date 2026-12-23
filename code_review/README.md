@@ -1,6 +1,6 @@
 # Ontology-Driven API Security Code Review for OpenCode
 
-Use an **OWL 2 ontology (`urn:srr:`) + SHACL + JSON Schema** to constrain a set of [OpenCode V2](https://opencode.ai/docs/) agents that perform static security review of **multiple repositories** in one workspace with **endpoints as the entry point**: one primary orchestrator, one subagent for **API review scope**, and up to **10** `endpoint-reviewer` subagents reviewing in parallel. Coverage includes **authorization (authentication / object-level / function-level / property-level)** and **all 20 categories of OWASP API Security Top 10 2023 + OWASP Top 10 2025**, producing a structured report of what was reviewed, what was covered, what the issues are, where they appear in code, and how to fix them.
+Use an **OWL 2 ontology (`urn:srr:`) + SHACL + JSON Schema** to constrain a set of [OpenCode V2](https://opencode.ai/docs/) agents that perform static security review of **multiple repositories** in one workspace with **endpoints as the entry point**: one primary orchestrator, one subagent for **API review scope**, and up to `review.max_concurrent_reviewers` `endpoint-reviewer` subagents reviewing in parallel (default **10**, configured in one place: `security-review/config.yaml`). Coverage includes **authorization (authentication / object-level / function-level / property-level)** and **all 20 categories of OWASP API Security Top 10 2023 + OWASP Top 10 2025**, producing a structured report of what was reviewed, what was covered, what the issues are, where they appear in code, and how to fix them.
 
 There is no separate authorization rules YAML, and no per-endpoint review instructions (there are many endpoints, so none are written per endpoint). Project-level authorization review requirements live in **one single entry point**: the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md`, where the user describes in a few sentences how this project implements authorization (authentication method and token verification location, object-level ownership/tenant fields, function-level roles/permissions and administrator role, property-level writable/sensitive field rules, out-of-repo control boundaries). Every `endpoint-reviewer` reads this section before reviewing any endpoint and checks whether the code really implements the stated controls; if the section is not filled in, the reviewer judges from repository code only and does not assume out-of-repo controls exist. Whether or not it is filled in, any authorization dimension judged **"protected" (`pass`)** must include **code evidence** in the result (`repo` / `file` / line number / verbatim `quote`) showing where the protection is implemented; **a `pass` without code evidence is rejected by validation**.
 
@@ -14,7 +14,7 @@ There is no separate authorization rules YAML, and no per-endpoint review instru
 |---|---|
 | Ontology modeling | `ontology/review-ontology.ttl` (OWL) + `review-shapes.ttl` (SHACL) + `context.jsonld` (JSON-LD) + `schemas/*.schema.json` |
 | Multi-agent collaboration | Primary `security-review-lead`, scope subagent `api-scope-analyst`, review subagent `endpoint-reviewer` |
-| Parallelism capped at 10 | `reviewctl claim` task limit + `review-governor` plugin that counts per session and blocks the 11th `subagent` call |
+| Configurable parallelism cap | `review.max_concurrent_reviewers` in `security-review/config.yaml` (default 10); `reviewctl claim` and the `review-governor` plugin both read this single value, and the plugin blocks calls beyond it per session |
 | Endpoint as entry point | Every task, assessment, coverage claim, finding and evidence hangs off an `Endpoint` (`ep-<hash>`) |
 | Project authorization notes (single entry point) | Written in the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` (between `<!-- AUTHORIZATION:BEGIN -->` and `<!-- AUTHORIZATION:END -->`), shared by all endpoints, not repeated per endpoint; `doctor`/`prepare` report whether it is filled in, and when not filled in the reviewer judges from code only |
 | Four authorization dimensions | `authentication` / `object_level` / `function_level` / `property_level`, statuses `pass｜fail｜not_applicable｜not_assessed` |
@@ -37,8 +37,8 @@ security-review-lead (primary, sole orchestrator)
    │ 1. reviewctl doctor / prepare        ── config checks, API list normalization or scanning, write the API Review List (repo name + endpoint)
    ├─► api-scope-analyst (subagent ×1, serial) ── locate repos under the repository folder from the API list, generate the review list (repo name + endpoint), write scope-assessment.json
    │ 2. reviewctl plan                    ── shard by repository + risk, generate task prompt files (pointing at the project authorization notes and evidence requirements)
-   │ 3. Loop: reviewctl claim --limit 10
-   ├─► endpoint-reviewer (subagent ×≤10, parallel in background) ── each task writes one result JSON (authorization pass with code evidence) and self-validates
+   │ 3. Loop: reviewctl claim (returns up to review.max_concurrent_reviewers)
+   ├─► endpoint-reviewer (subagent ×N, N ≤ cap, parallel in background) ── each task writes one result JSON (authorization pass with code evidence) and self-validates
    │ 4. reviewctl sync                    ── strict validation of results (Schema + ontology invariants + verbatim evidence checks), update states
    │ 5. reviewctl finalize                ── aggregate, deduplicate, coverage, quality gates, 5 report artifacts
    ▼
@@ -52,7 +52,7 @@ Final reply: status / what was reviewed / what was covered / finding summary / a
 3. When the child session ends (`session.execution.succeeded｜failed｜interrupted` or `session.deleted`), the slot is released and waiters are woken.
 4. When `execute.after` reports `error`, `launchFailed()` returns the permit to avoid leaks when the child session was never created.
 
-So even if the primary fires 12 `subagent` calls at once, the number of reviewers actually running at any moment never exceeds `maxConcurrentReviewers` (1–10, default 10).
+So even if the primary fires more `subagent` calls than the cap at once, the number of reviewers actually running at any moment never exceeds `review.max_concurrent_reviewers` (default 10). The plugin reads that value from `security-review/config.yaml`; the `maxConcurrentReviewers` option in `opencode.json` is only a fallback when the file cannot be read.
 
 ---
 
@@ -71,7 +71,8 @@ So even if the primary fires 12 `subagent` calls at once, the number of reviewer
 │       ├── security-review.md        # /security-review [API list path]
 │       └── security-review-report.md # /security-review-report: finalize and regenerate reports only
 ├── plugins/review-governor/
-│   ├── gate.ts                       # pure TS concurrency gate (permit transfer, FIFO, 1..10 validation)
+│   ├── gate.ts                       # pure TS concurrency gate (permit transfer, FIFO, integer >= 1 validation)
+│   ├── config.ts                     # reads review.max_concurrent_reviewers from security-review/config.yaml
 │   └── index.ts                      # OpenCode plugin: event subscriptions + tool hooks
 ├── ontology/
 │   ├── review-ontology.ttl           # OWL 2 ontology (classes, properties, cardinality, disjointness, NamedIndividuals)
@@ -93,7 +94,7 @@ So even if the primary fires 12 `subagent` calls at once, the number of reviewer
 ├── examples/
 │   ├── api-list/                     # sample user API lists (YAML / CSV / Markdown)
 │   └── demo-report/                  # full report generated from the demo repositories (JSON/MD/HTML/CSV)
-├── tests/                            # pytest tests (124)
+├── tests/                            # pytest tests (128)
 ├── package.json / tsconfig.plugin.json
 ├── requirements.txt / pytest.ini
 └── .security-review/                 # runtime artifacts (scope / work / out / archive), rebuildable at any time via prepare
@@ -189,7 +190,7 @@ All agents are forbidden from reading or writing `.env`, `.env.*` (except `.env.
 4. **Bidirectional consistency**: an endpoint category is `issue_found` ⇔ a finding for the same endpoint and category exists in `findings`; authorization dimension `fail` ⇒ at least one finding is associated with that endpoint.
 5. **Task boundary**: `assessments` must cover exactly all endpoints in the task; findings may only reference endpoints in this task.
 6. **Authorization conclusions require code evidence**: authorization dimension `pass` must provide at least one code evidence item in `authorization.<dimension>.evidence[]` (`repo`, `file`, `line_start/line_end`, contiguous verbatim `quote`, `explanation`), and the validator checks file, line numbers and text item by item; `not_applicable` must provide a `reason`. The project authorization notes (`.opencode/agents/endpoint-reviewer.md`) are review requirements, not a substitute for code evidence.
-7. **Task-limited concurrency**: only tasks returned by `claim` may be dispatched, and concurrency must not exceed `max_concurrent_reviewers` (≤10).
+7. **Task-limited concurrency**: only tasks returned by `claim` may be dispatched, and concurrency must not exceed `max_concurrent_reviewers` (single source: `security-review/config.yaml`).
 
 ### OWASP Catalog (`owasp-catalog.yaml`)
 
@@ -216,7 +217,7 @@ api_list:
   path: security-review/api-list.yaml   # optional; auto-detect/scan when missing
   auto_detect: true
 review:
-  max_concurrent_reviewers: 10   # 1..10, hard cap 10
+  max_concurrent_reviewers: 10   # single source: reviewer concurrency cap (any integer >= 1)
   endpoints_per_task: 2          # 1..8
   max_task_attempts: 2           # max attempts before validation failure gives up
   stale_task_minutes: 45         # used with claim --reclaim-stale
@@ -288,7 +289,7 @@ The API list / review list describes scope only: `repo name` + endpoint (`method
 1. **Locate the repo**: the `repo` field of an API list entry can match a repository name in `config.yaml`, a repository path (such as `repos/orders-api`), or the last path segment. With multiple repositories and an entry lacking `repo`, `prepare` tries to match automatically by scan results (method + path) or the `file` field; a unique match is filled in directly with a warning to verify.
 2. **api-scope-analyst generates the review list**: `current-api-list.yaml` is the **review list** for this run; each entry contains `repo` (repo name) + endpoint (`method`, `path`) and location details. If `prepare` cannot match uniquely (nothing found / same route in multiple repositories), `repo` is left empty; `api-scope-analyst` searches repository directories from `config.yaml` one by one for route registrations and handlers and fills `repo` with the matching repository name (recorded in `changes.corrected`). If it truly cannot be matched to any repository, leave it empty and write it to `unresolved`; `validate-scope` and `plan` then fail with a clear error rather than guessing or silently skipping. `api-list.md` also renders a per-repository view under `## Review List (by repository)` (each endpoint listing `repo`, `handler/file`). After `validate-scope` passes, `reviewctl` automatically re-renders `api-list.md` from `current-api-list.yaml`, so the two files do not need manual syncing.
 3. **Dispatch as tasks**: `reviewctl plan` slices the review list into tasks by repository (`endpoints_per_task` controls endpoints per task; set it to `1` for one task per endpoint). The task file table lists `endpoint_id | repo (repo name) | method | path (endpoint) | handler | Code location` row by row, and section 2 requires the reviewer to read the project authorization notes first.
-4. **Lead calls endpoint-reviewer**: `reviewctl claim` output (text and `--json`) lists `repo=` and `endpoint: <id> | <repo> | <METHOD> /path` details per task; the orchestrator must explicitly write the repo name and endpoint list into the `endpoint-reviewer` prompt, one task per reviewer, at most 10 in parallel. The reviewer's `repo` in evidence and endpoint assessments follow this list.
+4. **Lead calls endpoint-reviewer**: `reviewctl claim` output (text and `--json`) lists `repo=` and `endpoint: <id> | <repo> | <METHOD> /path` details per task; the orchestrator must explicitly write the repo name and endpoint list into the `endpoint-reviewer` prompt, one task per reviewer, at most `max_concurrent_reviewers` in parallel. The reviewer's `repo` in evidence and endpoint assessments follow this list.
 
 ### Static Scanner Coverage (when `source=generated`)
 
@@ -372,15 +373,15 @@ The task prompt file (`work/tasks/task-XXX.md`) contains: run_id, endpoint table
 
 ---
 
-## Parallelism Control: At Most 10 Reviewers
+## Parallelism Control: One Config Value, Two Enforcement Points
 
-Two independent mechanisms; either one alone guarantees the cap:
+The concurrency cap is configured **in one place**: `review.max_concurrent_reviewers` in `security-review/config.yaml` (any integer >= 1, default 10). Two independent mechanisms read the same value; either one alone enforces the cap:
 
-1. **Control plane (`reviewctl`)**: `max_concurrent_reviewers` is configured 1..10; `claim` returns at most `min(limit, cap)` tasks per call and marks them `dispatched` immediately; they cannot be claimed again until finished; `--reclaim-stale` reclaims lost tasks older than `stale_task_minutes`.
+1. **Control plane (`reviewctl`)**: `claim` (without `--limit`) returns at most `max_concurrent_reviewers` tasks per call and marks them `dispatched` immediately; they cannot be claimed again until finished; `--reclaim-stale` reclaims lost tasks older than `stale_task_minutes`. `claim --limit N` can only lower the batch size below the cap.
 2. **Runtime plugin (`review-governor`)**:
-   - Enabled in `opencode.json`: `plugins: [{ package: "./plugins/review-governor", options: { maxConcurrentReviewers: 10, orchestratorAgent: "security-review-lead", reviewerAgent: "endpoint-reviewer" } }]`
-   - Counts only `subagent` calls initiated by the orchestrator targeting `endpoint-reviewer`; permits transfer to the child session at `session.created` and are released when session execution ends or the session is deleted; `execute.before` waits for a permit, so the 11th call blocks instead of failing.
-   - `gate.ts` is a pure TypeScript state machine: `acquire / childCreated / childStarted / childFinished / childDeleted / launchFailed / stats / dispose`, and the constructor validates the concurrency value as an integer in 1..10.
+   - Enabled in `opencode.json`: `plugins: [{ package: "./plugins/review-governor", options: { orchestratorAgent: "security-review-lead", reviewerAgent: "endpoint-reviewer" } }]`. The plugin reads `review.max_concurrent_reviewers` from `security-review/config.yaml` at startup (restart OpenCode after changing it); no concurrency number is duplicated in `opencode.json`.
+   - Counts only `subagent` calls initiated by the orchestrator targeting `endpoint-reviewer`; permits transfer to the child session at `session.created` and are released when session execution ends or the session is deleted; `execute.before` waits for a permit, so calls beyond the cap block instead of failing.
+   - `gate.ts` is a pure TypeScript state machine: `acquire / childCreated / childStarted / childFinished / childDeleted / launchFailed / stats / dispose`, and the constructor validates the concurrency value as an integer >= 1.
 
 The orchestrator prompt also requires: only dispatch tasks returned by `claim` in each round, and never dispatch the same task twice in one round. Even if the model violates this, the plugin enforces it.
 
@@ -426,7 +427,7 @@ Quality gates: `scope_assessed` (warn), `all_tasks_valid`, `all_endpoints_review
 ### Tests
 
 ```bash
-python3 -m pytest -q          # 124 tests, about 3 minutes (many subprocess CLI end-to-end cases)
+python3 -m pytest -q          # 128 tests, about 3 minutes (many subprocess CLI end-to-end cases)
 ```
 
 Coverage: config validation and boundaries (including rejection of the removed `authorization` block); API list path normalization, aliases, deduplication, ID conflicts, CSV/MD/YAML parsing, lookup priority and API Review List rendering; placeholder/filled detection for project authorization notes (doctor and prepare); the four-language scanner and directory skipping; all result invariants (evidence line numbers/quote/sensitive files, authorization pass with valid evidence, bidirectional coverage consistency, status validity); scope validation (including provided lists forbidding additions/removals); `prepare→plan→claim→release→sync` retries and stale reclaim; finding deduplication and report gates; `finalize --strict` / `--fail-on` exit codes; ontology/SHACL/Schema consistency; demo report Schema and verbatim verification of all evidence (including authorization evidence).
@@ -440,7 +441,7 @@ npm install
 npm run typecheck:plugin
 ```
 
-`plugins/review-governor` passes `tsc --strict` type checking (`@opencode/plugin@2.6.7`), and `gate.ts` has been exercised with Node to verify the permit-transfer state machine (12 concurrent requests → 10 get permits immediately, 2 queue; permits stay `pending` before child session creation; waiters are released automatically when child sessions end).
+`plugins/review-governor` passes `tsc --strict` type checking (`@opencode/plugin@2.6.7`), and `gate.ts` has been exercised with Node to verify the permit-transfer state machine (with the default cap of 10, 12 concurrent requests → 10 get permits immediately, 2 queue; permits stay `pending` before child session creation; waiters are released automatically when child sessions end).
 
 ### `doctor` Output (Example)
 
@@ -494,7 +495,7 @@ doctor: OK
 | `plan` reports that endpoints are not matched to a repository yet | `current-api-list.yaml` has entries with an empty `repo`: have `api-scope-analyst` locate the repo under the repository directories from `config.yaml` and fill it in (keeping `id`/`method`/`path`), then run `validate-scope` and `plan` again |
 | A task is stuck in `needs_fix` / `failed` | Check the validation errors printed by `reviewctl sync` or `last_validation_errors` in `plan.json`; fix the result and run `sync`; a `failed` task can be `release`d and `claim`ed again |
 | A task stays `dispatched` for a long time | Run `reviewctl claim --reclaim-stale` to reclaim tasks older than `stale_task_minutes` |
-| The 11th reviewer is not blocked | Confirm `opencode.json` loads `./plugins/review-governor` and the agent names in options match the actual ones (defaults `security-review-lead` / `endpoint-reviewer`) |
+| More reviewers run in parallel than configured | Confirm `opencode.json` loads `./plugins/review-governor` and the agent names in options match the actual ones (defaults `security-review-lead` / `endpoint-reviewer`); the plugin logs `max concurrent reviewers = N (source: ...)` at startup — if the source is not `security-review/config.yaml`, check the file is readable and restart OpenCode |
 | A subagent cannot write results | Check that `endpoint-reviewer` permissions allow only `.security-review/work/results/**`; result files must strictly match the Schema (`additionalProperties: false`) |
 | Running `pytest` reports `pkg_resources` | Use the bundled `pytest.ini`, or run `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -q` |
 | `npm install` is blocked by a mirror | `npm install --registry=https://registry.npmjs.org` |

@@ -115,9 +115,14 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
     if not isinstance(review, dict):
         raise ReviewError("review in config.yaml must be a mapping")
 
-    max_conc = int(review.get("max_concurrent_reviewers", 10))
-    if not 1 <= max_conc <= 10:
-        raise ReviewError("review.max_concurrent_reviewers must be between 1 and 10 (hard cap is 10)")
+    # review.max_concurrent_reviewers in security-review/config.yaml is the single source of
+    # truth for the reviewer concurrency cap (read by reviewctl and by the review-governor plugin).
+    try:
+        max_conc = int(review.get("max_concurrent_reviewers", 10))
+    except (TypeError, ValueError):
+        raise ReviewError("review.max_concurrent_reviewers must be a positive integer (>= 1)")
+    if max_conc < 1:
+        raise ReviewError("review.max_concurrent_reviewers must be a positive integer (>= 1)")
     per_task = int(review.get("endpoints_per_task", 3))
     if not 1 <= per_task <= 8:
         raise ReviewError("review.endpoints_per_task must be between 1 and 8")

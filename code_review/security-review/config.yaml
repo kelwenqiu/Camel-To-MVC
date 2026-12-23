@@ -24,7 +24,10 @@ api_list:
   auto_detect: true
 
 review:
-  # Hard cap of 10; the number of parallel reviewer subagents must not exceed this value.
+  # Single source of truth for the reviewer concurrency cap: number of parallel reviewer
+  # subagents / tasks dispatched at once (any integer >= 1, default 10). reviewctl claim and
+  # the review-governor plugin both read this value; nothing else hardcodes it. Restart
+  # OpenCode after changing it.
   max_concurrent_reviewers: 10
   # Number of endpoints per reviewer task (2–4 recommended).
   endpoints_per_task: 2

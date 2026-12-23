@@ -29,8 +29,8 @@ export class ReviewGate {
   private disposed = false;
 
   constructor(max: number) {
-    if (!Number.isInteger(max) || max < 1 || max > 10) {
-      throw new RangeError(`maxConcurrentReviewers must be an integer in 1..10, got ${String(max)}`);
+    if (!Number.isInteger(max) || max < 1) {
+      throw new RangeError(`maxConcurrentReviewers must be an integer >= 1, got ${String(max)}`);
     }
     this.max = max;
   }

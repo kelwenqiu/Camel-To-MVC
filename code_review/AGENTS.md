@@ -6,7 +6,7 @@ This workspace is an **OpenCode V2** project that uses an ontology to drive mult
 
 - `.opencode/agents/`: orchestrator `security-review-lead`, scope reviewer `api-scope-analyst`, endpoint reviewer `endpoint-reviewer`
 - `.opencode/commands/`: `/security-review`, `/security-review-report`
-- `plugins/review-governor/`: hard concurrency cap for native `subagent` calls (at most 10 reviewers)
+- `plugins/review-governor/`: concurrency gate for native `subagent` calls (cap read from `review.max_concurrent_reviewers` in `security-review/config.yaml`, the single source of truth)
 - `ontology/`: OWL ontology, SHACL shapes, OWASP API 2023 + Top 10 2025 catalog, vocabulary notes, JSON Schemas
 - `.opencode/agents/endpoint-reviewer.md`: contains the "Project Authorization Notes (filled in by user)" section — users describe how this project implements authorization there, for reviewers to check against when reviewing every endpoint
 - `scripts/reviewctl.py`: deterministic control plane (prepare / plan / claim / release / sync / validate / finalize / doctor)
@@ -19,7 +19,7 @@ This workspace is an **OpenCode V2** project that uses an ontology to drive mult
 2. Review conclusions must use `srr` ontology terms: `Endpoint`, `EndpointAssessment`, `CoverageClaim`, `Finding`, `Evidence`, `Recommendation`. Do not invent controlled statuses.
 3. Every finding must include real code evidence (repo-relative path, line range, verbatim snippet, explanation) and an actionable remediation; do not report without evidence.
 4. Authorization review relies on the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` and repository code (no per-endpoint instructions). If an authorization dimension is judged protected (`pass`), the dimension's `evidence` must provide repo/file/line/verbatim code evidence; without code evidence it must not be marked `pass`.
-5. At most 10 `endpoint-reviewer` subagents run concurrently; one task goes to one reviewer; never claim the same task twice.
+5. At most `review.max_concurrent_reviewers` (in `security-review/config.yaml`, default 10) `endpoint-reviewer` subagents run concurrently; one task goes to one reviewer; never claim the same task twice.
 6. Do not fabricate review results, coverage statuses, line numbers or command output; report unfinished/failed work explicitly.
 7. Reply to users in English.
 
@@ -31,7 +31,7 @@ python3 scripts/reviewctl.py prepare [--api-list PATH]
 # Call api-scope-analyst: write back current-api-list.yaml (repo/endpoint/location details),
 # generate .security-review/scope/scope-assessment.json, and run validate-scope to refresh api-list.md
 python3 scripts/reviewctl.py plan
-python3 scripts/reviewctl.py claim --limit 10
+python3 scripts/reviewctl.py claim
 # Call endpoint-reviewer in parallel for each returned task
 python3 scripts/reviewctl.py sync
 python3 scripts/reviewctl.py finalize

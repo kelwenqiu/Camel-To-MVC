@@ -57,13 +57,22 @@ def test_load_config_duplicate_repo_names(workspace: Path):
         load_config(workspace)
 
 
-@pytest.mark.parametrize("value", [0, 11, 99])
-def test_load_config_concurrency_bounds(workspace: Path, value: int):
+@pytest.mark.parametrize("value", [0, -1, -10])
+def test_load_config_concurrency_must_be_positive(workspace: Path, value: int):
     raw = read_yaml(workspace / "security-review" / "config.yaml")
     raw["review"]["max_concurrent_reviewers"] = value
     write_yaml(workspace / "security-review" / "config.yaml", raw)
-    with pytest.raises(ReviewError, match="between 1 and 10"):
+    with pytest.raises(ReviewError, match="positive integer"):
         load_config(workspace)
+
+
+@pytest.mark.parametrize("value", [1, 11, 20, 64])
+def test_load_config_concurrency_has_no_hard_cap(workspace: Path, value: int):
+    """max_concurrent_reviewers in config.yaml is the single source of truth: any value >= 1 is accepted."""
+    raw = read_yaml(workspace / "security-review" / "config.yaml")
+    raw["review"]["max_concurrent_reviewers"] = value
+    write_yaml(workspace / "security-review" / "config.yaml", raw)
+    assert load_config(workspace).max_concurrent_reviewers == value
 
 
 def test_load_config_endpoints_per_task_bounds(workspace: Path):

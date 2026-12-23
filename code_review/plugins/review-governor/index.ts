@@ -1,18 +1,21 @@
 /**
- * review-governor — hard concurrency ceiling for endpoint-reviewer subagents.
+ * review-governor — concurrency gate for endpoint-reviewer subagents.
  *
  * OpenCode subagents always run in the background, so a tool-call semaphore that
  * releases on `execute.after` would be wrong (the call returns immediately while
  * the child keeps working). Instead this plugin:
- *   1. queues `subagent` launches from the orchestrator when 10 reviewers are active,
+ *   1. queues `subagent` launches from the orchestrator when the configured number
+ *      of reviewers are active,
  *   2. transfers a pending permit to the child session on `session.created`,
  *   3. releases the slot when that child's execution finishes / fails / is interrupted.
  *
- * Configured in opencode.json:
- *   { "package": "./plugins/review-governor", "options": { "maxConcurrentReviewers": 10 } }
+ * The cap is read from `review.max_concurrent_reviewers` in `security-review/config.yaml`
+ * (the single source of truth shared with `reviewctl claim`). The `maxConcurrentReviewers`
+ * option in opencode.json is only a legacy fallback when that file cannot be read.
  */
 import { Plugin } from "@opencode/plugin"
 
+import { resolveMaxConcurrentReviewers } from "./config"
 import { ReviewGate } from "./gate"
 
 type JsonRecord = Record<string, unknown>
@@ -31,21 +34,17 @@ function asAgentId(value: unknown): string {
   return ""
 }
 
-function readMax(value: unknown): number {
-  const n = typeof value === "number" ? value : Number(value ?? 10)
-  if (!Number.isFinite(n)) return 10
-  return Math.max(1, Math.min(10, Math.trunc(n)))
-}
-
 export default Plugin.define({
   id: "review-governor",
   async setup(ctx) {
     const options = isRecord(ctx.options) ? ctx.options : {}
-    const max = readMax(options.maxConcurrentReviewers)
+    const resolved = resolveMaxConcurrentReviewers(ctx, options)
+    const max = resolved.max
     const orchestratorAgent = typeof options.orchestratorAgent === "string" ? options.orchestratorAgent : "security-review-lead"
     const reviewerAgent = typeof options.reviewerAgent === "string" ? options.reviewerAgent : "endpoint-reviewer"
 
     const gate = new ReviewGate(max)
+    console.log(`[review-governor] max concurrent reviewers = ${max} (source: ${resolved.source})`)
     const orchestratorSessions = new Set<string>()
     const controller = new AbortController()
     let disposed = false
