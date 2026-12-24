@@ -1,0 +1,32 @@
+version: 1
+
+# Repositories to check out into the workspace before the API scope review.
+# api-scope-analyst reads this file first and clones every missing repository with
+#   python3 scripts/reviewctl.py sync-repos
+# so that the scope analysis always runs against the declared repositories.
+#
+# Fields per entry:
+#   name:        repository name used in API lists, tasks and reports
+#                (optional; derived from the url when omitted)
+#   url:         git URL to clone (required)
+#   branch:      branch or tag to check out (optional; when omitted, the remote
+#                default branch is cloned)
+#   path:        workspace-relative checkout directory (optional; default repos/<name>)
+#   description: free-text note shown in config summaries and reports
+#
+# Entries declared here take precedence over config.yaml `repos` entries with the
+# same name. Repositories listed only in config.yaml `repos` are treated as local
+# checkouts and are not cloned.
+repos: []
+
+# Example:
+# repos:
+#   - name: orders-api
+#     url: https://github.com/your-org/orders-api.git
+#     branch: main
+#     path: repos/orders-api
+#     description: Python FastAPI order service
+#   - name: admin-bff
+#     url: git@github.com:your-org/admin-bff.git
+#     # branch omitted -> clone the remote default branch
+#     description: Node.js Express admin BFF

@@ -1,4 +1,5 @@
 .security-review/
+.security-fix/
 node_modules/
 __pycache__/
 *.pyc

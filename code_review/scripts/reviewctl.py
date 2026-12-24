@@ -25,6 +25,7 @@ from security_review.constants import (  # noqa: E402
     WEB_CATEGORY_IDS,
 )
 from security_review.planner import claim_tasks, get_task, load_plan, plan_path, release_task, task_counts  # noqa: E402
+from security_review.repos import format_sync_results, sync_repositories  # noqa: E402
 from security_review.apilist import render_api_list_markdown  # noqa: E402
 from security_review.util import ReviewError, display_path, read_json, read_yaml, write_text  # noqa: E402
 from security_review.validate import (  # noqa: E402
@@ -58,6 +59,16 @@ def cmd_prepare(args: argparse.Namespace, cfg: Any) -> int:
 def cmd_plan(args: argparse.Namespace, cfg: Any) -> int:
     plan(cfg, allow_missing_scope=args.allow_missing_scope)
     return 0
+
+
+def cmd_sync_repos(args: argparse.Namespace, cfg: Any) -> int:
+    results = sync_repositories(cfg, names=args.repo or None)
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    else:
+        print(format_sync_results(cfg, results))
+    failed = [r for r in results if r["status"] == "failed"]
+    return 1 if failed else 0
 
 
 def cmd_claim(args: argparse.Namespace, cfg: Any) -> int:
@@ -275,6 +286,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("plan", help="Generate task shards and prompt files from the reviewed scope")
     p.add_argument("--allow-missing-scope", action="store_true", help="Debugging: allow a missing scope-assessment.json")
     p.set_defaults(func=cmd_plan)
+
+    p = sub.add_parser(
+        "sync-repos",
+        help="Clone repositories from security-review/repo-list.yaml into their workspace paths (configured branch if set, otherwise the default branch)",
+    )
+    p.add_argument("--repo", action="append", default=None, help="Limit to the named repository (repeatable)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_sync_repos)
 
     p = sub.add_parser("claim", help="Claim up to N pending/needs-fix tasks (N is capped at review.max_concurrent_reviewers in security-review/config.yaml; omit --limit to use the full cap)")
     p.add_argument("--limit", type=int, default=None)

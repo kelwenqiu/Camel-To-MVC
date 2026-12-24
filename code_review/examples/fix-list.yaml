@@ -1,0 +1,40 @@
+# Sample standalone fix list for `issue-fixer` / `fixctl.py`.
+# Each entry must carry a detail (description) and remediation advice.
+# Usage:
+#   python3 scripts/fixctl.py init --list examples/fix-list.yaml
+#   python3 scripts/fixctl.py start
+# Only include issues the user has explicitly confirmed as valid.
+issues:
+  - id: F2
+    title: GET /api/admin/users lacks an administrator check and returns every user's passwordHash
+    severity: critical
+    description: >-
+      The admin user-list route only mounts requireAuth; any logged-in user can list every
+      tenant's users and the handler returns internal user objects including passwordHash.
+    impact: Any authenticated user can read all users' email, role, tenantId and password hash.
+    evidence:
+      - repo: admin-bff
+        file: src/server.js
+        line_start: 15
+        line_end: 16
+        quote: "app.get(\"/api/admin/users\", requireAuth, (req, res) => {\n  res.json(Object.values(users));"
+    remediation:
+      summary: Require an administrator role on the list route and return an explicit DTO without passwordHash.
+      steps:
+        - Mount requireAuth and requireAdmin on GET /api/admin/users.
+        - Map each user to an explicit DTO ({id, email, role, tenantId}); never return passwordHash.
+        - Filter by the caller's tenant and add pagination with a sane limit.
+      verification: Unauthenticated and non-admin callers receive 401/403; an admin receives a paginated list of DTOs without passwordHash.
+  - id: F6
+    title: PATCH /api/admin/users/:id accepts whole-object writes and returns passwordHash
+    severity: critical
+    description: >-
+      The update endpoint merges req.body directly into the stored user, allowing callers to
+      change role/tenantId/passwordHash, and responds with the internal user object.
+    remediation:
+      summary: Allowlist writable fields, forbid privilege fields, and respond with an explicit DTO.
+      steps:
+        - Read only allowlisted fields (email, displayName) from req.body with type/format validation.
+        - Never accept role, tenantId, passwordHash or id through this endpoint.
+        - Respond with a DTO ({id, email, role, tenantId}).
+      verification: A PATCH attempting to change role or passwordHash leaves them unchanged; the response contains no passwordHash.

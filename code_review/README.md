@@ -14,6 +14,7 @@ There is no separate authorization rules YAML, and no per-endpoint review instru
 |---|---|
 | Ontology modeling | `ontology/review-ontology.ttl` (OWL) + `review-shapes.ttl` (SHACL) + `context.jsonld` (JSON-LD) + `schemas/*.schema.json` |
 | Multi-agent collaboration | Primary `security-review-lead`, scope subagent `api-scope-analyst`, review subagent `endpoint-reviewer` |
+| Standalone issue fixing (outside the review flow) | Primary `issue-fixer` agent + `scripts/fixctl.py` queue: fixes only user-confirmed issues from their detail + remediation, one at a time, and blocks the next issue until the user confirms the submitted fix (`reject` sends the same issue back for changes) |
 | Configurable parallelism cap | `review.max_concurrent_reviewers` in `security-review/config.yaml` (default 10); `reviewctl claim` and the `review-governor` plugin both read this single value, and the plugin blocks calls beyond it per session |
 | Endpoint as entry point | Every task, assessment, coverage claim, finding and evidence hangs off an `Endpoint` (`ep-<hash>`) |
 | Project authorization notes (single entry point) | Written in the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` (between `<!-- AUTHORIZATION:BEGIN -->` and `<!-- AUTHORIZATION:END -->`), shared by all endpoints, not repeated per endpoint; `doctor`/`prepare` report whether it is filled in, and when not filled in the reviewer judges from code only |
@@ -21,7 +22,7 @@ There is no separate authorization rules YAML, and no per-endpoint review instru
 | Authorization pass requires code evidence | `pass` must include `authorization.<dimension>.evidence[]`; the validator checks each item for file existence, valid line numbers, and a `quote` that is contiguous verbatim text in the cited lines |
 | Dual OWASP coverage | Every endpoint reports 20 controlled statuses: `API1:2023…API10:2023` and `A01:2025…A10:2025` |
 | API list provided or generated | User-provided `.yaml/.json/.csv/.md`; when absent, static scanning of Python/JS/TS/Go/Java routes produces candidates for `api-scope-analyst` to verify |
-| Multiple repositories in one workspace | `repos[]` in `security-review/config.yaml`; the repository name participates in endpoint ID hashing; tasks are sharded by repository |
+| Multiple repositories in one workspace | `repos[]` in `security-review/repo-list.yaml` (Git URL + optional branch; cloned by `api-scope-analyst`) and/or `repos[]` in `security-review/config.yaml` (local checkouts); the repository name participates in endpoint ID hashing; tasks are sharded by repository |
 | Structured reports | `report.json / report.md / report.html / findings.csv / coverage.csv`, with an authorization evidence section, quality gates and exit codes |
 | Deterministic control plane | `scripts/reviewctl.py`: `prepare → plan → claim → sync → finalize`, with a retryable, reclaimable task state machine |
 
@@ -35,7 +36,7 @@ User: /security-review [API list path]
         ▼
 security-review-lead (primary, sole orchestrator)
    │ 1. reviewctl doctor / prepare        ── config checks, API list normalization or scanning, write the API Review List (repo name + endpoint)
-   ├─► api-scope-analyst (subagent ×1, serial) ── locate repos under the repository folder from the API list, generate the review list (repo name + endpoint), write scope-assessment.json
+   ├─► api-scope-analyst (subagent ×1, serial) ── first clone missing repos from security-review/repo-list.yaml (configured branch, else default branch), then locate repos from the API list, generate the review list (repo name + endpoint), write scope-assessment.json
    │ 2. reviewctl plan                    ── shard by repository + risk, generate task prompt files (pointing at the project authorization notes and evidence requirements)
    │ 3. Loop: reviewctl claim (returns up to review.max_concurrent_reviewers)
    ├─► endpoint-reviewer (subagent ×N, N ≤ cap, parallel in background) ── each task writes one result JSON (authorization pass with code evidence) and self-validates
@@ -44,6 +45,8 @@ security-review-lead (primary, sole orchestrator)
    ▼
 Final reply: status / what was reviewed / what was covered / finding summary / authorization protections and code evidence / report paths / limitations
 ```
+
+> **Standalone issue fixing is separate.** The flow above only reviews and reports. Applying fixes for user-confirmed findings is handled by the independent primary agent `issue-fixer` (`/fix-issues`, state managed by `scripts/fixctl.py`); it is never dispatched by `security-review-lead` and does not run inside this orchestration. See [Standalone Issue Fixer](#standalone-issue-fixer-outside-the-review-flow).
 
 **Why is the concurrency plugin needed?** OpenCode V2's `subagent` tool always runs in the background and returns a `sessionID` immediately, so "tool call returned" cannot be used to detect that concurrency has ended. `plugins/review-governor` uses a **permit transfer** model:
 
@@ -65,11 +68,13 @@ So even if the primary fires more `subagent` calls than the cap at once, the num
 ├── .opencode/
 │   ├── agents/
 │   │   ├── security-review-lead.md   # primary orchestrator: 7-step workflow, least privilege
-│   │   ├── api-scope-analyst.md      # subagent: locate repos, generate review list (repo name + endpoint) and scope-assessment.json
-│   │   └── endpoint-reviewer.md      # subagent: contains Project Authorization Notes (filled in by user); reviews endpoints per task, writes only its own result file
+│   │   ├── api-scope-analyst.md      # subagent: clone repos from repo-list.yaml (configured branch or default), locate repos, generate review list and scope-assessment.json
+│   │   ├── endpoint-reviewer.md      # subagent: contains Project Authorization Notes (filled in by user); reviews endpoints per task, writes only its own result file
+│   │   └── issue-fixer.md            # standalone primary (not part of review): fixes user-confirmed issues one at a time, waits for confirmation after each fix
 │   └── commands/
 │       ├── security-review.md        # /security-review [API list path]
-│       └── security-review-report.md # /security-review-report: finalize and regenerate reports only
+│       ├── security-review-report.md # /security-review-report: finalize and regenerate reports only
+│       └── fix-issues.md             # /fix-issues [confirmed issue IDs | report + IDs | fix list]
 ├── plugins/review-governor/
 │   ├── gate.ts                       # pure TS concurrency gate (permit transfer, FIFO, integer >= 1 validation)
 │   ├── config.ts                     # reads review.max_concurrent_reviewers from security-review/config.yaml
@@ -86,18 +91,22 @@ So even if the primary fires more `subagent` calls than the cap at once, the num
 │       ├── task-result.schema.json   # endpoint-reviewer output (additionalProperties: false)
 │       └── report.schema.json        # final report
 ├── security-review/
-│   └── config.yaml                   # repository list, concurrency, sharding, exclusions, output directory
+│   ├── config.yaml                   # local repos, concurrency, sharding, exclusions, output directory
+│   └── repo-list.yaml                # remote Git repos to clone (name, url, optional branch, optional path)
 ├── scripts/
-│   ├── reviewctl.py                  # CLI entry point
+│   ├── reviewctl.py                  # review control plane CLI entry point
+│   ├── fixctl.py                     # standalone fix-queue control plane (init/start/submit/confirm/reject/skip)
 │   └── security_review/              # config / apilist / scanner / planner / validate / report / html_report / workflow
 ├── repos/                            # demo repositories (orders-api: FastAPI; admin-bff: Express)
 ├── examples/
 │   ├── api-list/                     # sample user API lists (YAML / CSV / Markdown)
+│   ├── fix-list.yaml                 # sample confirmed issue list (detail + remediation) for issue-fixer
 │   └── demo-report/                  # full report generated from the demo repositories (JSON/MD/HTML/CSV)
-├── tests/                            # pytest tests (128)
+├── tests/                            # pytest tests (150)
 ├── package.json / tsconfig.plugin.json
 ├── requirements.txt / pytest.ini
-└── .security-review/                 # runtime artifacts (scope / work / out / archive), rebuildable at any time via prepare
+├── .security-review/                 # review runtime artifacts (scope / work / out / archive), rebuildable at any time via prepare
+└── .security-fix/                    # issue-fixer runtime queue state (gitignored), managed by scripts/fixctl.py
 ```
 
 ---
@@ -140,11 +149,12 @@ Coverage below 100% is the **honest result of static review**: `needs_context` (
 
 ### 3. Adopt It for Real Repositories
 
-1. Edit `security-review/config.yaml`: replace `repos[]` with real repository paths in this workspace (multiple allowed), and adjust `max_concurrent_reviewers`, `endpoints_per_task`, `exclude`.
+1. Edit `security-review/repo-list.yaml` (remote repositories: `name` + `url` + optional `branch`; when `branch` is omitted the remote default branch is cloned) and/or `security-review/config.yaml` (`repos[]` with local checkout paths already in the workspace), and adjust `max_concurrent_reviewers`, `endpoints_per_task`, `exclude`. Repositories from `repo-list.yaml` are cloned by `api-scope-analyst` (`python3 scripts/reviewctl.py sync-repos`) before the scope review.
 2. (Recommended) Provide an API list: place it at `security-review/api-list.yaml` (or `.json/.csv/.md`), or point `api_list.path` in `config.yaml`, or run `prepare --api-list <path>`. If none is provided, `prepare` statically scans the code to generate a candidate list for `api-scope-analyst` to verify against route registrations.
 3. (Recommended) Edit the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` and describe this project's authorization implementation in a few sentences (authentication method, object-level ownership fields, role/permission model, property-level rules, out-of-repo controls). This single description is shared by all endpoints; there is no need to write instructions in the API list or per endpoint. It can also be left blank (the reviewer judges from repository code only, and `doctor` warns that it is not filled in).
 4. Run `/security-review` in OpenCode, or drive the `reviewctl` flow manually.
 5. If old demo artifacts are not needed: delete `.security-review/` (or just run `prepare`, which archives the old run to `.security-review/archive/<run_id>/`).
+6. To apply fixes for findings you have confirmed as valid, use the standalone fixer (not part of the review flow): `/fix-issues F2,F6` (reads `.security-review/out/report.json`), `/fix-issues <report path> F2,F6`, or `/fix-issues examples/fix-list.yaml` — it fixes one issue at a time and waits for your confirmation after each fix.
 
 ---
 
@@ -155,10 +165,11 @@ OpenCode V2 agent files live at `.opencode/agents/<name>.md` and declare permiss
 | Agent | mode | Writes | Shell execution | Network / subagent | Responsibility |
 |---|---|---|---|---|---|
 | `security-review-lead` | `primary` | Only `.security-review/**` | Only `reviewctl.py` commands `doctor/prepare/plan/claim/release/sync/status/finalize/validate-scope` | webfetch/websearch/execute forbidden; `subagent` limited to `api-scope-analyst`, `endpoint-reviewer` | Orchestration, claiming, dispatch, aggregation, reporting |
-| `api-scope-analyst` | `subagent` | Only `.security-review/scope/**` | Only `reviewctl.py validate-scope*` | Forbidden | Locate repos under the repository folder from the API list, generate the review list (repo name + endpoint) and `scope-assessment.json` |
+| `api-scope-analyst` | `subagent` | Only `.security-review/scope/**` | Only `reviewctl.py validate-scope*` and `reviewctl.py sync-repos*` | Forbidden | Clone missing repos from `repo-list.yaml` (`sync-repos`), locate repos from the API list, generate the review list (repo name + endpoint) and `scope-assessment.json` |
 | `endpoint-reviewer` | `subagent` | Only `.security-review/work/results/**` | Only `reviewctl.py validate*` | Forbidden | Review endpoints one by one, write the result corresponding to `tasks/task-XXX.json` |
+| `issue-fixer` | `primary` (standalone) | Repository source/tests for the active issue and `.security-fix/input.yaml`; `state.json` is written only by `fixctl`; protected paths denied | Any command needed to inspect/test the repository | Forbidden | Fix user-confirmed issues one at a time (detail + remediation); wait for explicit user confirmation after each fix before starting the next |
 
-All agents are forbidden from reading or writing `.env`, `.env.*` (except `.env.example`), `*.pem`, `*.key`; no business source code is modified.
+All review agents are forbidden from reading or writing `.env`, `.env.*` (except `.env.example`), `*.pem`, `*.key`; review agents never modify business source code. The standalone `issue-fixer` (not part of the review flow) may edit repository code for the confirmed issue, but never `.security-review/**`, `.security-fix/state.json`, `security-review/**`, `ontology/**`, `scripts/**`, `plugins/**`, `.opencode/**`, `.git/**` or secrets.
 
 ---
 
@@ -202,7 +213,23 @@ All agents are forbidden from reading or writing `.env`, `.env.*` (except `.env.
 
 ## Multi-Repository Workspaces
 
-`security-review/config.yaml`:
+Remote repositories to clone are declared in `security-review/repo-list.yaml`:
+
+```yaml
+version: 1
+repos:
+  - name: orders-api
+    url: https://github.com/your-org/orders-api.git
+    branch: main            # optional; omit to clone the remote default branch
+    path: repos/orders-api  # optional; default repos/<name>
+    description: Python FastAPI order service
+  - name: admin-bff
+    url: git@github.com:your-org/admin-bff.git
+    # no branch -> remote default branch
+    description: Node.js Express admin backend BFF
+```
+
+Local repositories that already exist in the workspace can still be declared in `security-review/config.yaml`:
 
 ```yaml
 version: 1
@@ -227,7 +254,8 @@ output:
   dir: .security-review
 ```
 
-- Repository paths must be inside the workspace root and must exist; `output.dir` must not overlap a repository directory.
+- Repository paths must be inside the workspace root. `config.yaml` `repos` must exist on disk; `repo-list.yaml` entries may be cloned on demand (their checkout directory may be missing). `repo-list.yaml` entries take precedence over `config.yaml` entries with the same name. `output.dir` must not overlap a repository directory.
+- **Cloning**: `api-scope-analyst` runs `python3 scripts/reviewctl.py sync-repos` first. It clones every missing `repo-list.yaml` repository into `path` (default `repos/<name>`): with `--branch <branch> --single-branch` when `branch` is set, or the remote default branch when omitted (shallow clone, depth 1). Existing checkout directories are left untouched. `prepare`/`doctor` warn about repositories that are not cloned yet; an API list can still be normalized while they are pending, but the scope review cannot complete until they are cloned.
 - Endpoint IDs include the repository name in the hash; tasks are grouped by repository and then sharded in descending `risk_score` order (`risk_score` combines method, number of path parameters and keyword weights: `>=38 high`, `>=20 medium`, otherwise `low`).
 - Reports give endpoint counts, endpoint coverage and finding locations per repository (`repo/file:line`).
 - The `authorization` config block is no longer supported; if `config.yaml` still contains an old `authorization:` section, `prepare`/`doctor` fail with a clear error telling you to remove it.
@@ -249,7 +277,7 @@ YAML / JSON (a list, or `{endpoints: [...]}` / `apis` / `api_list` / `routes` ke
 
 | Canonical field | Accepted aliases |
 |---|---|
-| `repo` | `repository` / `service` / `project` / `repo_name` / `repo_path` / `repo_folder` (value is a repository name from `config.yaml`; optional for a single repository; for multiple repositories, missing values are resolved by the rules below) |
+| `repo` | `repository` / `service` / `project` / `repo_name` / `repo_path` / `repo_folder` (value is a repository name from `repo-list.yaml` / `config.yaml`; optional for a single repository; for multiple repositories, missing values are resolved by the rules below) |
 | `method` | `http_method` / `verb` (missing or `*` → `ANY`) |
 | `path` | `url` / `uri` / `route` / `endpoint` (parameters are normalized: `<int:id>`, `:id`, `[id]`, `{id:int}` → `{id}`; query/hash/duplicate slashes/trailing slashes removed) |
 | `handler` | `operation_id` / `operationId` / `function` |
@@ -286,8 +314,8 @@ The API list / review list describes scope only: `repo name` + endpoint (`method
 
 ### API List → Locate Repo → Review List → Task Dispatch
 
-1. **Locate the repo**: the `repo` field of an API list entry can match a repository name in `config.yaml`, a repository path (such as `repos/orders-api`), or the last path segment. With multiple repositories and an entry lacking `repo`, `prepare` tries to match automatically by scan results (method + path) or the `file` field; a unique match is filled in directly with a warning to verify.
-2. **api-scope-analyst generates the review list**: `current-api-list.yaml` is the **review list** for this run; each entry contains `repo` (repo name) + endpoint (`method`, `path`) and location details. If `prepare` cannot match uniquely (nothing found / same route in multiple repositories), `repo` is left empty; `api-scope-analyst` searches repository directories from `config.yaml` one by one for route registrations and handlers and fills `repo` with the matching repository name (recorded in `changes.corrected`). If it truly cannot be matched to any repository, leave it empty and write it to `unresolved`; `validate-scope` and `plan` then fail with a clear error rather than guessing or silently skipping. `api-list.md` also renders a per-repository view under `## Review List (by repository)` (each endpoint listing `repo`, `handler/file`). After `validate-scope` passes, `reviewctl` automatically re-renders `api-list.md` from `current-api-list.yaml`, so the two files do not need manual syncing.
+1. **Locate the repo**: the `repo` field of an API list entry can match a repository name in `repo-list.yaml` / `config.yaml`, a repository path (such as `repos/orders-api`), or the last path segment. With multiple repositories and an entry lacking `repo`, `prepare` tries to match automatically by scan results (method + path) or the `file` field; a unique match is filled in directly with a warning to verify.
+2. **api-scope-analyst generates the review list**: `current-api-list.yaml` is the **review list** for this run; each entry contains `repo` (repo name) + endpoint (`method`, `path`) and location details. If `prepare` cannot match uniquely (nothing found / same route in multiple repositories), `repo` is left empty; `api-scope-analyst` searches repository directories declared in `repo-list.yaml` / `config.yaml` one by one for route registrations and handlers and fills `repo` with the matching repository name (recorded in `changes.corrected`). If it truly cannot be matched to any repository, leave it empty and write it to `unresolved`; `validate-scope` and `plan` then fail with a clear error rather than guessing or silently skipping. `api-list.md` also renders a per-repository view under `## Review List (by repository)` (each endpoint listing `repo`, `handler/file`). After `validate-scope` passes, `reviewctl` automatically re-renders `api-list.md` from `current-api-list.yaml`, so the two files do not need manual syncing.
 3. **Dispatch as tasks**: `reviewctl plan` slices the review list into tasks by repository (`endpoints_per_task` controls endpoints per task; set it to `1` for one task per endpoint). The task file table lists `endpoint_id | repo (repo name) | method | path (endpoint) | handler | Code location` row by row, and section 2 requires the reviewer to read the project authorization notes first.
 4. **Lead calls endpoint-reviewer**: `reviewctl claim` output (text and `--json`) lists `repo=` and `endpoint: <id> | <repo> | <METHOD> /path` details per task; the orchestrator must explicitly write the repo name and endpoint list into the `endpoint-reviewer` prompt, one task per reviewer, at most `max_concurrent_reviewers` in parallel. The reviewer's `repo` in evidence and endpoint assessments follow this list.
 
@@ -356,7 +384,8 @@ python3 scripts/reviewctl.py [--root .] [--config security-review/config.yaml] <
 
 | Command | Purpose |
 |---|---|
-| `doctor [--json]` | Check config, repositories, TTL/SHACL, catalog consistency, Schema loadability, enum sync, whether project authorization notes are filled in (`authorization_entry`), API list, current run, and agent/plugin files |
+| `doctor [--json]` | Check config, `repo_list` and repositories (warns when a `repo-list.yaml` repository is not cloned yet), TTL/SHACL, catalog consistency, Schema loadability, enum sync, whether project authorization notes are filled in (`authorization_entry`), API list, current run, and agent/plugin files |
+| `sync-repos [--repo NAME] [--json]` | Clone missing repositories declared in `security-review/repo-list.yaml` into their `path` (configured `branch` when present, otherwise the remote default branch); existing checkouts are left untouched |
 | `prepare [--api-list PATH]` | Archive old run → read/scan and normalize the API list → record `authorization_entry` status → write `manifest.json`, `scope/current-api-list.yaml`, `scope/api-list.md` (API Review List) |
 | `plan [--allow-missing-scope]` | Validate `scope-assessment.json` → generate `work/plan.json`, `work/tasks/task-XXX.md` (referencing the project authorization notes and evidence requirements) |
 | `claim [--limit N] [--reclaim-stale] [--json]` | Sync existing results first, then claim up to `min(N, max_concurrent_reviewers)` tasks (`pending` first, then `needs_fix` with `attempts < max_task_attempts`) |
@@ -415,6 +444,51 @@ Quality gates: `scope_assessed` (warn), `all_tasks_valid`, `all_endpoints_review
 
 ---
 
+## Standalone Issue Fixer (Outside the Review Flow)
+
+`issue-fixer` is a **separate primary agent** (`.opencode/agents/issue-fixer.md`) invoked via `/fix-issues` or by selecting the agent. It is not part of the multi-agent review orchestration: `security-review-lead` never dispatches it, it never calls the review agents or `reviewctl`, and it does not change review artifacts.
+
+It takes a **user-confirmed valid issue list** (each issue with detail and remediation advice), fixes **one issue at a time**, verifies the change, and **waits for explicit user confirmation before starting the next issue**.
+
+### Inputs
+
+- **Confirmed IDs only** (default): `python3 scripts/fixctl.py init --issues F2,F6` — reads the aggregated report at `<output.dir>/out/report.json` (normally `.security-review/out/report.json`) and copies only those findings (detail, evidence, `recommendation`) into the queue, so the fixer works from the report without the user pasting details.
+- **Explicit report + confirmed IDs**: `python3 scripts/fixctl.py init --report path/to/report.json --issues F2,F6` — same, for a report at another path.
+- **Fix list file** (YAML/JSON list, or `{issues: [...]}`): `python3 scripts/fixctl.py init --list examples/fix-list.yaml`. Each entry requires `id`, `title`, `description`/`detail`, and `remediation`/`recommendation`; optional `severity`, `impact`, `evidence`, `endpoint_ids`.
+- `init` rejects issues missing detail or remediation, duplicate IDs, and unknown IDs; it never treats a whole report as confirmed.
+
+### Queue and confirmation gate
+
+State lives in `.security-fix/state.json` (gitignored), managed only through `scripts/fixctl.py`:
+
+```text
+queued ──start──► in_progress ──submit──► awaiting_confirmation ──confirm──► confirmed
+                      ▲                          │
+                      └──────── reject ──────────┘   (same issue stays active for rework)
+   any non-confirmed issue ──skip──► skipped
+```
+
+| Command | Effect |
+|---|---|
+| `fixctl.py init --issues IDS` / `init --report PATH --issues IDS` / `init --list PATH [--issues IDS]` | Build the queue from user-confirmed issues; `--issues` alone uses the default report (`--reset` replaces an existing queue) |
+| `fixctl.py status [--json]` | Show queue state, active issue and counts |
+| `fixctl.py start [--json]` | Start the next queued issue, or resume the active one; **exit 2 / `blocked` while an issue awaits confirmation** |
+| `fixctl.py submit --summary TEXT [--files a,b] [--verification TEXT]` | Mark the active fix as awaiting user confirmation (records revision, files, verification) |
+| `fixctl.py confirm` | Record the user's explicit confirmation; clears the active issue and prints the next queued ID |
+| `fixctl.py reject --reason TEXT` | Send the current fix back (`in_progress`) with feedback; keeps the same issue active |
+| `fixctl.py skip --reason TEXT [--issue ID]` | Skip the active or a queued issue |
+
+The loop enforced by the prompt and `fixctl`:
+
+1. `start` → read detail/evidence/remediation → inspect code (if the code does not match the issue, stop and ask).
+2. Make a minimal fix in the target repository, add/adjust tests, run the relevant tests/checks; never weaken tests or security controls.
+3. `submit` → report changed files, verification commands/results and risks → **ask the user to confirm and stop**.
+4. Only on explicit confirmation: `confirm` → `start` next issue. On change requests: `reject` → revise the same issue → `submit` again. `start` refuses to advance while `awaiting_confirmation`, so the next issue cannot begin by accident.
+
+`issue-fixer` may edit repository source/tests and write `.security-fix/input.yaml`, but cannot edit `.security-review/**`, `.security-fix/state.json`, `security-review/**`, `ontology/**`, `scripts/**`, `plugins/**`, `.opencode/**`, `.git/**`, or secrets; it does not commit or push unless explicitly asked.
+
+---
+
 ## Examples and Verification
 
 ### Demo Repositories (Deliberately Vulnerable)
@@ -427,10 +501,10 @@ Quality gates: `scope_assessed` (warn), `all_tasks_valid`, `all_endpoints_review
 ### Tests
 
 ```bash
-python3 -m pytest -q          # 128 tests, about 3 minutes (many subprocess CLI end-to-end cases)
+python3 -m pytest -q          # 150 tests, about 3 minutes (many subprocess CLI end-to-end cases)
 ```
 
-Coverage: config validation and boundaries (including rejection of the removed `authorization` block); API list path normalization, aliases, deduplication, ID conflicts, CSV/MD/YAML parsing, lookup priority and API Review List rendering; placeholder/filled detection for project authorization notes (doctor and prepare); the four-language scanner and directory skipping; all result invariants (evidence line numbers/quote/sensitive files, authorization pass with valid evidence, bidirectional coverage consistency, status validity); scope validation (including provided lists forbidding additions/removals); `prepare→plan→claim→release→sync` retries and stale reclaim; finding deduplication and report gates; `finalize --strict` / `--fail-on` exit codes; ontology/SHACL/Schema consistency; demo report Schema and verbatim verification of all evidence (including authorization evidence).
+Coverage: config validation and boundaries (including rejection of the removed `authorization` block and `repo-list.yaml` parsing/clone branch selection); API list path normalization, aliases, deduplication, ID conflicts, CSV/MD/YAML parsing, lookup priority and API Review List rendering; placeholder/filled detection for project authorization notes (doctor and prepare); the four-language scanner and directory skipping; all result invariants (evidence line numbers/quote/sensitive files, authorization pass with valid evidence, bidirectional coverage consistency, status validity); scope validation (including provided lists forbidding additions/removals); `prepare→plan→claim→release→sync` retries and stale reclaim; finding deduplication and report gates; `finalize --strict` / `--fail-on` exit codes; ontology/SHACL/Schema consistency; demo report Schema and verbatim verification of all evidence (including authorization evidence); standalone fix queue (`fixctl`: report/fix-list intake, detail+remediation validation, one-issue-at-a-time gate, confirmation/reject/skip transitions).
 
 > `pytest.ini` sets `addopts = -p no:pylama` to avoid a broken `pylama` pytest plugin in some environments (`ModuleNotFoundError: pkg_resources`). Remove that line if your environment is healthy.
 
@@ -447,6 +521,7 @@ npm run typecheck:plugin
 
 ```text
 [PASS] config: security-review/config.yaml
+[PASS] repo_list: security-review/repo-list.yaml (0 repositories)
 [PASS] repo:orders-api: repos/orders-api
 [PASS] repo:admin-bff: repos/admin-bff
 [PASS] repos_count: 2 repositories
@@ -465,6 +540,7 @@ npm run typecheck:plugin
 [PASS] file:.opencode/agents/security-review-lead.md: present
 [PASS] file:.opencode/agents/api-scope-analyst.md: present
 [PASS] file:.opencode/agents/endpoint-reviewer.md: present
+[PASS] file:.opencode/agents/issue-fixer.md: present
 [PASS] file:plugins/review-governor/index.ts: present
 doctor: OK
 ```

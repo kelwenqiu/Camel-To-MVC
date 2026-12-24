@@ -603,6 +603,12 @@ def scan_workspace(cfg: ReviewConfig) -> tuple[list[dict[str, Any]], list[str]]:
     records: list[dict[str, Any]] = []
     warnings: list[str] = []
     for repo in cfg.repos:
+        if not repo.abs_path.is_dir():
+            warnings.append(
+                f"Repository {repo.name} is not cloned yet ({repo.path}); skipped scanning. "
+                "Have api-scope-analyst clone it from security-review/repo-list.yaml, then re-run prepare."
+            )
+            continue
         file_count = 0
         hit_count = 0
         for path in iter_source_files(repo, cfg):

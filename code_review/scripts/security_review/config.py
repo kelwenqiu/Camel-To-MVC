@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .constants import DEFAULT_EXCLUDES
+from .repos import REPO_LIST_REL, load_repo_list
 from .util import ReviewError, display_path, is_within, read_yaml
 
 DEFAULT_CONFIG = Path("security-review/config.yaml")
@@ -18,6 +19,13 @@ class Repo:
     path: str
     abs_path: Path
     description: str = ""
+    url: str = ""
+    branch: str = ""
+    source: str = "config.yaml"
+
+    @property
+    def cloned(self) -> bool:
+        return self.abs_path.is_dir()
 
 
 @dataclass
@@ -74,11 +82,37 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
     if int(raw.get("version", 1)) != 1:
         raise ReviewError(f"unsupported config version: {raw.get('version')!r} (expected 1)")
 
-    raw_repos = raw.get("repos")
-    if not isinstance(raw_repos, list) or not raw_repos:
-        raise ReviewError("repos in config.yaml must be a non-empty list")
     repos: list[Repo] = []
     seen: set[str] = set()
+    repo_list_names: set[str] = set()
+
+    # 1) security-review/repo-list.yaml (Git repositories to clone; entries win over config.yaml repos)
+    for entry in load_repo_list(root):
+        abs_path = _inside_root(root, entry["path"], f"repo-list:{entry['name']}.path")
+        try:
+            rel_norm = abs_path.relative_to(root).as_posix()
+        except ValueError as exc:  # already guarded by _inside_root
+            raise ReviewError(f"repository path must be inside the workspace: {entry['path']}") from exc
+        seen.add(entry["name"])
+        repo_list_names.add(entry["name"])
+        repos.append(
+            Repo(
+                name=entry["name"],
+                path=rel_norm,
+                abs_path=abs_path,
+                description=entry["description"],
+                url=entry["url"],
+                branch=entry["branch"],
+                source=REPO_LIST_REL.as_posix(),
+            )
+        )
+
+    # 2) config.yaml repos: local repositories; directories must already exist.
+    raw_repos = raw.get("repos")
+    if raw_repos is None:
+        raw_repos = []
+    if not isinstance(raw_repos, list):
+        raise ReviewError("repos in config.yaml must be a list")
     for idx, item in enumerate(raw_repos, start=1):
         if isinstance(item, str):
             item = {"path": item}
@@ -87,16 +121,19 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
         rel = item.get("path")
         if not rel:
             raise ReviewError(f"repos item {idx} is missing path")
+        name = str(item.get("name") or Path(rel).name).strip()
+        if not name:
+            raise ReviewError(f"cannot determine name for repos item {idx}")
+        if name in repo_list_names:
+            # Same name declared in repo-list.yaml: the repo-list entry (url/branch/path) wins.
+            continue
+        if name in seen:
+            raise ReviewError(f"duplicate repository name: {name}")
         abs_path = _inside_root(root, rel, f"repos[{idx}].path")
         if not abs_path.exists() or not abs_path.is_dir():
             raise ReviewError(
                 f"Repository directory does not exist: {rel} (resolved to {abs_path}; paths are relative to the workspace root)"
             )
-        name = str(item.get("name") or Path(rel).name).strip()
-        if not name:
-            raise ReviewError(f"cannot determine name for repos item {idx}")
-        if name in seen:
-            raise ReviewError(f"duplicate repository name: {name}")
         seen.add(name)
         try:
             rel_norm = abs_path.relative_to(root).as_posix()
@@ -108,7 +145,14 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
                 path=rel_norm,
                 abs_path=abs_path,
                 description=str(item.get("description") or ""),
+                source="config.yaml",
             )
+        )
+
+    if not repos:
+        raise ReviewError(
+            "No repositories configured: add them to security-review/repo-list.yaml (name + url, cloned automatically by "
+            "api-scope-analyst) or to repos in security-review/config.yaml"
         )
 
     review = raw.get("review") or {}
@@ -188,7 +232,10 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
 def config_summary(cfg: ReviewConfig) -> dict[str, Any]:
     return {
         "config": display_path(cfg.config_path, cfg.root),
-        "repos": [{"name": r.name, "path": r.path} for r in cfg.repos],
+        "repos": [
+            {"name": r.name, "path": r.path, "source": r.source, "branch": r.branch, "cloned": r.cloned}
+            for r in cfg.repos
+        ],
         "api_list": display_path(cfg.api_list_path, cfg.root) if cfg.api_list_path else None,
         "output_dir": cfg.output_rel,
         "max_concurrent_reviewers": cfg.max_concurrent_reviewers,

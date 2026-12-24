@@ -98,28 +98,41 @@ Run:
 python3 scripts/reviewctl.py doctor
 ```
 
-- If `config` / `repo:*` fails: tell the user what needs fixing in `security-review/config.yaml` (repository paths must be inside the workspace). Do not guess repository paths.
+- If `config` / `repo:*` fails: tell the user what needs fixing in `security-review/config.yaml` / `security-review/repo-list.yaml` (repository paths must be inside the workspace). Do not guess repository paths.
+- `repo:<name>` `[WARN] ... not cloned yet` is expected for repositories declared in `security-review/repo-list.yaml`: step 1 below clones them through `api-scope-analyst`.
 - `authorization_entry` being warn means the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` still holds placeholder content; this is allowed (reviewers judge from code only), but mention in the report that the user can fill it in; once filled in it becomes pass.
 - If `.security-review` already exists from a previous run, `prepare` automatically archives the old run into `.security-review/archive/<old_run_id>/`; no manual deletion needed.
 
-### 1. Prepare the run (`prepare`)
+### 1. Sync repositories from `repo-list.yaml` (only when a repository is missing)
+
+Check the `repo:*` lines from `doctor` (or run `python3 scripts/reviewctl.py doctor` again):
+
+- All `repo:*` checks `[PASS]` → skip this step.
+- Any `repo:<name>` is `[WARN] ... not cloned yet` → call `api-scope-analyst` once with a self-contained task:
+
+> Read `security-review/repo-list.yaml` and run `python3 scripts/reviewctl.py sync-repos` to clone every repository whose checkout directory is missing (use the configured `branch` when present; otherwise clone the remote default branch; leave existing directories untouched). Report the sync result per repository (cloned/present/failed with git error) and stop; do not write scope files.
+
+Wait for it to return and re-run `doctor`; if a repository is still not cloned (clone failed), report the failing url/branch and git error to the user and stop. Do not clone repositories yourself (your shell access is limited to `reviewctl`).
+
+### 2. Prepare the run (`prepare`)
 
 Pass an API list only if the user asked for one:
 
 - If the user gave an API list file path: `python3 scripts/reviewctl.py prepare --api-list "<path>"`.
 - Otherwise: `python3 scripts/reviewctl.py prepare`. It checks the configured path, then `security-review/api-list.*`, then `api-list.*` at the workspace root; if none exists, it scans all repositories to generate a candidate list.
 - Read from the output or `.security-review/manifest.json`: `run_id`, API list source (`provided` / `generated`), endpoint count, whether the project authorization notes are filled in (`authorization_entry.filled`), and warnings.
+- If `prepare` errors because repositories are not cloned yet, go back to step 1 (call `api-scope-analyst` to run `sync-repos`) and re-run `prepare`.
 - If the source is `generated` and there are 0 endpoints, stop and tell the user to configure `api_list.path` in `security-review/config.yaml` or add an API list; do not fabricate endpoints.
 
-### 2. Scope review: call `api-scope-analyst`
+### 3. Scope review: call `api-scope-analyst`
 
-Call `api-scope-analyst` once via the `subagent` tool (do not run multiple in parallel). Its output is the **review list** for this run: based on the API list (if any), it locates the matching repository under the repo directories in `config.yaml` so that every entry in `current-api-list.yaml` contains a **repo name + endpoint** (`method`/`path`) plus location details. Give it a self-contained task:
+Call `api-scope-analyst` once via the `subagent` tool (do not run multiple in parallel). Its output is the **review list** for this run: based on the API list (if any), it locates the matching repository under the repo directories declared in `security-review/repo-list.yaml` / `config.yaml` so that every entry in `current-api-list.yaml` contains a **repo name + endpoint** (`method`/`path`) plus location details. Give it a self-contained task:
 
-> Read `.security-review/manifest.json`, `.security-review/scope/current-api-list.yaml` and `security-review/config.yaml`; complete the API review scope review and produce the final review list. If the source is `generated`, review route registration code in all repositories to fix misses/false positives and fill in `repo`, `handler` and file locations; if the source is `provided`, do not add or remove endpoints, but every entry with an empty `repo` must be resolved to its repository under the repo directories, with `repo` filled in and recorded in `changes.corrected`, and location details completed. Write the result back to `.security-review/scope/current-api-list.yaml` (and generate `.security-review/scope/scope-assessment.json`), and validate with `python3 scripts/reviewctl.py validate-scope --file .security-review/scope/scope-assessment.json` until it passes (this command also refreshes `.security-review/scope/api-list.md`). Finish with a report of at most 10 lines: source, endpoint count, distribution by repository, added/removed/corrected counts, excluded items, endpoints still unresolved or unmatched to a repository, and limitations.
+> Run `python3 scripts/reviewctl.py sync-repos` first if any repository declared in `security-review/repo-list.yaml` is not checked out yet; then read `.security-review/manifest.json`, `.security-review/scope/current-api-list.yaml`, `security-review/repo-list.yaml` and `security-review/config.yaml`; complete the API review scope review and produce the final review list. If the source is `generated`, review route registration code in all repositories to fix misses/false positives and fill in `repo`, `handler` and file locations; if the source is `provided`, do not add or remove endpoints, but every entry with an empty `repo` must be resolved to its repository under the repo directories, with `repo` filled in and recorded in `changes.corrected`, and location details completed. Write the result back to `.security-review/scope/current-api-list.yaml` (and generate `.security-review/scope/scope-assessment.json`), and validate with `python3 scripts/reviewctl.py validate-scope --file .security-review/scope/scope-assessment.json` until it passes (this command also refreshes `.security-review/scope/api-list.md`). Finish with a report of at most 10 lines: source, endpoint count, distribution by repository, added/removed/corrected counts, excluded items, endpoints still unresolved or unmatched to a repository, and limitations.
 
 Wait for it to return before continuing. **Do not** skip it and run `plan --allow-missing-scope` directly (that flag is for debugging only).
 
-### 3. Generate tasks (`plan`)
+### 4. Generate tasks (`plan`)
 
 ```bash
 python3 scripts/reviewctl.py plan
@@ -128,7 +141,7 @@ python3 scripts/reviewctl.py plan
 - If it errors because `scope-assessment.json` is missing or invalid: hand the specific errors to `api-scope-analyst` to fix, then re-run `plan`.
 - Read from the output: task count, endpoints per task, and `max_concurrent_reviewers`.
 
-### 4. Parallel review loop (up to the configured cap)
+### 5. Parallel review loop (up to the configured cap)
 
 Repeat the following until no tasks can be claimed and no reviewer is still outstanding:
 
@@ -153,7 +166,7 @@ Repeat the following until no tasks can be claimed and no reviewer is still outs
    Check for `needs_fix` / `failed` tasks. `needs_fix` tasks reappear in the next `claim` with their retry errors (up to `max_task_attempts` times); `failed` tasks are not retried and will be marked as incomplete in the final report.
 5. Keep looping until `claim` returns no tasks and `status` shows `dispatched=0`. Do not hand the whole task loop to a single subagent, and do not merge multiple tasks into one reviewer.
 
-### 5. Aggregate (`finalize`)
+### 6. Aggregate (`finalize`)
 
 ```bash
 python3 scripts/reviewctl.py finalize

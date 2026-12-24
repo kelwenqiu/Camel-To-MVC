@@ -139,6 +139,10 @@ def _repo_metadata(cfg: ReviewConfig) -> list[dict[str, Any]]:
                 "name": repo.name,
                 "path": repo.path,
                 "description": repo.description,
+                "source": repo.source,
+                "url": repo.url,
+                "configured_branch": repo.branch,
+                "cloned": repo.cloned,
                 "branch": git["branch"],
                 "commit": git["commit"],
             }
@@ -181,9 +185,15 @@ def prepare(cfg: ReviewConfig, api_list_arg: str | None = None) -> dict[str, Any
         d.mkdir(parents=True, exist_ok=True)
 
     repos_meta = _repo_metadata(cfg)
+    warnings: list[str] = []
+    pending_repos = [repo for repo in cfg.repos if not repo.cloned]
+    for repo in pending_repos:
+        warnings.append(
+            f"Repository {repo.name} ({repo.path}) is not cloned yet; api-scope-analyst must clone it first "
+            "(python3 scripts/reviewctl.py sync-repos) using security-review/repo-list.yaml"
+        )
 
     input_path, origin = find_api_list_input(cfg, api_list_arg)
-    warnings: list[str] = []
     if cfg.api_list_path and not cfg.api_list_path.exists() and origin != "config":
         if origin in ("auto-detect", "--api-list"):
             warnings.append(
@@ -200,6 +210,13 @@ def prepare(cfg: ReviewConfig, api_list_arg: str | None = None) -> dict[str, Any
         scanned, scan_warnings = scan_workspace(cfg)
         warnings.extend(scan_warnings)
         if not scanned:
+            if pending_repos:
+                pending = ", ".join(f"{repo.name} -> {repo.path}" for repo in pending_repos)
+                raise ReviewError(
+                    "No API list file found and these repositories are not cloned yet: "
+                    f"{pending}. Have api-scope-analyst clone them from security-review/repo-list.yaml "
+                    "(python3 scripts/reviewctl.py sync-repos), then re-run prepare."
+                )
             raise ReviewError(
                 "No API list file found and code scanning found no endpoint candidates. "
                 "Provide an API list via api_list.path in config.yaml, or place a file at security-review/api-list.yaml."
@@ -273,7 +290,11 @@ def prepare(cfg: ReviewConfig, api_list_arg: str | None = None) -> dict[str, Any
         + (" (filled in, %d characters)" % auth_entry["chars"] if auth_entry["filled"] else " (not filled in; reviewers will judge from repository code only)")
     )
     for repo in repos_meta:
-        print(f"repo: {repo['name']} | {repo['path']} | branch={repo['branch'] or '-'} | commit={repo['commit'][:10] or '-'}")
+        state = "cloned" if repo["cloned"] else "NOT CLONED"
+        print(
+            f"repo: {repo['name']} | {repo['path']} | {state} | branch={repo['branch'] or '-'} "
+            f"| commit={repo['commit'][:10] or '-'}"
+        )
     for w in warnings:
         print(f"warning: {w}")
     if archived:
@@ -394,8 +415,22 @@ def doctor(cfg: ReviewConfig) -> tuple[bool, list[dict[str, str]]]:
         checks.append({"check": name, "status": status, "detail": detail})
 
     add("config", "pass", display_path(cfg.config_path, cfg.root))
+    repo_list_path = cfg.root / "security-review" / "repo-list.yaml"
+    if repo_list_path.exists():
+        remote = [r for r in cfg.repos if r.source.endswith("repo-list.yaml")]
+        add("repo_list", "pass", f"security-review/repo-list.yaml ({len(remote)} repositories)")
+    else:
+        add("repo_list", "pass", "security-review/repo-list.yaml not present; repos come from config.yaml")
     for repo in cfg.repos:
-        add(f"repo:{repo.name}", "pass", repo.path)
+        if repo.cloned:
+            add(f"repo:{repo.name}", "pass", repo.path)
+        else:
+            add(
+                f"repo:{repo.name}",
+                "warn",
+                f"{repo.path} (declared in security-review/repo-list.yaml, not cloned yet; "
+                "api-scope-analyst clones it with `python3 scripts/reviewctl.py sync-repos`)",
+            )
     add("repos_count", "pass" if cfg.repos else "fail", f"{len(cfg.repos)} repositories")
 
     ontology = cfg.root / "ontology" / "review-ontology.ttl"
@@ -478,7 +513,7 @@ def doctor(cfg: ReviewConfig) -> tuple[bool, list[dict[str, str]]]:
     else:
         add("prepared_run", "warn", "prepare has not been run")
 
-    for rel in (".opencode/agents/security-review-lead.md", ".opencode/agents/api-scope-analyst.md", ".opencode/agents/endpoint-reviewer.md", "plugins/review-governor/index.ts"):
+    for rel in (".opencode/agents/security-review-lead.md", ".opencode/agents/api-scope-analyst.md", ".opencode/agents/endpoint-reviewer.md", ".opencode/agents/issue-fixer.md", "plugins/review-governor/index.ts"):
         add(f"file:{rel}", "pass" if (cfg.root / rel).exists() else "fail", "present" if (cfg.root / rel).exists() else "missing")
 
     ok = all(c["status"] != "fail" for c in checks)

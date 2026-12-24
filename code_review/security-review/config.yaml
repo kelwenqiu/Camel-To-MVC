@@ -1,9 +1,13 @@
 version: 1
 
-# Repositories in the workspace. Paths are relative to the workspace root (this file's directory).
+# Local repositories in the workspace. Paths are relative to the workspace root (this file's directory).
 # Currently points to the two sample repositories shipped with the project (intentionally vulnerable)
 # for a one-command demo; when onboarding a real project, replace repos with your repositories and
 # remove the sample code under repos/.
+#
+# Remote repositories are declared in security-review/repo-list.yaml (name + url + optional branch):
+# api-scope-analyst clones them into the workspace before the scope review, and entries there take
+# precedence over repos declared here with the same name.
 repos:
   - name: orders-api
     path: repos/orders-api

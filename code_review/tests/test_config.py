@@ -106,3 +106,96 @@ def test_config_rejects_removed_authorization_block(workspace: Path):
     write_yaml(workspace / "security-review" / "config.yaml", raw)
     with pytest.raises(ReviewError, match="no longer supports the authorization block"):
         load_config(workspace)
+
+
+def _write_repo_list(workspace: Path, entries: list[dict[str, object]]) -> None:
+    raw = read_yaml(workspace / "security-review" / "config.yaml")
+    (workspace / "security-review" / "repo-list.yaml").write_text(
+        "version: 1\nrepos:\n" + "".join(
+            f"  - name: {e['name']}\n    url: {e['url']}\n"
+            + (f"    branch: {e['branch']}\n" if e.get("branch") else "")
+            + (f"    path: {e['path']}\n" if e.get("path") else "")
+            for e in entries
+        ),
+        encoding="utf-8",
+    )
+    # keep the rest of config intact
+    write_yaml(workspace / "security-review" / "config.yaml", raw)
+
+
+def test_load_config_repo_list_entries_default_path_and_branch(workspace: Path):
+    _write_repo_list(
+        workspace,
+        [{"name": "remote-api", "url": "https://github.com/acme/remote-api.git"}],
+    )
+    cfg = load_config(workspace)
+    names = [r.name for r in cfg.repos]
+    assert names == ["remote-api", "service-a", "service-b"]
+    remote = cfg.repos[0]
+    assert remote.path == "repos/remote-api"
+    assert remote.branch == ""
+    assert remote.url == "https://github.com/acme/remote-api.git"
+    assert remote.source.endswith("repo-list.yaml")
+    # not cloned yet: allowed for repo-list entries
+    assert remote.cloned is False
+
+
+def test_load_config_repo_list_custom_path_and_branch(workspace: Path):
+    _write_repo_list(
+        workspace,
+        [{"name": "remote-api", "url": "https://github.com/acme/remote-api.git", "branch": "release/1.0", "path": "repos/custom"}],
+    )
+    cfg = load_config(workspace)
+    remote = cfg.repos[0]
+    assert remote.path == "repos/custom"
+    assert remote.branch == "release/1.0"
+    assert not remote.cloned
+
+
+def test_load_config_repo_list_overrides_config_entry(workspace: Path):
+    _write_repo_list(
+        workspace,
+        [{"name": "service-a", "url": "https://github.com/acme/service-a.git", "path": "repos/service-a"}],
+    )
+    cfg = load_config(workspace)
+    assert [r.name for r in cfg.repos] == ["service-a", "service-b"]
+    svc_a = cfg.repos[0]
+    assert svc_a.source.endswith("repo-list.yaml")
+    assert svc_a.url == "https://github.com/acme/service-a.git"
+    assert cfg.repos[1].source == "config.yaml"
+
+
+def test_load_config_repo_list_missing_url(workspace: Path):
+    (workspace / "security-review" / "repo-list.yaml").write_text("version: 1\nrepos:\n  - name: broken\n", encoding="utf-8")
+    with pytest.raises(ReviewError, match="missing url"):
+        load_config(workspace)
+
+
+def test_load_config_repo_list_invalid_branch(workspace: Path):
+    _write_repo_list(workspace, [{"name": "remote-api", "url": "https://github.com/acme/remote-api.git", "branch": "--upload-pack=x"}])
+    with pytest.raises(ReviewError, match="invalid branch"):
+        load_config(workspace)
+
+
+def test_load_config_repo_list_path_outside_root(workspace: Path):
+    _write_repo_list(workspace, [{"name": "remote-api", "url": "https://github.com/acme/remote-api.git", "path": "../outside"}])
+    with pytest.raises(ReviewError, match="inside the workspace root"):
+        load_config(workspace)
+
+
+def test_load_config_repo_list_duplicate_names(workspace: Path):
+    (workspace / "security-review" / "repo-list.yaml").write_text(
+        "version: 1\nrepos:\n  - name: dup\n    url: https://example.com/a.git\n  - name: dup\n    url: https://example.com/b.git\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ReviewError, match="duplicate repository name"):
+        load_config(workspace)
+
+
+def test_load_config_only_repo_list_without_config_repos(workspace: Path):
+    raw = read_yaml(workspace / "security-review" / "config.yaml")
+    raw.pop("repos")
+    write_yaml(workspace / "security-review" / "config.yaml", raw)
+    _write_repo_list(workspace, [{"name": "remote-api", "url": "https://github.com/acme/remote-api.git"}])
+    cfg = load_config(workspace)
+    assert [r.name for r in cfg.repos] == ["remote-api"]

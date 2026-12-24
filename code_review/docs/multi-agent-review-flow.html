@@ -969,7 +969,7 @@
       <h3><span class="pair"><code>api-scope-analyst</code><code>endpoint-reviewer</code></span></h3>
       <div class="who">子 Agent · 每次调用 = 新 session / 新 context</div>
       <ul>
-        <li>scope 分析：1 次调用，串行，复核路由注册并产出 review list（repo name + endpoint）</li>
+        <li>scope 分析：1 次调用，串行；先按 <code>repo-list.yaml</code> 跑 <code>sync-repos</code>（有 branch 用 branch，否则默认分支），再复核路由注册并产出 review list（repo name + endpoint）</li>
         <li>端点审查：最多 <code>max_concurrent_reviewers</code> 个并行（默认 10），每个 task 固定 repo + endpoint 子集</li>
         <li>只读仓库代码；只写自己的 <code>results/task-00N.json</code></li>
         <li>返回 lead 的只有 ≤15 行摘要；过程推理不外泄</li>
@@ -1045,7 +1045,7 @@
             <span class="lane-tag scope">子 Agent ×1</span>
             <span class="lane-tag scope">串行 · 独立 session</span>
           </div>
-          <p>lead <strong>只调用一次</strong>，等待返回后才继续。它在 <code>config.yaml</code> 的 repo 目录下定位对应仓库，逐文件读路由注册代码：</p>
+          <p>lead <strong>只调用一次</strong>，等待返回后才继续。它先按 <code>security-review/repo-list.yaml</code> 运行 <code>reviewctl sync-repos</code>：缺失的仓库会被 clone（配置了 <code>branch</code> 用该分支，否则默认分支，已存在则不动），随后在仓库目录下定位对应仓库，逐文件读路由注册代码：</p>
           <p style="margin-top:6px">
             <strong>①</strong> 若列表为 generated：补漏删误，填 <code>repo</code> / <code>handler</code> / 代码位置；
             <strong>②</strong> 若为用户提供：不增不删 endpoint，但 <code>repo</code> 为空的条目必须解析到具体仓库并记入 <code>changes.corrected</code>；
