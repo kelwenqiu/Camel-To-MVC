@@ -513,7 +513,7 @@ def doctor(cfg: ReviewConfig) -> tuple[bool, list[dict[str, str]]]:
     else:
         add("prepared_run", "warn", "prepare has not been run")
 
-    for rel in (".opencode/agents/security-review-lead.md", ".opencode/agents/api-scope-analyst.md", ".opencode/agents/endpoint-reviewer.md", ".opencode/agents/issue-fixer.md", "plugins/review-governor/index.ts"):
+    for rel in (".opencode/agents/security-review-lead.md", ".opencode/agents/api-scope-analyst.md", ".opencode/agents/endpoint-reviewer.md", ".opencode/agents/issue-fixer.md", ".opencode/agents/fix-reviewer.md", "plugins/review-governor/index.ts"):
         add(f"file:{rel}", "pass" if (cfg.root / rel).exists() else "fail", "present" if (cfg.root / rel).exists() else "missing")
 
     ok = all(c["status"] != "fail" for c in checks)

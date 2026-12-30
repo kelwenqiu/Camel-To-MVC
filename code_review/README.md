@@ -15,6 +15,7 @@ There is no separate authorization rules YAML, and no per-endpoint review instru
 | Ontology modeling | `ontology/review-ontology.ttl` (OWL) + `review-shapes.ttl` (SHACL) + `context.jsonld` (JSON-LD) + `schemas/*.schema.json` |
 | Multi-agent collaboration | Primary `security-review-lead`, scope subagent `api-scope-analyst`, review subagent `endpoint-reviewer` |
 | Standalone issue fixing (outside the review flow) | Primary `issue-fixer` agent + `scripts/fixctl.py` queue: fixes only user-confirmed issues from their detail + remediation, one at a time, and blocks the next issue until the user confirms the submitted fix (`reject` sends the same issue back for changes) |
+| Standalone fix review (outside the review and fixing flows) | Read-only primary `fix-reviewer` agent + `scripts/fixreviewctl.py`: takes an issue list marking each issue `fixed` or `invalid` (with a reason), re-checks every issue against current code from its detail, and produces a new verification report (`.security-fix-review/out/report.json` / `report.md`) |
 | Configurable parallelism cap | `review.max_concurrent_reviewers` in `security-review/config.yaml` (default 10); `reviewctl claim` and the `review-governor` plugin both read this single value, and the plugin blocks calls beyond it per session |
 | Endpoint as entry point | Every task, assessment, coverage claim, finding and evidence hangs off an `Endpoint` (`ep-<hash>`) |
 | Project authorization notes (single entry point) | Written in the "Project Authorization Notes (filled in by user)" section of `.opencode/agents/endpoint-reviewer.md` (between `<!-- AUTHORIZATION:BEGIN -->` and `<!-- AUTHORIZATION:END -->`), shared by all endpoints, not repeated per endpoint; `doctor`/`prepare` report whether it is filled in, and when not filled in the reviewer judges from code only |
@@ -70,11 +71,13 @@ So even if the primary fires more `subagent` calls than the cap at once, the num
 │   │   ├── security-review-lead.md   # primary orchestrator: 7-step workflow, least privilege
 │   │   ├── api-scope-analyst.md      # subagent: clone repos from repo-list.yaml (configured branch or default), locate repos, generate review list and scope-assessment.json
 │   │   ├── endpoint-reviewer.md      # subagent: contains Project Authorization Notes (filled in by user); reviews endpoints per task, writes only its own result file
-│   │   └── issue-fixer.md            # standalone primary (not part of review): fixes user-confirmed issues one at a time, waits for confirmation after each fix
+│   │   ├── issue-fixer.md            # standalone primary (not part of review): fixes user-confirmed issues one at a time, waits for confirmation after each fix
+│   │   └── fix-reviewer.md           # standalone read-only primary: re-checks issues claimed fixed/invalid and writes a new verification report
 │   └── commands/
 │       ├── security-review.md        # /security-review [API list path]
 │       ├── security-review-report.md # /security-review-report: finalize and regenerate reports only
-│       └── fix-issues.md             # /fix-issues [confirmed issue IDs | report + IDs | fix list]
+│       ├── fix-issues.md             # /fix-issues [confirmed issue IDs | report + IDs | fix list]
+│       └── fix-review.md             # /fix-review [issue status list]
 ├── plugins/review-governor/
 │   ├── gate.ts                       # pure TS concurrency gate (permit transfer, FIFO, integer >= 1 validation)
 │   ├── config.ts                     # reads review.max_concurrent_reviewers from security-review/config.yaml
@@ -96,17 +99,20 @@ So even if the primary fires more `subagent` calls than the cap at once, the num
 ├── scripts/
 │   ├── reviewctl.py                  # review control plane CLI entry point
 │   ├── fixctl.py                     # standalone fix-queue control plane (init/start/submit/confirm/reject/skip)
+│   ├── fixreviewctl.py               # standalone fix-review control plane (init/status/next/record/finalize)
 │   └── security_review/              # config / apilist / scanner / planner / validate / report / html_report / workflow
 ├── repos/                            # demo repositories (orders-api: FastAPI; admin-bff: Express)
 ├── examples/
 │   ├── api-list/                     # sample user API lists (YAML / CSV / Markdown)
 │   ├── fix-list.yaml                 # sample confirmed issue list (detail + remediation) for issue-fixer
+│   ├── fix-review-list.yaml          # sample issue status list (fixed / invalid + reason) for fix-reviewer
 │   └── demo-report/                  # full report generated from the demo repositories (JSON/MD/HTML/CSV)
-├── tests/                            # pytest tests (150)
+├── tests/                            # pytest tests (159)
 ├── package.json / tsconfig.plugin.json
 ├── requirements.txt / pytest.ini
 ├── .security-review/                 # review runtime artifacts (scope / work / out / archive), rebuildable at any time via prepare
-└── .security-fix/                    # issue-fixer runtime queue state (gitignored), managed by scripts/fixctl.py
+├── .security-fix/                    # issue-fixer runtime queue state (gitignored), managed by scripts/fixctl.py
+└── .security-fix-review/             # fix-review runtime state and new verification report (gitignored), managed by scripts/fixreviewctl.py
 ```
 
 ---
@@ -155,6 +161,7 @@ Coverage below 100% is the **honest result of static review**: `needs_context` (
 4. Run `/security-review` in OpenCode, or drive the `reviewctl` flow manually.
 5. If old demo artifacts are not needed: delete `.security-review/` (or just run `prepare`, which archives the old run to `.security-review/archive/<run_id>/`).
 6. To apply fixes for findings you have confirmed as valid, use the standalone fixer (not part of the review flow): `/fix-issues F2,F6` (reads `.security-review/out/report.json`), `/fix-issues <report path> F2,F6`, or `/fix-issues examples/fix-list.yaml` — it fixes one issue at a time and waits for your confirmation after each fix.
+7. To re-verify issues marked `fixed` or `invalid` (with a reason), use the standalone read-only fix reviewer: `/fix-review examples/fix-review-list.yaml` — it re-checks each issue against current code from its detail and writes a new report to `.security-fix-review/out/report.json` and `report.md`.
 
 ---
 
@@ -168,8 +175,9 @@ OpenCode V2 agent files live at `.opencode/agents/<name>.md` and declare permiss
 | `api-scope-analyst` | `subagent` | Only `.security-review/scope/**` | Only `reviewctl.py validate-scope*` and `reviewctl.py sync-repos*` | Forbidden | Clone missing repos from `repo-list.yaml` (`sync-repos`), locate repos from the API list, generate the review list (repo name + endpoint) and `scope-assessment.json` |
 | `endpoint-reviewer` | `subagent` | Only `.security-review/work/results/**` | Only `reviewctl.py validate*` | Forbidden | Review endpoints one by one, write the result corresponding to `tasks/task-XXX.json` |
 | `issue-fixer` | `primary` (standalone) | Repository source/tests for the active issue and `.security-fix/input.yaml`; `state.json` is written only by `fixctl`; protected paths denied | Any command needed to inspect/test the repository | Forbidden | Fix user-confirmed issues one at a time (detail + remediation); wait for explicit user confirmation after each fix before starting the next |
+| `fix-reviewer` | `primary` (standalone, read-only) | None (all edits denied; state and report written only by `fixreviewctl`) | Any read-only command needed to inspect/verify the repository | Forbidden | Re-check issues claimed `fixed` or `invalid` against current code from their detail, record evidence-backed verdicts, and produce a new verification report |
 
-All review agents are forbidden from reading or writing `.env`, `.env.*` (except `.env.example`), `*.pem`, `*.key`; review agents never modify business source code. The standalone `issue-fixer` (not part of the review flow) may edit repository code for the confirmed issue, but never `.security-review/**`, `.security-fix/state.json`, `security-review/**`, `ontology/**`, `scripts/**`, `plugins/**`, `.opencode/**`, `.git/**` or secrets.
+All review agents are forbidden from reading or writing `.env`, `.env.*` (except `.env.example`), `*.pem`, `*.key`; review agents never modify business source code. The standalone `issue-fixer` (not part of the review flow) may edit repository code for the confirmed issue, but never `.security-review/**`, `.security-fix/state.json`, `security-review/**`, `ontology/**`, `scripts/**`, `plugins/**`, `.opencode/**`, `.git/**` or secrets. The standalone `fix-reviewer` is read-only and edits nothing.
 
 ---
 
@@ -489,6 +497,50 @@ The loop enforced by the prompt and `fixctl`:
 
 ---
 
+## Standalone Fix Review (Outside the Review and Fixing Flows)
+
+`fix-reviewer` is a **separate read-only primary agent** (`.opencode/agents/fix-reviewer.md`) invoked via `/fix-review` or by selecting the agent. It is not part of the multi-agent review flow or the issue-fixing flow: it never calls `reviewctl`/`fixctl` or other agents, and it never modifies repositories, review artifacts, or state files directly.
+
+It takes an **issue status list** that marks each issue as `fixed` or `invalid` (invalid requires a reason), **re-checks every issue against current code** using the issue's detail, records a verdict with code evidence, and writes a **new verification report**.
+
+### Input
+
+YAML/JSON list with `issues: [...]` (see `examples/fix-review-list.yaml`):
+
+| Field | Required | Notes |
+|---|---|---|
+| `id` | yes | Report ID (`SR-001`) or a unique `local_id`; a list-only ID must carry `detail` inline |
+| `status` | yes | `fixed` or `invalid` (`resolved`, `false_positive` accepted as aliases) |
+| `reason` | for `invalid` | Why the issue is invalid; a `note` is also accepted for `fixed` claims |
+| `title`, `description`/`detail`, `severity`, `evidence`, `remediation`/`recommendation` | no | Read from the source report (default `<output.dir>/out/report.json`, normally `.security-review/out/report.json`) or `.security-fix/state.json` when omitted; inline values win |
+
+### Verdicts
+
+| Claim | Allowed verdicts | Meaning |
+|---|---|---|
+| `fixed` | `verified_fixed` / `partially_fixed` / `not_fixed` | Flaw is gone across the cited paths / some paths, fields, or tenants are still affected / flaw remains or the change is ineffective |
+| `invalid` | `invalid_confirmed` / `invalid_rejected` | The stated reason holds against current code/config / the issue is real despite the claim |
+
+Every verdict requires at least one current-code evidence item (`repo`, `file`, `line_start`, `line_end`, `quote`); `record` checks that the quote appears verbatim in the cited lines and rejects a verdict that does not match the claimed status.
+
+### Queue and report
+
+State lives in `.security-fix-review/state.json` (gitignored), managed only through `scripts/fixreviewctl.py`:
+
+| Command | Effect |
+|---|---|
+| `fixreviewctl.py init --list PATH [--report PATH] [--reset]` | Build the review queue from the issue status list; rejects missing reasons on invalid issues, unknown statuses, duplicate IDs, and issues without detail |
+| `fixreviewctl.py status [--json]` | Show claimed statuses, verdicts and counts |
+| `fixreviewctl.py next [--json]` | Print the next pending issue (detail, claim, reason, allowed verdicts) or `ALL ISSUES REVIEWED` |
+| `fixreviewctl.py record --id ID --verdict V --summary TEXT [--evidence FILE \| --evidence-json JSON] [--files ...] [--verification ...] [--force]` | Record an evidence-backed verdict (`--force` replaces an existing verdict) |
+| `fixreviewctl.py finalize` | Require all issues reviewed, then write `.security-fix-review/out/report.json` and `report.md` |
+
+The new report contains `summary` counts (`verified_fixed`, `partially_fixed`, `not_fixed`, `invalid_confirmed`, `invalid_rejected`, `fixed_claims_still_open`, `invalid_claims_rejected`) and, per issue, the claimed status/reason, the detail, the verdict, the re-check summary, current-code evidence, files checked, and verification commands/results.
+
+---
+
+## Ontology Layer (`ontology/`)
+
 ## Examples and Verification
 
 ### Demo Repositories (Deliberately Vulnerable)
@@ -501,7 +553,7 @@ The loop enforced by the prompt and `fixctl`:
 ### Tests
 
 ```bash
-python3 -m pytest -q          # 150 tests, about 3 minutes (many subprocess CLI end-to-end cases)
+python3 -m pytest -q          # 159 tests, about 3 minutes (many subprocess CLI end-to-end cases)
 ```
 
 Coverage: config validation and boundaries (including rejection of the removed `authorization` block and `repo-list.yaml` parsing/clone branch selection); API list path normalization, aliases, deduplication, ID conflicts, CSV/MD/YAML parsing, lookup priority and API Review List rendering; placeholder/filled detection for project authorization notes (doctor and prepare); the four-language scanner and directory skipping; all result invariants (evidence line numbers/quote/sensitive files, authorization pass with valid evidence, bidirectional coverage consistency, status validity); scope validation (including provided lists forbidding additions/removals); `prepare→plan→claim→release→sync` retries and stale reclaim; finding deduplication and report gates; `finalize --strict` / `--fail-on` exit codes; ontology/SHACL/Schema consistency; demo report Schema and verbatim verification of all evidence (including authorization evidence); standalone fix queue (`fixctl`: report/fix-list intake, detail+remediation validation, one-issue-at-a-time gate, confirmation/reject/skip transitions).

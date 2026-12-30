@@ -1,0 +1,18 @@
+# Sample issue list for the standalone `fix-reviewer` agent (`scripts/fixreviewctl.py`).
+# Each issue must state whether it is claimed `fixed` or `invalid`; invalid claims require
+# a reason. Detail/evidence/remediation are read from the source report when omitted
+# (default: <output.dir>/out/report.json, i.e. .security-review/out/report.json).
+# Usage:
+#   python3 scripts/fixreviewctl.py init --list examples/fix-review-list.yaml
+#   python3 scripts/fixreviewctl.py next
+#   python3 scripts/fixreviewctl.py record --id SR-001 --verdict verified_fixed ...
+issues:
+  - id: SR-001
+    status: fixed
+    note: "Route now mounts requireAdmin and returns an explicit user DTO."
+  - id: SR-002
+    status: invalid
+    reason: "Not exposed on the public gateway; only reachable from the internal admin network."
+    # Optional: override or supply detail when no report entry exists.
+    # description: >-
+    #   ...

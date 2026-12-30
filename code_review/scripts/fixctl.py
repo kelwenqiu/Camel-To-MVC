@@ -236,10 +236,15 @@ def _emit_issue(issue: dict[str, Any], args: argparse.Namespace, *, resumed: boo
 def default_report_path(root: Path) -> Path:
     """Locate the aggregated review report: <output.dir>/out/report.json from config.yaml."""
     rel = ".security-review/out/report.json"
-    if (root / "security-review" / "config.yaml").exists():
-        from security_review.config import load_config
-
-        rel = f"{load_config(root).output_rel}/out/report.json"
+    cfg_path = root / "security-review" / "config.yaml"
+    if cfg_path.exists():
+        try:
+            raw = read_yaml(cfg_path) or {}
+            out = raw.get("output") if isinstance(raw, dict) else None
+            if isinstance(out, dict) and out.get("dir"):
+                rel = f"{str(out['dir']).rstrip('/')}/out/report.json"
+        except ReviewError:
+            pass
     return (root / rel).resolve()
 
 

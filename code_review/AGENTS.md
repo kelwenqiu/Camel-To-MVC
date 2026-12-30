@@ -4,17 +4,20 @@ This workspace is an **OpenCode V2** project that uses an ontology to drive mult
 
 ## Directory layout
 
-- `.opencode/agents/`: orchestrator `security-review-lead`, scope reviewer `api-scope-analyst`, endpoint reviewer `endpoint-reviewer`, and the standalone `issue-fixer` (primary; outside the review orchestration)
-- `.opencode/commands/`: `/security-review`, `/security-review-report`, `/fix-issues`
+- `.opencode/agents/`: orchestrator `security-review-lead`, scope reviewer `api-scope-analyst`, endpoint reviewer `endpoint-reviewer`, and the standalone `issue-fixer` and `fix-reviewer` (primary; outside the review orchestration)
+- `.opencode/commands/`: `/security-review`, `/security-review-report`, `/fix-issues`, `/fix-review`
 - `plugins/review-governor/`: concurrency gate for native `subagent` calls (cap read from `review.max_concurrent_reviewers` in `security-review/config.yaml`, the single source of truth)
 - `ontology/`: OWL ontology, SHACL shapes, OWASP API 2023 + Top 10 2025 catalog, vocabulary notes, JSON Schemas
 - `.opencode/agents/endpoint-reviewer.md`: contains the "Project Authorization Notes (filled in by user)" section — users describe how this project implements authorization there, for reviewers to check against when reviewing every endpoint
 - `scripts/reviewctl.py`: deterministic control plane (prepare / plan / claim / release / sync / validate / finalize / doctor)
 - `scripts/fixctl.py`: standalone fix-queue control plane for `issue-fixer` (init / status / start / submit / confirm / reject / skip); state lives in `.security-fix/state.json` and is not part of the review flow
+- `scripts/fixreviewctl.py`: standalone fix-review control plane for `fix-reviewer` (init / status / next / record / finalize); state lives in `.security-fix-review/state.json`, new report in `.security-fix-review/out/`
 - `examples/fix-list.yaml`: sample confirmed issue list (detail + remediation) for `issue-fixer`
+- `examples/fix-review-list.yaml`: sample issue status list (`fixed` / `invalid` + reason) for `fix-reviewer`
 - `security-review/repo-list.yaml`: remote repositories to clone (`name` + `url` + optional `branch`; configured branch when present, otherwise the default branch). `api-scope-analyst` clones missing ones via `python3 scripts/reviewctl.py sync-repos` before the scope review
 - `repos/`: sample repositories (intentionally vulnerable; replace them when onboarding real projects; local repos can also be declared in `security-review/config.yaml`)
 - `.security-review/`: runtime artifacts (scope / work / out / archive); do not edit by hand
+- `.security-fix-review/`: fix-review runtime state and new verification report (gitignored)
 
 ## General rules (security review agents)
 
@@ -58,6 +61,21 @@ python3 scripts/fixctl.py start        # blocked (exit 2) while a fix awaits use
 python3 scripts/fixctl.py submit --summary "..." --files "repos/..." --verification "pytest -q (12 passed)"
 python3 scripts/fixctl.py confirm      # only after explicit user confirmation
 python3 scripts/fixctl.py reject --reason "..."   # send the current fix back for changes
+```
+
+## Standalone fix reviewer (outside the review orchestration)
+
+`fix-reviewer` is a separate **read-only** primary agent (`/fix-review`) that takes an issue status list marking each issue `fixed` or `invalid` (with a reason for invalid), re-checks each issue against current code from its detail, and writes a new verification report. It never calls the review agents, `reviewctl`, or `fixctl`, and never edits code or review artifacts.
+
+- The list marks each issue as `fixed` or `invalid`; `invalid` requires a `reason` (see `examples/fix-review-list.yaml`). Detail/evidence/remediation are read from the source report (`<output.dir>/out/report.json`, normally `.security-review/out/report.json`) or `.security-fix/state.json` when not inline.
+- Verdicts: `fixed` → `verified_fixed` / `partially_fixed` / `not_fixed`; `invalid` → `invalid_confirmed` / `invalid_rejected`. Every verdict needs current-code evidence whose `quote` matches the cited lines.
+- Output: `.security-fix-review/out/report.json` and `report.md` with summary counts (verified fixed, partially fixed, not fixed, invalid confirmed/rejected) and per-issue verdicts; state lives in `.security-fix-review/state.json` and is managed only by `python3 scripts/fixreviewctl.py`.
+
+```bash
+python3 scripts/fixreviewctl.py init --list examples/fix-review-list.yaml
+python3 scripts/fixreviewctl.py next
+python3 scripts/fixreviewctl.py record --id SR-001 --verdict verified_fixed --summary "..." --evidence-json '[{"repo":"...","file":"...","line_start":1,"line_end":2,"quote":"..."}]'
+python3 scripts/fixreviewctl.py finalize
 ```
 
 For detailed semantics see `README.md` and `ontology/vocabulary.md`.
