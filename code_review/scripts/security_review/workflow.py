@@ -190,7 +190,7 @@ def prepare(cfg: ReviewConfig, api_list_arg: str | None = None) -> dict[str, Any
     for repo in pending_repos:
         warnings.append(
             f"Repository {repo.name} ({repo.path}) is not cloned yet; api-scope-analyst must clone it first "
-            "(python3 scripts/reviewctl.py sync-repos) using security-review/repo-list.yaml"
+            "(python3 scripts/reviewctl.py sync-repos) using security-review/repo-list.yaml (or .yml/.csv)"
         )
 
     input_path, origin = find_api_list_input(cfg, api_list_arg)
@@ -215,7 +215,7 @@ def prepare(cfg: ReviewConfig, api_list_arg: str | None = None) -> dict[str, Any
                 raise ReviewError(
                     "No API list file found and these repositories are not cloned yet: "
                     f"{pending}. Have api-scope-analyst clone them from security-review/repo-list.yaml "
-                    "(python3 scripts/reviewctl.py sync-repos), then re-run prepare."
+                    "(or .yml/.csv) with python3 scripts/reviewctl.py sync-repos, then re-run prepare."
                 )
             raise ReviewError(
                 "No API list file found and code scanning found no endpoint candidates. "
@@ -415,12 +415,17 @@ def doctor(cfg: ReviewConfig) -> tuple[bool, list[dict[str, str]]]:
         checks.append({"check": name, "status": status, "detail": detail})
 
     add("config", "pass", display_path(cfg.config_path, cfg.root))
-    repo_list_path = cfg.root / "security-review" / "repo-list.yaml"
-    if repo_list_path.exists():
-        remote = [r for r in cfg.repos if r.source.endswith("repo-list.yaml")]
-        add("repo_list", "pass", f"security-review/repo-list.yaml ({len(remote)} repositories)")
+    repo_list_names = [
+        name
+        for name in ("repo-list.yaml", "repo-list.yml", "repo-list.csv")
+        if (cfg.root / "security-review" / name).exists()
+    ]
+    if repo_list_names:
+        remote = [r for r in cfg.repos if r.source.startswith("security-review/repo-list.")]
+        files = ", ".join(f"security-review/{name}" for name in repo_list_names)
+        add("repo_list", "pass", f"{files} ({len(remote)} repositories)")
     else:
-        add("repo_list", "pass", "security-review/repo-list.yaml not present; repos come from config.yaml")
+        add("repo_list", "pass", "no security-review/repo-list.yaml/.yml/.csv; repos come from config.yaml")
     for repo in cfg.repos:
         if repo.cloned:
             add(f"repo:{repo.name}", "pass", repo.path)
@@ -428,7 +433,7 @@ def doctor(cfg: ReviewConfig) -> tuple[bool, list[dict[str, str]]]:
             add(
                 f"repo:{repo.name}",
                 "warn",
-                f"{repo.path} (declared in security-review/repo-list.yaml, not cloned yet; "
+                f"{repo.path} (declared in {repo.source}, not cloned yet; "
                 "api-scope-analyst clones it with `python3 scripts/reviewctl.py sync-repos`)",
             )
     add("repos_count", "pass" if cfg.repos else "fail", f"{len(cfg.repos)} repositories")

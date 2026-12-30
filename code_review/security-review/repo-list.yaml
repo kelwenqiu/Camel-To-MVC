@@ -1,9 +1,12 @@
 version: 1
 
 # Repositories to check out into the workspace before the API scope review.
-# api-scope-analyst reads this file first and clones every missing repository with
+# api-scope-analyst reads this file (or security-review/repo-list.csv) first and clones
+# every missing repository with
 #   python3 scripts/reviewctl.py sync-repos
 # so that the scope analysis always runs against the declared repositories.
+# A CSV alternative with the same fields is supported: security-review/repo-list.csv
+# (header: name,url,branch,path,description; see examples/repo-list.csv).
 #
 # Fields per entry:
 #   name:        repository name used in API lists, tasks and reports

@@ -289,7 +289,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "sync-repos",
-        help="Clone repositories from security-review/repo-list.yaml into their workspace paths (configured branch if set, otherwise the default branch)",
+        help="Clone repositories from security-review/repo-list.yaml, .yml or .csv into repos/ (configured branch if set, otherwise the default branch)",
     )
     p.add_argument("--repo", action="append", default=None, help="Limit to the named repository (repeatable)")
     p.add_argument("--json", action="store_true")

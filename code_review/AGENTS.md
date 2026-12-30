@@ -14,7 +14,7 @@ This workspace is an **OpenCode V2** project that uses an ontology to drive mult
 - `scripts/fixreviewctl.py`: standalone fix-review control plane for `fix-reviewer` (init / status / next / record / finalize); state lives in `.security-fix-review/state.json`, new report in `.security-fix-review/out/`
 - `examples/fix-list.yaml`: sample confirmed issue list (detail + remediation) for `issue-fixer`
 - `examples/fix-review-list.yaml`: sample issue status list (`fixed` / `invalid` + reason) for `fix-reviewer`
-- `security-review/repo-list.yaml`: remote repositories to clone (`name` + `url` + optional `branch`; configured branch when present, otherwise the default branch). `api-scope-analyst` clones missing ones via `python3 scripts/reviewctl.py sync-repos` before the scope review
+- `security-review/repo-list.yaml` (or `.yml`) / `security-review/repo-list.csv`: remote repositories to clone (`name`/`repo` + `url` + optional `branch`; configured branch when present, otherwise the default branch; default checkout `repos/<name>`). `api-scope-analyst` clones missing ones via `python3 scripts/reviewctl.py sync-repos` before the scope review
 - `repos/`: sample repositories (intentionally vulnerable; replace them when onboarding real projects; local repos can also be declared in `security-review/config.yaml`)
 - `.security-review/`: runtime artifacts (scope / work / out / archive); do not edit by hand
 - `.security-fix-review/`: fix-review runtime state and new verification report (gitignored)
@@ -33,7 +33,7 @@ This workspace is an **OpenCode V2** project that uses an ontology to drive mult
 
 ```bash
 python3 scripts/reviewctl.py doctor
-# If repo-list.yaml repositories are not cloned yet: api-scope-analyst runs sync-repos
+# If repo-list repositories are not cloned yet: api-scope-analyst runs sync-repos
 python3 scripts/reviewctl.py sync-repos
 python3 scripts/reviewctl.py prepare [--api-list PATH]
 # Call api-scope-analyst: write back current-api-list.yaml (repo/endpoint/location details),

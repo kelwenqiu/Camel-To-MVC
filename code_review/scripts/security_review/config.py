@@ -86,7 +86,7 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
     seen: set[str] = set()
     repo_list_names: set[str] = set()
 
-    # 1) security-review/repo-list.yaml (Git repositories to clone; entries win over config.yaml repos)
+    # 1) security-review/repo-list.{yaml,yml,csv} (Git repositories to clone; entries win over config.yaml repos)
     for entry in load_repo_list(root):
         abs_path = _inside_root(root, entry["path"], f"repo-list:{entry['name']}.path")
         try:
@@ -103,7 +103,7 @@ def load_config(root: Path, config_rel: str | None = None) -> ReviewConfig:
                 description=entry["description"],
                 url=entry["url"],
                 branch=entry["branch"],
-                source=REPO_LIST_REL.as_posix(),
+                source=entry.get("source") or REPO_LIST_REL.as_posix(),
             )
         )
 

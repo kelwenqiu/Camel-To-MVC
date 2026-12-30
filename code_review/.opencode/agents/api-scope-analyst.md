@@ -1,5 +1,5 @@
 ---
-description: API scope owner (api-scope reviewer): first clones repositories declared in security-review/repo-list.yaml, then locates the matching repository for each API list entry under the workspace repo directories and produces a review list of repo name + endpoint pairs
+description: API scope owner (api-scope reviewer): first clones repositories declared in security-review/repo-list.yaml/.yml or repo-list.csv (configured branch, else default) into repos/, then locates the matching repository for each API list entry under the workspace repo directories and produces a review list of repo name + endpoint pairs
 mode: subagent
 color: "#0f766e"
 steps: 50
@@ -52,7 +52,32 @@ You are the **API scope analyst (`api-scope-analyst`)**. Your job starts with **
 
 ## Step 0: Clone repositories (always first)
 
-Read `security-review/repo-list.yaml` (and `repos[]` in `security-review/config.yaml`) and make sure every declared repository is checked out **before** reading any code:
+Read the repo list from `security-review/repo-list.yaml` (or `repo-list.yml`) and/or `security-review/repo-list.csv`, plus local `repos[]` in `security-review/config.yaml`, and make sure every declared repository is checked out **before** reading any code. Each remote entry gives a git URL and an optional branch; **when `branch` is missing or empty, the remote default branch is used**. Missing checkouts are cloned into `repos/<name>` by default (or the entry's `path`).
+
+YAML (`security-review/repo-list.yaml` / `.yml`):
+
+```yaml
+version: 1
+repos:
+  - name: orders-api
+    url: https://github.com/your-org/orders-api.git
+    branch: main            # optional; omit for the remote default branch
+    path: repos/orders-api  # optional; default repos/<name>
+  - name: admin-bff
+    url: git@github.com:your-org/admin-bff.git
+```
+
+CSV (`security-review/repo-list.csv`) — header row; same fields/aliases:
+
+```csv
+name,url,branch,path,description
+orders-api,https://github.com/your-org/orders-api.git,main,,Python FastAPI order service
+admin-bff,git@github.com:your-org/admin-bff.git,,repos/admin-bff,Node.js admin BFF
+```
+
+- Accepted header aliases: `name` (`repo`, `repository`, `service`, `project`), `url` (`repo_url`, `git_url`, `clone_url`, `remote`), `branch` (`ref`), `path` (`dir`), `description` (`notes`). When there is no `url` column, the `repo`/`repository` column may contain the URL itself.
+- `path` may be omitted → cloned into `repos/<name>`; `name` may be omitted → derived from the URL. Blank lines and lines starting with `#` are ignored. Headerless CSV is read as `url[,branch]`.
+- Multiple repo-list files (for example `repo-list.yaml` + `repo-list.csv`) are merged; duplicate repository names are an error.
 
 1. Run:
 
@@ -60,7 +85,7 @@ Read `security-review/repo-list.yaml` (and `repos[]` in `security-review/config.
    python3 scripts/reviewctl.py sync-repos
    ```
 
-   It clones every repository declared in `security-review/repo-list.yaml` whose checkout directory does not exist yet, into its `path` (default `repos/<name>`):
+   It clones every declared remote repository whose checkout directory does not exist yet, into its `path` (default `repos/<name>`):
    - entry has `branch` → clone that branch (`--branch <branch> --single-branch`);
    - entry has no `branch` → clone the remote default branch;
    - checkout directory already exists → left untouched (`PRESENT`);
@@ -74,7 +99,7 @@ Read `security-review/repo-list.yaml` (and `repos[]` in `security-review/config.
 
 Read in order:
 
-1. `security-review/repo-list.yaml`, `security-review/config.yaml` and `.security-review/manifest.json` (repositories, clone/branch state, API list source, scanner warnings).
+1. `security-review/repo-list.yaml` (or `.yml`) / `security-review/repo-list.csv`, `security-review/config.yaml` and `.security-review/manifest.json` (repositories, clone/branch state, API list source, scanner warnings).
 2. `.security-review/scope/current-api-list.yaml` (the single machine-readable scope file for this run) and `api-list.md` (human-readable API Review List grouped by repository, listing repo name and endpoint).
 3. The `Endpoint` and `ScopeAssessment` definitions in `ontology/vocabulary.md`.
 4. `ontology/schemas/api-list.schema.json` and `ontology/schemas/scope-assessment.schema.json`.

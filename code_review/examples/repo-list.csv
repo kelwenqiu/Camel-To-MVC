@@ -1,0 +1,7 @@
+# Sample CSV repo list for `api-scope-analyst` / `reviewctl sync-repos`.
+# Copy to security-review/repo-list.csv and replace with your repositories.
+# Columns: name,url,branch,path,description — branch may be empty (default branch is cloned),
+# path may be empty (defaults to repos/<name>). Lines starting with # are ignored.
+name,url,branch,path,description
+orders-api,https://github.com/your-org/orders-api.git,main,,Python FastAPI order service
+admin-bff,git@github.com:your-org/admin-bff.git,,repos/admin-bff,Node.js admin BFF

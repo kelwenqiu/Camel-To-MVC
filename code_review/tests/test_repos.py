@@ -115,3 +115,117 @@ def test_doctor_warns_for_uncloned_repo_list_entry(tmp_path: Path):
     assert "not cloned yet" in repo_check["detail"]
     repo_list_check = next(c for c in checks if c["check"] == "repo_list")
     assert repo_list_check["status"] == "pass"
+
+
+def _workspace_csv(tmp_path: Path, csv_text: str, name: str = "repo-list.csv") -> Path:
+    ws = tmp_path / "ws"
+    (ws / "security-review").mkdir(parents=True)
+    (ws / "security-review" / "config.yaml").write_text(
+        "version: 1\nreview:\n  max_concurrent_reviewers: 3\n", encoding="utf-8"
+    )
+    (ws / "security-review" / name).write_text(csv_text, encoding="utf-8")
+    return ws
+
+
+def test_csv_repo_list_clones_configured_branch_and_default(tmp_path: Path):
+    bare = _make_remote(tmp_path)
+    ws = _workspace_csv(
+        tmp_path,
+        "# repo list with header\n"
+        "name,url,branch\n"
+        f"svc-feature,{bare.as_uri()},feature/x\n"
+        f"svc-default,{bare.as_uri()},\n",
+    )
+    cfg = load_config(ws)
+    assert [r.name for r in cfg.repos] == ["svc-feature", "svc-default"]
+    assert cfg.repos[0].branch == "feature/x" and cfg.repos[0].path == "repos/svc-feature"
+    assert cfg.repos[1].branch == "" and cfg.repos[1].path == "repos/svc-default"
+    assert cfg.repos[0].source.endswith("repo-list.csv")
+
+    results = {r["name"]: r for r in sync_repositories(cfg)}
+    assert results["svc-feature"]["status"] == "cloned"
+    assert results["svc-default"]["status"] == "cloned"
+    assert _head_branch(ws / "repos" / "svc-feature") == "feature/x"
+    assert _head_branch(ws / "repos" / "svc-default") == "main"
+    assert (ws / "repos" / "svc-default" / "hello.txt").exists()
+
+
+def test_csv_repo_list_accepts_repo_url_column_and_aliases(tmp_path: Path):
+    bare = _make_remote(tmp_path)
+    ws = _workspace_csv(
+        tmp_path,
+        f"repo,branch,notes\n{bare.as_uri()},feature/x,from repo url column\n",
+    )
+    cfg = load_config(ws)
+    assert [r.name for r in cfg.repos] == ["remote"]
+    assert cfg.repos[0].branch == "feature/x"
+    assert sync_repositories(cfg)[0]["status"] == "cloned"
+    assert _head_branch(ws / "repos" / "remote") == "feature/x"
+
+
+def test_csv_repo_list_headerless_url_and_branch(tmp_path: Path):
+    bare = _make_remote(tmp_path)
+    ws = _workspace_csv(tmp_path, f"{bare.as_uri()},feature/x\n")
+    cfg = load_config(ws)
+    assert [r.name for r in cfg.repos] == ["remote"]
+    assert cfg.repos[0].branch == "feature/x"
+    assert sync_repositories(cfg)[0]["status"] == "cloned"
+    assert _head_branch(ws / "repos" / "remote") == "feature/x"
+
+    # Two headerless rows from the same URL derive the same name -> rejected.
+    from security_review.util import ReviewError
+
+    dup_ws = tmp_path / "dup"
+    (dup_ws / "security-review").mkdir(parents=True)
+    (dup_ws / "security-review" / "config.yaml").write_text("version: 1\n", encoding="utf-8")
+    (dup_ws / "security-review" / "repo-list.csv").write_text(
+        f"{bare.as_uri()}\n{bare.as_uri()},main\n", encoding="utf-8"
+    )
+    try:
+        load_config(dup_ws)
+    except ReviewError as exc:
+        assert "duplicate repository name" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("expected duplicate repository name error")
+
+
+def test_csv_repo_list_duplicate_across_yaml_and_csv(tmp_path: Path):
+    bare = _make_remote(tmp_path)
+    ws = _workspace_csv(tmp_path, f"name,url,branch\nsame,{bare.as_uri()},main\n")
+    (ws / "security-review" / "repo-list.yaml").write_text(
+        f"version: 1\nrepos:\n  - name: same\n    url: {bare.as_uri()}\n", encoding="utf-8"
+    )
+    from security_review.util import ReviewError
+
+    try:
+        load_config(ws)
+    except ReviewError as exc:
+        assert "duplicate repository name" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("expected duplicate repository name error")
+
+
+def test_csv_repo_list_requires_url_and_reports_filename(tmp_path: Path):
+    ws = _workspace_csv(tmp_path, "name,branch\nbroken,main\n")
+    from security_review.util import ReviewError
+
+    try:
+        load_config(ws)
+    except ReviewError as exc:
+        message = str(exc)
+        assert "security-review/repo-list.csv" in message and "missing url" in message
+    else:  # pragma: no cover
+        raise AssertionError("expected missing url error")
+
+
+def test_doctor_reports_csv_repo_list_and_uncloned_entry(tmp_path: Path):
+    ws = _workspace_csv(
+        tmp_path,
+        "name,url\npending-csv,https://example.invalid/pending.git\n",
+    )
+    ok, checks = doctor(load_config(ws))
+    repo_list_check = next(c for c in checks if c["check"] == "repo_list")
+    assert repo_list_check["status"] == "pass"
+    assert "security-review/repo-list.csv" in repo_list_check["detail"]
+    repo_check = next(c for c in checks if c["check"] == "repo:pending-csv")
+    assert repo_check["status"] == "warn"
