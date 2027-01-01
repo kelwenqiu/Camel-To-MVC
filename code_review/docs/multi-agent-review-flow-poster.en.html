@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Agent Review Workflow · Illustrated One-Pager</title>
+<style>
+  :root {
+    --navy: #1f2d4a;
+    --ink: #182640;
+    --muted: #5d6d88;
+    --faint: #8a99b2;
+    --blue: #3d7fd1;
+    --blue-mid: #6ea7e8;
+    --blue-soft: #eaf4ff;
+    --sky: #d9eaff;
+    --yellow: #f8c645;
+    --yellow-soft: #fff3cc;
+    --green: #3aa76d;
+    --green-soft: #e4f7ec;
+    --red: #d65745;
+    --red-soft: #fdebe7;
+    --purple: #7b6bd6;
+    --purple-soft: #efecff;
+    --paper: #f5faff;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sticker: 0 8px 0 -2px #d5e5f8, 0 22px 38px -28px rgba(31, 45, 74, .55);
+  }
+
+  * { box-sizing: border-box; }
+
+  html { background: #e6f1ff; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(1100px 560px at 10% -5%, #ffffff 0%, rgba(255, 255, 255, 0) 62%),
+      radial-gradient(900px 520px at 96% 6%, #d5e8ff 0%, rgba(213, 232, 255, 0) 65%),
+      linear-gradient(180deg, #e9f3ff 0%, #f6fbff 42%, #e6f0fd 100%);
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(#b9d3f1 1px, transparent 1.2px);
+    background-size: 24px 24px;
+    opacity: .38;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 34px 22px 46px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: .88em;
+    background: #eef4fb;
+    border: 1.5px solid #d6e3f3;
+    border-radius: 7px;
+    padding: 1px 6px;
+    color: #223453;
+    white-space: nowrap;
+  }
+
+  svg text { font-family: var(--sans); }
+
+  /* ---------------- hero ---------------- */
+
+  .hero { text-align: center; position: relative; padding-top: 6px; }
+
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--yellow);
+    border: 2.5px solid var(--navy);
+    border-radius: 999px;
+    padding: 4px 16px;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--navy);
+    box-shadow: 0 4px 0 rgba(31, 45, 74, .16);
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 14px 0 6px;
+    flex-wrap: wrap;
+  }
+
+  .title-row .spark { flex: 0 0 auto; }
+  .title-row .spark.small { transform: translateY(10px); }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 4.4vw, 52px);
+    line-height: 1.16;
+    font-weight: 900;
+    letter-spacing: .01em;
+    color: var(--navy);
+    text-shadow: 0 3px 0 #ffffff, 0 6px 0 rgba(61, 127, 209, .14);
+  }
+
+  .subtitle {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 12px;
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 999px;
+    padding: 8px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #2c4468;
+    box-shadow: 0 5px 0 rgba(31, 45, 74, .10);
+  }
+
+  .subtitle .arrow { color: var(--blue); font-weight: 900; }
+
+  /* hero scene */
+  .hero-board {
+    margin: 26px auto 0;
+    background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+    border: 2.5px solid var(--navy);
+    border-radius: 34px;
+    padding: 8px 14px 4px;
+    box-shadow: var(--sticker);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-board::after {
+    content: "";
+    position: absolute;
+    left: -40px;
+    top: -60px;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #dbecff 0%, rgba(219, 236, 255, 0) 70%);
+    pointer-events: none;
+  }
+
+  .hero-board svg { display: block; width: 100%; height: auto; position: relative; z-index: 1; }
+
+  .scroll-hint { display: none; margin: 8px 0 0; text-align: center; font-size: 11px; color: var(--muted); }
+
+  /* stat pills */
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    border: 2px solid var(--navy);
+    border-radius: 16px;
+    padding: 8px 16px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--navy);
+    box-shadow: 0 4px 0 rgba(31, 45, 74, .10);
+  }
+
+  .stat b { color: var(--blue); font-size: 17px; font-weight: 900; margin-right: 2px; }
+
+  /* ---------------- section headings ---------------- */
+
+  section { margin-top: 46px; }
+
+  .sec-head { text-align: center; margin-bottom: 22px; position: relative; }
+
+  .sec-head .tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .18em;
+    color: #ffffff;
+    background: var(--navy);
+    border-radius: 999px;
+    padding: 3px 12px;
+  }
+
+  .sec-head h2 {
+    margin: 8px 0 4px;
+    font-size: clamp(24px, 3.2vw, 34px);
+    font-weight: 900;
+    letter-spacing: .03em;
+    color: var(--navy);
+    text-shadow: 0 2px 0 #ffffff;
+  }
+
+  .sec-head p { margin: 0 auto; max-width: 700px; color: var(--muted); font-size: 14px; }
+
+  /* hand-drawn squiggle underline */
+  .squiggle { display: block; margin: 4px auto 0; }
+
+  /* ---------------- timeline ---------------- */
+
+  .board {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 34px;
+    padding: 30px 26px 32px;
+    box-shadow: var(--sticker);
+    position: relative;
+  }
+
+  .timeline { position: relative; }
+
+  .timeline::before {
+    content: "";
+    position: absolute;
+    left: 31px;
+    top: 10px;
+    bottom: 10px;
+    border-left: 3px dashed #a9c8ec;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 16px;
+    position: relative;
+  }
+
+  .step > *, .card-head > *, .card ul, .card li { min-width: 0; }
+
+  .step + .step { margin-top: 18px; }
+
+  .rail { display: flex; justify-content: center; padding-top: 16px; position: relative; z-index: 1; }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--yellow);
+    border: 2.5px solid var(--navy);
+    box-shadow: 0 3px 0 rgba(31, 45, 74, .18);
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    font-weight: 900;
+    color: var(--navy);
+    line-height: 1;
+  }
+
+  .step:nth-child(even) .step-num { background: #bcdcfb; }
+
+  .card {
+    background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+    border: 2.5px solid var(--navy);
+    border-radius: 22px;
+    padding: 18px 22px 16px;
+    box-shadow: 0 6px 0 -2px #dfeaf8;
+    position: relative;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .card-head > div:first-child { min-width: 0; }
+
+  .phase {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    border-radius: 999px;
+    padding: 2px 10px;
+    border: 1.5px solid rgba(31, 45, 74, .25);
+    color: #2c4468;
+    background: var(--blue-soft);
+    margin-bottom: 2px;
+  }
+
+  .phase.ctrl { background: #e3f1ff; color: #1f5a9c; }
+  .phase.agent { background: #fff1c9; color: #7a5410; }
+  .phase.both { background: #e9e5ff; color: #4f3fa6; }
+
+  .card h3 {
+    margin: 2px 0 0;
+    font-size: 18.5px;
+    line-height: 1.35;
+    font-weight: 900;
+    letter-spacing: .01em;
+    color: var(--navy);
+  }
+
+  .card h3 code { font-size: .84em; background: #f1f6fd; padding: 1px 7px; }
+
+  .ill {
+    flex: 0 0 auto;
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
+    background: linear-gradient(160deg, #eef7ff 0%, #dcecff 100%);
+    border: 2px solid #c4dcf5;
+    display: grid;
+    place-items: center;
+  }
+
+  .ill svg { width: 58px; height: 58px; display: block; }
+
+  .desc { margin: 8px 0 0; color: #2e405f; font-size: 14.5px; }
+
+  .card ul {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+
+  .card li {
+    position: relative;
+    padding-left: 20px;
+    color: #334768;
+    font-size: 13.8px;
+    line-height: 1.65;
+  }
+
+  .card li::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: .58em;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--yellow);
+    border: 1.8px solid var(--navy);
+  }
+
+  .card li b { color: var(--navy); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+
+  .chip {
+    font-family: var(--mono);
+    font-size: 11.6px;
+    background: #f2f7fe;
+    border: 1.5px solid #c9ddf4;
+    border-radius: 8px;
+    padding: 2px 8px;
+    color: #2c4a74;
+  }
+
+  .chip.warm { background: #fff6d9; border-color: #ecd28a; color: #6f5312; }
+
+  /* ---------------- loop zoom ---------------- */
+
+  .loop-board {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 34px;
+    padding: 28px 26px 24px;
+    box-shadow: var(--sticker);
+  }
+
+  .loop-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .loop-title h3 { margin: 0; font-size: 18px; font-weight: 900; color: var(--navy); }
+
+  .loop-title .badge {
+    font-size: 12px;
+    font-weight: 800;
+    color: #6f5312;
+    background: var(--yellow-soft);
+    border: 1.5px solid #e6c66f;
+    border-radius: 999px;
+    padding: 2px 12px;
+  }
+
+  .loop-flow {
+    display: grid;
+    grid-template-columns: 1.05fr 30px 1.05fr 30px 1.15fr 30px 1.05fr;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .node {
+    border: 2.5px solid var(--navy);
+    border-radius: 20px;
+    padding: 14px 14px 12px;
+    background: #fbfdff;
+    box-shadow: 0 5px 0 -2px #e0ebf8;
+    min-width: 0;
+  }
+
+  .node .n-tag {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    color: var(--blue);
+    text-transform: uppercase;
+  }
+
+  .node h4 { margin: 2px 0 6px; font-size: 15px; font-weight: 900; color: var(--navy); }
+
+  .node p, .node li { margin: 0; font-size: 12.2px; line-height: 1.55; color: #445a7b; overflow-wrap: anywhere; }
+
+  .node code {
+    white-space: nowrap;
+    font-size: 10.2px;
+    padding: 0 4px;
+    border-radius: 5px;
+  }
+
+  .node code.wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .node ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+
+  .node li { position: relative; padding-left: 13px; }
+
+  .node li::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: .58em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue-mid);
+  }
+
+  .flow-arrow { display: grid; place-items: center; color: var(--blue); }
+  .flow-arrow svg { width: 26px; height: 22px; display: block; }
+
+  /* gate slots */
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 8px 0 8px; }
+
+  .slot {
+    height: 20px;
+    border-radius: 6px;
+    border: 1.6px solid var(--navy);
+    background: #dcecff;
+    position: relative;
+  }
+
+  .slot.busy { background: var(--blue-mid); }
+  .slot.busy::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 3px;
+    border: 1.4px solid rgba(255, 255, 255, .7);
+  }
+  .slot.hold { background: repeating-linear-gradient(45deg, #ffe9a6, #ffe9a6 3px, #fff6d8 3px, #fff6d8 6px); }
+
+  .slot-legend { display: flex; flex-wrap: wrap; gap: 8px 10px; font-size: 10.8px; color: #5d6d88; margin-top: 4px; }
+  .slot-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1.4px solid var(--navy); vertical-align: -1px; margin-right: 4px; }
+  .slot-legend .busy { background: var(--blue-mid); }
+  .slot-legend .hold { background: #ffe9a6; }
+
+  .reviewers { display: grid; gap: 6px; margin-top: 6px; }
+
+  .rev-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1.6px solid #c9ddf4;
+    background: #f4f9ff;
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 11.3px;
+    color: #2c4a74;
+    line-height: 1.4;
+  }
+
+  .rev-item .dot {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 8px;
+    background: var(--sky);
+    border: 1.5px solid var(--navy);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .rev-item b { color: var(--navy); }
+  .rev-item small { display: block; font-size: 10.3px; color: #6a7c97; }
+
+  .outcomes { display: grid; gap: 6px; margin-top: 2px; }
+
+  .outcome {
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 11.3px;
+    line-height: 1.45;
+    border: 1.5px solid;
+  }
+
+  .outcome b { display: inline-block; font-family: var(--mono); font-size: 10.8px; margin-right: 4px; }
+  .outcome.done { background: var(--green-soft); border-color: #9ad8b8; color: #215c3f; }
+  .outcome.fix { background: var(--yellow-soft); border-color: #e8cb7f; color: #6d5111; }
+  .outcome.fail { background: var(--red-soft); border-color: #efb1a7; color: #8a3327; }
+
+  .loop-foot {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .loop-note {
+    border: 2px dashed #b6cfee;
+    border-radius: 16px;
+    padding: 10px 14px;
+    font-size: 12.6px;
+    line-height: 1.65;
+    color: #3a5173;
+    background: #f8fbff;
+  }
+
+  .loop-note b { color: var(--navy); }
+
+  .loop-return {
+    border: 2px solid #e8cb7f;
+    border-radius: 16px;
+    padding: 10px 14px;
+    background: var(--yellow-soft);
+    font-size: 12.6px;
+    line-height: 1.65;
+    color: #62490d;
+  }
+
+  .loop-return b { color: #4a3505; }
+
+  /* ---------------- roles ---------------- */
+
+  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+
+  .role {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 26px;
+    box-shadow: var(--sticker);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .role-top {
+    padding: 16px 18px 14px;
+    border-bottom: 2.5px solid var(--navy);
+    position: relative;
+  }
+
+  .role-top.lead { background: #dcecff; }
+  .role-top.ctrl { background: #fff1c9; }
+  .role-top.agent { background: #e9e5ff; }
+
+  .role-top .r-kicker {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    color: #41577a;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .role-top h3 { margin: 0; padding-right: 64px; font-size: 17px; font-weight: 900; color: var(--navy); line-height: 1.35; }
+
+  .role-top p { margin: 4px 0 0; padding-right: 64px; font-size: 12.2px; color: #41577a; line-height: 1.5; }
+
+  .role-art {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    width: 58px;
+    height: 58px;
+    opacity: .95;
+  }
+  .role-art svg { width: 100%; height: 100%; display: block; }
+
+  .role-body { padding: 14px 18px 16px; }
+
+  .role-body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+
+  .role-body li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.62;
+    color: #334768;
+  }
+
+  .role-body li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: .62em;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    background: var(--yellow);
+    border: 1.6px solid var(--navy);
+  }
+
+  .role-body .foot-tag {
+    margin-top: 11px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: #5c6f8c;
+    background: #f5f9fe;
+    border: 1.5px dashed #c8dbf2;
+    border-radius: 9px;
+    padding: 5px 9px;
+    line-height: 1.5;
+  }
+
+  /* ---------------- isolation strip ---------------- */
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .split-card {
+    border: 2.5px solid var(--navy);
+    border-radius: 24px;
+    padding: 18px 20px;
+    background: #ffffff;
+    box-shadow: 0 6px 0 -2px #d5e5f8;
+  }
+
+  .split-card.shared { background: #f7fbff; }
+
+  .split-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+
+  .split-card h3 .pill {
+    font-size: 10px;
+    letter-spacing: .12em;
+    border-radius: 999px;
+    padding: 2px 9px;
+    border: 1.6px solid var(--navy);
+    background: var(--yellow);
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .split-card.shared h3 .pill { background: #bcdcfb; }
+
+  .split-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+
+  .split-card li {
+    font-size: 13.2px;
+    line-height: 1.6;
+    color: #334768;
+    padding-left: 18px;
+    position: relative;
+  }
+
+  .split-card li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: .58em;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    background: var(--blue-mid);
+    border: 1.5px solid var(--navy);
+  }
+
+  .callout {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--yellow);
+    border: 2.5px solid var(--navy);
+    border-radius: 20px;
+    padding: 12px 20px;
+    box-shadow: 0 5px 0 rgba(31, 45, 74, .16);
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.5;
+  }
+
+  .callout .spark { flex: 0 0 auto; }
+  .callout span.txt { flex: 1; }
+  .callout b { background: #ffffff; border-radius: 7px; padding: 1px 7px; border: 1.8px solid var(--navy); font-family: var(--mono); font-size: .92em; }
+
+  footer {
+    margin-top: 34px;
+    text-align: center;
+    font-size: 12px;
+    color: #6b7f9c;
+    line-height: 1.8;
+  }
+
+  footer .line { display: inline-block; padding: 6px 16px; background: rgba(255, 255, 255, .7); border-radius: 999px; border: 1.5px solid #d6e4f5; }
+
+  /* ---------------- responsive ---------------- */
+
+  @media (max-width: 900px) {
+    .roles { grid-template-columns: 1fr; }
+    .loop-flow {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .flow-arrow { transform: rotate(90deg); padding: 2px 0; }
+    .loop-foot { grid-template-columns: 1fr; }
+    .split { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    .page { padding: 22px 12px 34px; }
+    h1 { font-size: clamp(20px, 6.2vw, 27px); letter-spacing: 0; }
+    .title-row { gap: 8px; flex-wrap: nowrap; }
+    .title-row .spark { width: 26px; height: 26px; }
+    .title-row .spark.small { display: none; }
+    .hero-board { overflow-x: auto; overflow-y: hidden; padding: 6px 10px 2px; }
+    .hero-board svg { min-width: 700px; }
+    .scroll-hint { display: block; }
+    .card code, .split-card code, .callout code { white-space: normal; overflow-wrap: anywhere; }
+    .card p, .card li { overflow-wrap: anywhere; }
+    .board, .loop-board { padding: 20px 12px 22px; border-radius: 26px; }
+    .step { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+    .timeline::before { left: 22px; }
+    .step-num { width: 38px; height: 38px; font-size: 17px; }
+    .rail { padding-top: 12px; }
+    .card { padding: 14px 14px 13px; border-radius: 18px; }
+    .card-head { flex-direction: column-reverse; gap: 6px; }
+    .card h3 { font-size: 16.5px; }
+    .ill { width: 64px; height: 64px; border-radius: 18px; }
+    .ill svg { width: 44px; height: 44px; }
+    .subtitle { font-size: 12.5px; padding: 7px 14px; border-radius: 20px; }
+    .callout { flex-wrap: wrap; font-size: 13px; }
+    .loop-title h3 { font-size: 16px; }
+  }
+
+  @media print {
+    body { background: #ffffff; }
+    body::before { display: none; }
+    .board, .loop-board, .card, .role, .hero-board, .split-card { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <div class="kicker">OPENCODE · OWL / SHACL · ENDPOINT-CENTRIC REVIEW</div>
+
+    <div class="title-row">
+      <svg class="spark" width="42" height="42" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#f8c645" stroke="#1f2d4a" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <h1>Multi-Agent Review Workflow</h1>
+      <svg class="spark small" width="30" height="30" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#f8c645" stroke="#1f2d4a" stroke-width="3.4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="subtitle">
+      <span>User trigger</span><span class="arrow">→</span>
+      <span>Control-plane orchestration</span><span class="arrow">→</span>
+      <span>Parallel subagent review</span><span class="arrow">→</span>
+      <span>Evidence validation</span><span class="arrow">→</span>
+      <span>Final report</span>
+    </div>
+
+    <!-- hand-drawn scene -->
+    <div class="hero-board">
+      <svg viewBox="0 0 1020 296" role="img" aria-label="security-review-lead orchestrates api-scope-analyst and parallel endpoint-reviewer subagents through the reviewctl control plane">
+        <defs>
+          <g id="bot">
+            <line x1="100" y1="14" x2="100" y2="38" stroke="#1f2d4a" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="100" cy="10" r="8" fill="#f8c645" stroke="#1f2d4a" stroke-width="3.5"/>
+            <rect x="16" y="54" width="18" height="36" rx="9" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="4"/>
+            <rect x="166" y="54" width="18" height="36" rx="9" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="4"/>
+            <rect x="32" y="34" width="136" height="96" rx="36" fill="#ffffff" stroke="#1f2d4a" stroke-width="4.5"/>
+            <rect x="48" y="50" width="104" height="64" rx="22" fill="#1c2b4a"/>
+            <rect x="64" y="66" width="16" height="24" rx="8" fill="#9fe4ff"/>
+            <rect x="120" y="66" width="16" height="24" rx="8" fill="#9fe4ff"/>
+            <path d="M84 90 Q100 101 116 90" fill="none" stroke="#7fd6ff" stroke-width="4.5" stroke-linecap="round"/>
+            <rect x="88" y="128" width="24" height="12" rx="4" fill="#cfe3f9" stroke="#1f2d4a" stroke-width="3"/>
+            <rect x="48" y="138" width="104" height="72" rx="26" fill="#ffffff" stroke="#1f2d4a" stroke-width="4.5"/>
+            <rect x="72" y="158" width="56" height="24" rx="9" fill="#d6eaff" stroke="#1f2d4a" stroke-width="3"/>
+            <circle cx="86" cy="170" r="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+            <circle cx="100" cy="170" r="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+            <circle cx="114" cy="170" r="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+            <path d="M52 152 Q24 166 22 192" fill="none" stroke="#1f2d4a" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="21" cy="198" r="11" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <path d="M148 152 Q182 134 180 100" fill="none" stroke="#1f2d4a" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="180" cy="92" r="12" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <rect x="60" y="208" width="80" height="26" rx="13" fill="#94c5f3" stroke="#1f2d4a" stroke-width="4.5"/>
+            <circle cx="74" cy="238" r="10" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <circle cx="126" cy="238" r="10" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <ellipse cx="100" cy="254" rx="86" ry="9" fill="#1f2d4a" opacity="0.09"/>
+          </g>
+          <path id="spark4" d="M0 -15 Q3.2 -3.2 15 0 Q3.2 3.2 0 15 Q-3.2 3.2 -15 0 Q-3.2 -3.2 0 -15Z"/>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#3d7fd1"/>
+          </marker>
+        </defs>
+
+        <!-- background blobs -->
+        <ellipse cx="150" cy="150" rx="185" ry="125" fill="#e2f0ff" opacity="0.8"/>
+        <ellipse cx="545" cy="145" rx="210" ry="118" fill="#eef6ff" opacity="0.9"/>
+        <ellipse cx="900" cy="155" rx="135" ry="110" fill="#e6f2ff" opacity="0.85"/>
+        <ellipse cx="960" cy="70" rx="46" ry="46" fill="#fff2c9" opacity="0.55"/>
+
+        <!-- decorations -->
+        <use href="#spark4" transform="translate(298,52) scale(1.05)" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.5"/>
+        <use href="#spark4" transform="translate(716,44) scale(0.62)" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="3"/>
+        <use href="#spark4" transform="translate(956,26) scale(0.9)" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.8"/>
+        <use href="#spark4" transform="translate(20,96) scale(0.62)" fill="#f8c645" stroke="#1f2d4a" stroke-width="3"/>
+        <use href="#spark4" transform="translate(720,262) scale(0.5)" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="3.5"/>
+        <circle cx="262" cy="30" r="4" fill="#8dc1f2"/>
+        <circle cx="692" cy="106" r="4" fill="#f8c645"/>
+        <circle cx="1000" cy="120" r="4" fill="#8dc1f2"/>
+        <path d="M 946 64 l 14 -10 M 950 74 l 18 -2" stroke="#1f2d4a" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>
+
+        <!-- lead robot -->
+        <use href="#bot" transform="translate(38,12) scale(0.9)"/>
+        <rect x="26" y="252" width="220" height="34" rx="17" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="136" y="275" text-anchor="middle" font-size="14" font-weight="800" fill="#1f2d4a">security-review-lead</text>
+
+        <!-- arrow lead -> monitor -->
+        <path d="M 254 146 C 300 146 318 150 346 150" fill="none" stroke="#3d7fd1" stroke-width="4.5" stroke-dasharray="10 8" stroke-linecap="round" marker-end="url(#arr)"/>
+        <rect x="244" y="100" width="100" height="28" rx="14" fill="#eaf4ff" stroke="#1f2d4a" stroke-width="2.2"/>
+        <text x="294" y="119" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1f2d4a">Task prompt</text>
+
+        <!-- monitor = control plane -->
+        <g transform="translate(358,42)">
+          <rect x="0" y="12" width="312" height="196" rx="24" fill="#cfe6ff" stroke="#1f2d4a" stroke-width="4.5"/>
+          <circle cx="28" cy="6" r="4" fill="#3d7fd1"/>
+          <circle cx="42" cy="6" r="4" fill="#f8c645"/>
+          <circle cx="56" cy="6" r="4" fill="#8dc1f2"/>
+          <rect x="14" y="28" width="284" height="152" rx="14" fill="#f8fbff" stroke="#1f2d4a" stroke-width="3"/>
+          <!-- left checklist -->
+          <rect x="30" y="46" width="118" height="116" rx="12" fill="#ffffff" stroke="#b9d2ef" stroke-width="2"/>
+          <circle cx="46" cy="64" r="6" fill="#dcecff" stroke="#1f2d4a" stroke-width="2"/>
+          <rect x="60" y="58" width="60" height="8" rx="4" fill="#c6dcf5"/>
+          <circle cx="46" cy="90" r="6" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+          <rect x="60" y="84" width="72" height="8" rx="4" fill="#c6dcf5"/>
+          <circle cx="46" cy="116" r="6" fill="#dcecff" stroke="#1f2d4a" stroke-width="2"/>
+          <rect x="60" y="110" width="48" height="8" rx="4" fill="#c6dcf5"/>
+          <rect x="46" y="138" width="80" height="8" rx="4" fill="#e3eefb"/>
+          <!-- right chart -->
+          <rect x="160" y="46" width="122" height="116" rx="12" fill="#eaf4ff" stroke="#b9d2ef" stroke-width="2"/>
+          <rect x="176" y="118" width="14" height="28" rx="4" fill="#8dc1f2"/>
+          <rect x="198" y="104" width="14" height="42" rx="4" fill="#f8c645"/>
+          <rect x="220" y="92" width="14" height="54" rx="4" fill="#6ea7e8"/>
+          <path d="M172 92 Q196 76 216 88 T 270 76" fill="none" stroke="#3d7fd1" stroke-width="3" stroke-linecap="round"/>
+          <!-- magnifier -->
+          <circle cx="250" cy="134" r="46" fill="#ffffff" fill-opacity=".82" stroke="#1f2d4a" stroke-width="6"/>
+          <circle cx="250" cy="134" r="34" fill="#e7f3ff" stroke="#5d9de6" stroke-width="4"/>
+          <rect x="236" y="122" width="14" height="22" rx="3" fill="#8dc1f2"/>
+          <rect x="256" y="112" width="14" height="32" rx="3" fill="#f8c645"/>
+          <path d="M282 166 L 314 198" stroke="#1f2d4a" stroke-width="14" stroke-linecap="round"/>
+          <path d="M282 166 L 314 198" stroke="#f8c645" stroke-width="8" stroke-linecap="round"/>
+          <!-- check badge -->
+          <circle cx="300" cy="30" r="18" fill="#3fae70" stroke="#1f2d4a" stroke-width="3.5"/>
+          <path d="M292 30 l 6 6 l 11 -12" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- stand -->
+          <rect x="126" y="208" width="66" height="14" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+          <rect x="84" y="222" width="150" height="14" rx="7" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+          <ellipse cx="160" cy="244" rx="170" ry="9" fill="#1f2d4a" opacity="0.08"/>
+        </g>
+
+        <!-- arrow monitor -> reviewers -->
+        <path d="M 684 128 C 724 118 752 122 778 130" fill="none" stroke="#3d7fd1" stroke-width="4.5" stroke-dasharray="10 8" stroke-linecap="round" marker-end="url(#arr)"/>
+        <rect x="678" y="56" width="122" height="28" rx="14" fill="#eaf4ff" stroke="#1f2d4a" stroke-width="2.2"/>
+        <text x="739" y="75" text-anchor="middle" font-size="12" font-weight="800" fill="#1f2d4a">Parallel dispatch</text>
+
+        <!-- mini reviewer bots -->
+        <use href="#bot" transform="translate(792,80) scale(0.52)"/>
+        <use href="#bot" transform="translate(906,108) scale(0.48)"/>
+        <use href="#spark4" transform="translate(878,46) scale(0.55)" fill="#f8c645" stroke="#1f2d4a" stroke-width="3.2"/>
+
+        <!-- monitor pill -->
+        <rect x="358" y="252" width="312" height="34" rx="17" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="514" y="275" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1f2d4a">reviewctl control plane · validation gate</text>
+
+        <!-- reviewers pill -->
+        <rect x="740" y="252" width="262" height="34" rx="17" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="871" y="275" text-anchor="middle" font-size="13" font-weight="800" fill="#1f2d4a">endpoint-reviewer × N (default 10)</text>
+      </svg>
+    </div>
+    <p class="scroll-hint">← Swipe sideways to see the full collaboration scene →</p>
+
+    <div class="stats">
+      <div class="stat"><b>1</b> lead · sole owner of the user-facing result</div>
+      <div class="stat"><b>1</b> scope pass · serial</div>
+      <div class="stat"><b>N</b> reviewers · isolated sessions in parallel</div>
+      <div class="stat"><b>0</b> state passed in chat · everything on disk</div>
+    </div>
+  </header>
+
+  <!-- ================= TIMELINE ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">FLOW</span>
+      <h2>Main flow of one review run</h2>
+      <svg class="squiggle" width="180" height="12" viewBox="0 0 180 12" aria-hidden="true">
+        <path d="M3 7 Q 18 1 33 7 T 63 7 T 93 7 T 123 7 T 153 7 T 177 7" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <p>Numbers 0–7 follow the order of a single run; step 6 loops until no task can be claimed and <code>dispatched = 0</code>.</p>
+    </div>
+
+    <div class="board">
+      <div class="timeline">
+
+        <!-- 0 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">0</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase">Entry · User</span>
+                <h3>User starts a review</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="8" y="10" width="48" height="34" rx="11" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+                  <path d="M22 44 l -4 9 l 11 -9" fill="#ffffff" stroke="#1f2d4a" stroke-width="3" stroke-linejoin="round"/>
+                  <path d="M21 24 h22 M21 32 h14" stroke="#6ea7e8" stroke-width="3.2" stroke-linecap="round"/>
+                  <circle cx="49" cy="48" r="9" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.6"/>
+                  <path d="M45 48 l 3 3 l 5 -6" fill="none" stroke="#1f2d4a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc">In OpenCode, run <code>/security-review</code> (or <code>/security-review-report</code> to rebuild reports only), optionally with an API list path. The primary agent <b>security-review-lead</b> takes over; the user never directs subagents directly.</p>
+            <ul>
+              <li>Authorization guidance lives in the <b>Project Authorization Notes</b> section of <code>.opencode/agents/endpoint-reviewer.md</code>; each reviewer reads it at startup instead of getting per-endpoint instructions.</li>
+            </ul>
+            <div class="chips"><span class="chip warm">/security-review [api-list]</span><span class="chip">/security-review-report</span></div>
+          </article>
+        </div>
+
+        <!-- 1 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">1</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase ctrl">Control plane · reviewctl</span>
+                <h3>doctor pre-flight</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="15" y="10" width="34" height="44" rx="9" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+                  <rect x="24" y="6" width="16" height="9" rx="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.6"/>
+                  <path d="M23 26 l 4 4 l 8 -9" fill="none" stroke="#3aa76d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M23 40 h 18 M23 46 h 12" stroke="#9fc2e8" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc"><code>python3 scripts/reviewctl.py doctor</code> checks configuration, repositories, ontology files and agent files to decide whether the run can start.</p>
+            <ul>
+              <li>Validates <code>config.yaml</code>, repository paths inside the workspace, TTL/SHACL, the OWASP catalog and the agent/plugin files.</li>
+              <li><b>A config / repo failure stops the run</b> and reports what to fix; <code>authorization_entry = warn</code> is allowed to proceed — reviewers judge from code only.</li>
+            </ul>
+            <div class="chips"><span class="chip">doctor</span><span class="chip">config.yaml · ontology · catalog</span></div>
+          </article>
+        </div>
+
+        <!-- 2 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">2</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase agent">Subagent ×1 · on demand</span>
+                <h3>Sync repositories · sync-repos</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="10" y="14" width="26" height="36" rx="7" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+                  <path d="M16 24 h 13 M16 31 h 9" stroke="#9fc2e8" stroke-width="3" stroke-linecap="round"/>
+                  <circle cx="42" cy="26" r="10" fill="#dcecff" stroke="#1f2d4a" stroke-width="3"/>
+                  <path d="M42 21 v 8 m -4 -4 h 8" stroke="#1f2d4a" stroke-width="2.6" stroke-linecap="round"/>
+                  <path d="M42 36 v 12 m -5 -5 l 5 6 l 5 -6" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc">Triggered only when <code>repo:*</code> reports <b>not cloned yet</b>: the lead calls <code>api-scope-analyst</code> once to clone the missing repositories into <code>repos/</code>.</p>
+            <ul>
+              <li>Reads <code>security-review/repo-list.yaml</code> (also <code>.yml</code> / <code>.csv</code>) plus <code>repos[]</code> in <code>config.yaml</code>.</li>
+              <li>Clones the configured <b>branch</b> when set, otherwise the remote <b>default branch</b>; existing directories are left untouched.</li>
+              <li>If any clone fails, report the url / branch / git error and stop — never continue with missing repositories.</li>
+            </ul>
+            <div class="chips"><span class="chip">reviewctl sync-repos</span><span class="chip">repo-list.yaml / .csv</span><span class="chip">repos/&lt;name&gt;</span></div>
+          </article>
+        </div>
+
+        <!-- 3 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">3</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase ctrl">Control plane · reviewctl</span>
+                <h3>prepare the run</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <path d="M8 22 a6 6 0 0 1 6 -6 h 12 l 6 6 h 18 a6 6 0 0 1 6 6 v 18 a6 6 0 0 1 -6 6 h -36 a6 6 0 0 1 -6 -6 z" fill="#ffe9a6" stroke="#1f2d4a" stroke-width="3" stroke-linejoin="round"/>
+                  <rect x="22" y="20" width="22" height="28" rx="4" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.6"/>
+                  <path d="M27 29 h 12 M27 35 h 8" stroke="#6ea7e8" stroke-width="2.8" stroke-linecap="round"/>
+                  <circle cx="48" cy="42" r="8" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.8"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc"><code>reviewctl prepare</code> determines the API list source and creates the run manifest; the previous run is archived automatically.</p>
+            <ul>
+              <li>Source order: user-supplied path → <code>security-review/api-list.*</code> → workspace-root <code>api-list.*</code> → otherwise scan all repositories to generate a candidate list (marked <code>generated</code>).</li>
+              <li>Previous runs move to <code>.security-review/archive/&lt;old_run_id&gt;/</code>; never delete directories by hand.</li>
+            </ul>
+            <div class="chips"><span class="chip">manifest.json</span><span class="chip">run_id</span><span class="chip">source: provided | generated</span></div>
+          </article>
+        </div>
+
+        <!-- 4 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">4</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase agent">Subagent ×1 · serial</span>
+                <h3>api-scope-analyst · scope review</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="11" y="10" width="36" height="30" rx="11" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+                  <rect x="18" y="18" width="22" height="14" rx="6" fill="#1c2b4a"/>
+                  <rect x="22" y="22" width="5" height="6" rx="2.5" fill="#9fe4ff"/>
+                  <rect x="31" y="22" width="5" height="6" rx="2.5" fill="#9fe4ff"/>
+                  <path d="M29 30 q 4 3 8 0" fill="none" stroke="#7fd6ff" stroke-width="2.4" stroke-linecap="round"/>
+                  <circle cx="44" cy="40" r="10" fill="#ffffff" fill-opacity=".85" stroke="#1f2d4a" stroke-width="3"/>
+                  <circle cx="44" cy="40" r="5.5" fill="#dcecff" stroke="#5d9de6" stroke-width="2"/>
+                  <path d="M51 47 l 6 6" stroke="#f8c645" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc">The lead calls it <b>once</b> and waits for the result: it first confirms the repositories are cloned, then reads route registration code across them and produces the final review list.</p>
+            <ul>
+              <li>Source <code>generated</code>: add misses and remove false positives, filling in <code>repo / handler</code> and file locations; source <code>provided</code>: never add or drop endpoints, but any empty <code>repo</code> must be resolved to an actual repository and recorded in <code>changes.corrected</code>.</li>
+              <li>Writes back <code>scope/current-api-list.yaml</code> and <code>scope/scope-assessment.json</code>, then runs <code>validate-scope</code> until it passes.</li>
+            </ul>
+            <div class="chips"><span class="chip">scope/current-api-list.yaml</span><span class="chip">scope-assessment.json</span><span class="chip">api-list.md</span></div>
+          </article>
+        </div>
+
+        <!-- 5 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">5</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase ctrl">Control plane · reviewctl</span>
+                <h3>plan · shard into tasks</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="8" y="13" width="21" height="16" rx="5" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.8"/>
+                  <rect x="35" y="13" width="21" height="16" rx="5" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.8"/>
+                  <rect x="8" y="36" width="21" height="16" rx="5" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.8"/>
+                  <rect x="35" y="36" width="21" height="16" rx="5" fill="#ffe9a6" stroke="#1f2d4a" stroke-width="2.8"/>
+                  <path d="M35 21 h -4 M31 44 h 3" stroke="#1f2d4a" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.5 3"/>
+                  <circle cx="19" cy="21" r="3" fill="#3d7fd1"/>
+                  <path d="M40 44 l 4 4 l 8 -9" fill="none" stroke="#3aa76d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc">Splits the review list by <b>repo + endpoint</b> into non-overlapping tasks; each task owns a fixed repository and endpoint subset.</p>
+            <ul>
+              <li>Generates <code>plan.json</code> and <code>work/tasks/task-00N.md</code>: the brief contains the four authorization dimensions (authentication / object-level / function-level / property-level), the OWASP 20-category coverage matrix, the result schema and the self-validation command.</li>
+              <li>Every task starts as <code>pending</code>; the concurrency cap comes from the single setting <code>review.max_concurrent_reviewers</code> in <code>config.yaml</code>.</li>
+            </ul>
+            <div class="chips"><span class="chip">plan.json</span><span class="chip">work/tasks/task-001.md … task-00N.md</span></div>
+          </article>
+        </div>
+
+        <!-- 6 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">6</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase both">Lead + subagents ×N · parallel</span>
+                <h3>Parallel review loop</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="6" y="20" width="16" height="14" rx="6" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.6"/>
+                  <rect x="24" y="12" width="16" height="14" rx="6" fill="#ffe9a6" stroke="#1f2d4a" stroke-width="2.6"/>
+                  <rect x="42" y="20" width="16" height="14" rx="6" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.6"/>
+                  <rect x="11" y="24" width="3" height="5" rx="1.5" fill="#1c2b4a"/>
+                  <rect x="15" y="24" width="3" height="5" rx="1.5" fill="#1c2b4a"/>
+                  <rect x="29" y="16" width="3" height="5" rx="1.5" fill="#1c2b4a"/>
+                  <rect x="33" y="16" width="3" height="5" rx="1.5" fill="#1c2b4a"/>
+                  <rect x="47" y="24" width="3" height="5" rx="1.5" fill="#1c2b4a"/>
+                  <rect x="51" y="24" width="3" height="5" rx="1.5" fill="#1c2b4a"/>
+                  <path d="M14 38 v 6 M32 30 v 10 M50 38 v 6" stroke="#1f2d4a" stroke-width="2.4" stroke-linecap="round"/>
+                  <rect x="8" y="44" width="12" height="8" rx="3" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="2.2"/>
+                  <rect x="26" y="40" width="12" height="12" rx="3" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.2"/>
+                  <rect x="44" y="44" width="12" height="8" rx="3" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="2.2"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc">Each round the lead calls <code>claim</code> for a batch, then launches one <code>endpoint-reviewer</code> call per task <b>in the same reply</b>; results are validated together with <code>sync</code>.</p>
+            <ul>
+              <li>One task = one isolated sub-session / context: it reads only its own task brief and repository code, writes only its own <code>results/task-00N.json</code>, and returns at most a 15-line summary to the lead.</li>
+              <li><code>review-governor</code> guards the concurrency slots with permit transfer: when every slot is busy, the (N+1)th subagent call blocks and queues.</li>
+              <li><code>sync</code> validates each result: pass → <code>done</code>; fail → <code>needs_fix</code> (re-claimed next round); past the retry limit → <code>failed</code>. Never hand-edit the JSON.</li>
+            </ul>
+            <div class="chips"><span class="chip">claim</span><span class="chip">review-governor</span><span class="chip">endpoint-reviewer ×N</span><span class="chip">sync</span></div>
+          </article>
+        </div>
+
+        <!-- 7 -->
+        <div class="step">
+          <div class="rail"><div class="step-num">7</div></div>
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <span class="phase both">Control plane + lead</span>
+                <h3>finalize → lead delivers</h3>
+              </div>
+              <div class="ill">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect x="14" y="8" width="30" height="42" rx="7" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+                  <path d="M21 19 h 16 M21 26 h 16 M21 33 h 10" stroke="#9fc2e8" stroke-width="3" stroke-linecap="round"/>
+                  <circle cx="45" cy="43" r="12" fill="#3fae70" stroke="#1f2d4a" stroke-width="3"/>
+                  <path d="M39 43 l 4 4 l 8 -9" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <p class="desc"><code>finalize</code> runs only when <code>claim</code> returns <b>NO TASKS TO CLAIM</b> and <code>status</code> shows <code>dispatched = 0</code>.</p>
+            <ul>
+              <li><code>finalize</code> aggregates the manifest and every accepted result: OWASP coverage, the share of authorization dimensions decided, <code>authorization_pass_with_evidence / authorization_pass_total</code>, findings by severity, and the overall status <code>complete / complete_with_limitations / incomplete</code>.</li>
+              <li>The lead reads only the summary of <code>report.md</code> and reports: run ID and status → what was reviewed → what was covered → critical/high list → authorization evidence → artifact paths → <b>honest limitations and incomplete items</b>.</li>
+            </ul>
+            <div class="chips"><span class="chip">out/report.{json,md,html}</span><span class="chip">findings.csv</span><span class="chip">coverage.csv</span></div>
+          </article>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LOOP ZOOM ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">LOOP</span>
+      <h2>Inside the parallel loop</h2>
+      <p>A subagent call returns immediately, so slot release cannot be inferred from "the call returned"; review-governor binds each permit to the sub-session lifecycle instead.</p>
+    </div>
+
+    <div class="loop-board">
+      <div class="loop-title">
+        <h3>Step 6 · loop until nothing can be claimed</h3>
+        <span class="badge">One isolated session / context per task</span>
+      </div>
+
+      <div class="loop-flow">
+        <!-- claim -->
+        <div class="node">
+          <div class="n-tag">① claim</div>
+          <h4>Claim a batch</h4>
+          <ul>
+            <li><code>reviewctl claim</code> without <code>--limit</code>; the cap comes from config</li>
+            <li>Takes <code>pending</code> plus last round's <code>needs_fix</code> (with validation errors)</li>
+            <li>Marks them <code>dispatched</code>; none left → <code>NO TASKS TO CLAIM</code></li>
+          </ul>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M3 11 H 23 M 17 4 L 25 11 L 17 18" fill="none" stroke="#3d7fd1" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <!-- gate -->
+        <div class="node">
+          <div class="n-tag">② gate</div>
+          <h4>review-governor gate</h4>
+          <div class="slots" aria-hidden="true">
+            <div class="slot busy"></div><div class="slot busy"></div><div class="slot busy"></div><div class="slot busy"></div><div class="slot busy"></div>
+            <div class="slot busy"></div><div class="slot busy"></div><div class="slot busy"></div><div class="slot hold"></div><div class="slot"></div>
+          </div>
+          <div class="slot-legend">
+            <span><i class="busy"></i>Busy</span>
+            <span><i class="hold"></i>N+1 queued</span>
+            <span><i></i>Free</span>
+          </div>
+          <p style="margin-top:6px;">Slots = <code class="wrap">max_concurrent_reviewers</code> (default 10); <code>execute.before</code> acquires a permit → <code>session.created</code> binds it to the sub-session → <code>session.*</code> releases it on exit.</p>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M3 11 H 23 M 17 4 L 25 11 L 17 18" fill="none" stroke="#3d7fd1" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <!-- reviewers -->
+        <div class="node">
+          <div class="n-tag">③ review</div>
+          <h4>endpoint-reviewer × N</h4>
+          <div class="reviewers">
+            <div class="rev-item">
+              <span class="dot">A</span>
+              <span><b>task-001</b> · orders-api<small>session #1 · isolated context</small></span>
+            </div>
+            <div class="rev-item">
+              <span class="dot">B</span>
+              <span><b>task-002</b> · orders-api<small>session #2 · isolated context</small></span>
+            </div>
+            <div class="rev-item">
+              <span class="dot">C</span>
+              <span><b>task-00N</b> · admin-bff<small>session #N · isolated context</small></span>
+            </div>
+          </div>
+          <p style="margin-top:6px;">Read-only code review → write its own <code>results/task-00N.json</code> → run <code>validate</code> → return a ≤15-line summary.</p>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M3 11 H 23 M 17 4 L 25 11 L 17 18" fill="none" stroke="#3d7fd1" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <!-- sync -->
+        <div class="node">
+          <div class="n-tag">④ sync</div>
+          <h4>Validation &amp; routing</h4>
+          <div class="outcomes">
+            <div class="outcome done"><b>done</b> Schema + SHACL + verbatim quote check passed; result accepted</div>
+            <div class="outcome fix"><b>needs_fix</b> validation failed; re-dispatched next claim in a new session</div>
+            <div class="outcome fail"><b>failed</b> exceeded <code>max_task_attempts</code> or failed to launch; not retried</div>
+          </div>
+          <p style="margin-top:6px;">An authorization <code>pass</code> must carry code evidence (file + line + contiguous quote); otherwise <code>validate</code> rejects it.</p>
+        </div>
+      </div>
+
+      <div class="loop-foot">
+        <div class="loop-note">
+          <b>Why a gate?</b> A subagent call returns immediately instead of waiting for the subagent to finish, so releasing slots on "call returned" would oversubscribe reviewers. The governor therefore uses <b>permit transfer</b>: acquire a permit before the call, bind it when the sub-session is created, release it only when that sub-session ends — one global counter across all sub-sessions.
+        </div>
+        <div class="loop-return">
+          <b>↺ needs_fix re-entry:</b> the task returns to the next <code>claim</code>, and a <b>new session</b> first reads the previous <code>results/task-00N.json</code> plus validation errors, then rewrites the complete JSON; old context is never inherited.<br>
+          <b>⏹ Terminate:</b> <code>claim</code> returns no tasks and <code>status</code> shows <code>dispatched = 0</code>. Tasks stuck longer than <code>stale_task_minutes</code> are recovered with <code>claim --reclaim-stale</code>.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROLES ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">ROLES</span>
+      <h2>Who owns what</h2>
+      <p>One primary orchestrator, one deterministic control plane, and isolated subagents.</p>
+    </div>
+
+    <div class="roles">
+      <article class="role">
+        <div class="role-top lead">
+          <span class="r-kicker">PRIMARY · ORCHESTRATOR</span>
+          <h3>security-review-lead</h3>
+          <p>Sole owner of the user-facing result; never reads or edits source code.</p>
+          <div class="role-art">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="10" y="12" width="44" height="34" rx="13" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+              <rect x="19" y="20" width="26" height="17" rx="7" fill="#1c2b4a"/>
+              <rect x="23" y="24" width="6" height="8" rx="3" fill="#9fe4ff"/>
+              <rect x="35" y="24" width="6" height="8" rx="3" fill="#9fe4ff"/>
+              <rect x="24" y="46" width="16" height="8" rx="4" fill="#94c5f3" stroke="#1f2d4a" stroke-width="2.6"/>
+            </svg>
+          </div>
+        </div>
+        <div class="role-body">
+          <ul>
+            <li>Advances state only through allow-listed <code>reviewctl</code> commands; may call only <code>api-scope-analyst</code> and <code>endpoint-reviewer</code>.</li>
+            <li>Waits serially for scope; launches a batch of reviewers in parallel; keeps claiming after each <code>sync</code>.</li>
+            <li>Context holds only its own task prompts plus each subagent's ≤15-line summary — never the source files they read.</li>
+            <li>Forbidden to edit business code, configuration, <code>plan.json</code> or result JSON.</li>
+          </ul>
+          <div class="foot-tag">mode: primary · no shell / web · no code edits</div>
+        </div>
+      </article>
+
+      <article class="role">
+        <div class="role-top ctrl">
+          <span class="r-kicker">CONTROL PLANE · DETERMINISTIC</span>
+          <h3>reviewctl + review-governor</h3>
+          <p>No model judgement; files are the state and the gate really rejects.</p>
+          <div class="role-art">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="8" y="11" width="48" height="34" rx="9" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+              <circle cx="17" cy="18" r="2.5" fill="#3d7fd1"/>
+              <circle cx="25" cy="18" r="2.5" fill="#f8c645"/>
+              <path d="M16 30 h 12 M16 36 h 8" stroke="#9fc2e8" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="43" cy="30" r="8" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.6"/>
+              <rect x="26" y="45" width="12" height="9" rx="3" fill="#cfe6ff" stroke="#1f2d4a" stroke-width="2.6"/>
+              <rect x="18" y="53" width="28" height="5" rx="2.5" fill="#cfe6ff" stroke="#1f2d4a" stroke-width="2.4"/>
+            </svg>
+          </div>
+        </div>
+        <div class="role-body">
+          <ul>
+            <li><code>scripts/reviewctl.py</code>: doctor / prepare / plan / claim / sync / validate / finalize; state lives under <code>.security-review/</code>.</li>
+            <li><code>plugins/review-governor</code>: <code>execute.before</code> + <code>session.*</code> permit transfer with one global slot counter.</li>
+            <li>Validation: JSON Schema + SHACL structure; <code>quote</code> must be a contiguous verbatim excerpt from the cited lines; an authorization <code>pass</code> without evidence is rejected.</li>
+            <li>Collaboration state is never passed through chat; it comes from task briefs, results and state files on disk.</li>
+          </ul>
+          <div class="foot-tag">.security-review/ = single source of truth</div>
+        </div>
+      </article>
+
+      <article class="role">
+        <div class="role-top agent">
+          <span class="r-kicker">SUBAGENTS · ISOLATED</span>
+          <h3>api-scope-analyst / endpoint-reviewer</h3>
+          <p>Every invocation is a fresh session / fresh context.</p>
+          <div class="role-art">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="8" y="14" width="21" height="16" rx="7" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.6"/>
+              <rect x="34" y="14" width="21" height="16" rx="7" fill="#fff1c9" stroke="#1f2d4a" stroke-width="2.6"/>
+              <rect x="12" y="19" width="3.5" height="5" rx="1.7" fill="#1c2b4a"/>
+              <rect x="17" y="19" width="3.5" height="5" rx="1.7" fill="#1c2b4a"/>
+              <rect x="38" y="19" width="3.5" height="5" rx="1.7" fill="#1c2b4a"/>
+              <rect x="43" y="19" width="3.5" height="5" rx="1.7" fill="#1c2b4a"/>
+              <path d="M18 34 v 6 M46 34 v 6" stroke="#1f2d4a" stroke-width="2.4" stroke-linecap="round"/>
+              <rect x="10" y="40" width="16" height="14" rx="5" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.6"/>
+              <rect x="15" y="45" width="6" height="4" rx="1.6" fill="#8dc1f2"/>
+              <rect x="38" y="40" width="16" height="14" rx="5" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.6"/>
+              <rect x="43" y="45" width="6" height="4" rx="1.6" fill="#f8c645"/>
+            </svg>
+          </div>
+        </div>
+        <div class="role-body">
+          <ul>
+            <li><b>scope</b>: one serial call; ensures missing repositories are cloned, then produces the review list with repositories.</li>
+            <li><b>reviewer</b>: up to N in parallel; one per task, reviewing only its repository + endpoints.</li>
+            <li>Reads repository code read-only and writes only its own <code>results/task-00N.json</code>; cannot see other sessions' reasoning.</li>
+            <li>A retry is a new session: it reads the previous result and validation errors first, then rewrites the complete JSON.</li>
+          </ul>
+          <div class="foot-tag">1 × scope  |  N × reviewer  |  read-only code access</div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= ISOLATION ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">BOUNDARY</span>
+      <h2>What is isolated, what is shared</h2>
+    </div>
+
+    <div class="split">
+      <div class="split-card">
+        <h3><span class="pill">ISOLATED</span> Private to each sub-session</h3>
+        <ul>
+          <li>Conversation history and token window: reviewers cannot see each other's or the lead's intermediate reasoning.</li>
+          <li>Task input: only this task's repository name, endpoint subset and <code>task-00N.md</code> path.</li>
+          <li>Output path: only its own <code>results/task-00N.json</code>; no two sessions write the same file.</li>
+        </ul>
+      </div>
+      <div class="split-card shared">
+        <h3><span class="pill">SHARED</span> Shared across sessions</h3>
+        <ul>
+          <li>Workspace and repository code (read-only); the authorization notes file (re-read from disk at every start).</li>
+          <li>State files under <code>.security-review/</code>: manifest / plan / tasks / results.</li>
+          <li>Global concurrency slots (<code>max_concurrent_reviewers</code>, counted by the governor across all sessions) and the same validation rules.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout">
+      <svg class="spark" width="30" height="30" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#ffffff" stroke="#1f2d4a" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <span class="txt">Cooperation relies on two things: <b>state files</b> on disk, and a <b>validation gate</b> that actually rejects — never on chat memory.</span>
+      <svg class="spark" width="24" height="24" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#ffffff" stroke="#1f2d4a" stroke-width="3.4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </section>
+
+  <footer>
+    <div class="line">
+      Drawn from the actual behavior of <code>.opencode/agents/</code>, <code>plugins/review-governor</code> and <code>scripts/security_review/*</code>
+      · standalone branches <code>issue-fixer</code> / <code>fix-reviewer</code> are outside this flow
+      · static security review: no target code executed, no network access
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

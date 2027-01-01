@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 协作与保证机制 · 手绘风一页图</title>
+<style>
+  :root {
+    --navy: #1f2d4a;
+    --ink: #182640;
+    --muted: #5d6d88;
+    --faint: #8a99b2;
+    --blue: #3d7fd1;
+    --blue-mid: #6ea7e8;
+    --blue-soft: #eaf4ff;
+    --sky: #d9eaff;
+    --yellow: #f8c645;
+    --yellow-soft: #fff3cc;
+    --green: #3aa76d;
+    --green-soft: #e4f7ec;
+    --red: #d65745;
+    --red-soft: #fdebe7;
+    --purple: #7b6bd6;
+    --purple-soft: #efecff;
+    --paper: #f5faff;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sticker: 0 8px 0 -2px #d5e5f8, 0 22px 38px -28px rgba(31, 45, 74, .55);
+  }
+
+  * { box-sizing: border-box; }
+
+  html { background: #e6f1ff; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(1100px 560px at 10% -5%, #ffffff 0%, rgba(255, 255, 255, 0) 62%),
+      radial-gradient(900px 520px at 96% 6%, #d5e8ff 0%, rgba(213, 232, 255, 0) 65%),
+      linear-gradient(180deg, #e9f3ff 0%, #f6fbff 42%, #e6f0fd 100%);
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(#b9d3f1 1px, transparent 1.2px);
+    background-size: 24px 24px;
+    opacity: .38;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 34px 22px 46px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: .88em;
+    background: #eef4fb;
+    border: 1.5px solid #d6e3f3;
+    border-radius: 7px;
+    padding: 1px 6px;
+    color: #223453;
+    white-space: nowrap;
+  }
+
+  svg text { font-family: var(--sans); }
+
+  /* ---------------- hero ---------------- */
+
+  .hero { text-align: center; position: relative; padding-top: 6px; }
+
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--yellow);
+    border: 2.5px solid var(--navy);
+    border-radius: 999px;
+    padding: 4px 16px;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--navy);
+    box-shadow: 0 4px 0 rgba(31, 45, 74, .16);
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 14px 0 6px;
+    flex-wrap: wrap;
+  }
+
+  .title-row .spark { flex: 0 0 auto; }
+  .title-row .spark.small { transform: translateY(10px); }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(32px, 5.4vw, 58px);
+    line-height: 1.16;
+    font-weight: 900;
+    letter-spacing: .04em;
+    color: var(--navy);
+    text-shadow: 0 3px 0 #ffffff, 0 6px 0 rgba(61, 127, 209, .14);
+  }
+
+  .subtitle {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 12px;
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 999px;
+    padding: 8px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #2c4468;
+    box-shadow: 0 5px 0 rgba(31, 45, 74, .10);
+  }
+
+  .subtitle .arrow { color: var(--blue); font-weight: 900; }
+
+  /* hero scene */
+  .hero-board {
+    margin: 26px auto 0;
+    background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+    border: 2.5px solid var(--navy);
+    border-radius: 34px;
+    padding: 8px 14px 4px;
+    box-shadow: var(--sticker);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-board::after {
+    content: "";
+    position: absolute;
+    left: -40px;
+    top: -60px;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #dbecff 0%, rgba(219, 236, 255, 0) 70%);
+    pointer-events: none;
+  }
+
+  .hero-board svg { display: block; width: 100%; height: auto; position: relative; z-index: 1; }
+
+  .scroll-hint { display: none; margin: 8px 0 0; text-align: center; font-size: 11px; color: var(--muted); }
+
+  /* stat pills */
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    border: 2px solid var(--navy);
+    border-radius: 16px;
+    padding: 8px 16px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--navy);
+    box-shadow: 0 4px 0 rgba(31, 45, 74, .10);
+  }
+
+  .stat b { color: var(--blue); font-size: 17px; font-weight: 900; margin-right: 2px; }
+
+  /* ---------------- section headings ---------------- */
+
+  section { margin-top: 46px; }
+
+  .sec-head { text-align: center; margin-bottom: 22px; position: relative; }
+
+  .sec-head .tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .18em;
+    color: #ffffff;
+    background: var(--navy);
+    border-radius: 999px;
+    padding: 3px 12px;
+  }
+
+  .sec-head h2 {
+    margin: 8px 0 4px;
+    font-size: clamp(24px, 3.2vw, 34px);
+    font-weight: 900;
+    letter-spacing: .03em;
+    color: var(--navy);
+    text-shadow: 0 2px 0 #ffffff;
+  }
+
+  .sec-head p { margin: 0 auto; max-width: 700px; color: var(--muted); font-size: 14px; }
+
+  /* hand-drawn squiggle underline */
+  .squiggle { display: block; margin: 4px auto 0; }
+
+  /* ---------------- timeline ---------------- */
+
+  .board {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 34px;
+    padding: 30px 26px 32px;
+    box-shadow: var(--sticker);
+    position: relative;
+  }
+
+  .timeline { position: relative; }
+
+  .timeline::before {
+    content: "";
+    position: absolute;
+    left: 31px;
+    top: 10px;
+    bottom: 10px;
+    border-left: 3px dashed #a9c8ec;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 16px;
+    position: relative;
+  }
+
+  .step > *, .card-head > *, .card ul, .card li { min-width: 0; }
+
+  .step + .step { margin-top: 18px; }
+
+  .rail { display: flex; justify-content: center; padding-top: 16px; position: relative; z-index: 1; }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--yellow);
+    border: 2.5px solid var(--navy);
+    box-shadow: 0 3px 0 rgba(31, 45, 74, .18);
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    font-weight: 900;
+    color: var(--navy);
+    line-height: 1;
+  }
+
+  .step:nth-child(even) .step-num { background: #bcdcfb; }
+
+  .card {
+    background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+    border: 2.5px solid var(--navy);
+    border-radius: 22px;
+    padding: 18px 22px 16px;
+    box-shadow: 0 6px 0 -2px #dfeaf8;
+    position: relative;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .card-head > div:first-child { min-width: 0; }
+
+  .phase {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    border-radius: 999px;
+    padding: 2px 10px;
+    border: 1.5px solid rgba(31, 45, 74, .25);
+    color: #2c4468;
+    background: var(--blue-soft);
+    margin-bottom: 2px;
+  }
+
+  .phase.ctrl { background: #e3f1ff; color: #1f5a9c; }
+  .phase.agent { background: #fff1c9; color: #7a5410; }
+  .phase.both { background: #e9e5ff; color: #4f3fa6; }
+
+  .card h3 {
+    margin: 2px 0 0;
+    font-size: 18.5px;
+    line-height: 1.35;
+    font-weight: 900;
+    letter-spacing: .01em;
+    color: var(--navy);
+  }
+
+  .card h3 code { font-size: .84em; background: #f1f6fd; padding: 1px 7px; }
+
+  .ill {
+    flex: 0 0 auto;
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
+    background: linear-gradient(160deg, #eef7ff 0%, #dcecff 100%);
+    border: 2px solid #c4dcf5;
+    display: grid;
+    place-items: center;
+  }
+
+  .ill svg { width: 58px; height: 58px; display: block; }
+
+  .desc { margin: 8px 0 0; color: #2e405f; font-size: 14.5px; }
+
+  .card ul {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+
+  .card li {
+    position: relative;
+    padding-left: 20px;
+    color: #334768;
+    font-size: 13.8px;
+    line-height: 1.65;
+  }
+
+  .card li::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: .58em;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--yellow);
+    border: 1.8px solid var(--navy);
+  }
+
+  .card li b { color: var(--navy); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+
+  .chip {
+    font-family: var(--mono);
+    font-size: 11.6px;
+    background: #f2f7fe;
+    border: 1.5px solid #c9ddf4;
+    border-radius: 8px;
+    padding: 2px 8px;
+    color: #2c4a74;
+  }
+
+  .chip.warm { background: #fff6d9; border-color: #ecd28a; color: #6f5312; }
+
+  /* ---------------- loop zoom ---------------- */
+
+  .loop-board {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 34px;
+    padding: 28px 26px 24px;
+    box-shadow: var(--sticker);
+  }
+
+  .loop-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .loop-title h3 { margin: 0; font-size: 18px; font-weight: 900; color: var(--navy); }
+
+  .loop-title .badge {
+    font-size: 12px;
+    font-weight: 800;
+    color: #6f5312;
+    background: var(--yellow-soft);
+    border: 1.5px solid #e6c66f;
+    border-radius: 999px;
+    padding: 2px 12px;
+  }
+
+  .loop-flow {
+    display: grid;
+    grid-template-columns: 1.05fr 30px 1.05fr 30px 1.15fr 30px 1.05fr;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .node {
+    border: 2.5px solid var(--navy);
+    border-radius: 20px;
+    padding: 14px 14px 12px;
+    background: #fbfdff;
+    box-shadow: 0 5px 0 -2px #e0ebf8;
+    min-width: 0;
+  }
+
+  .node .n-tag {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    color: var(--blue);
+    text-transform: uppercase;
+  }
+
+  .node h4 { margin: 2px 0 6px; font-size: 15px; font-weight: 900; color: var(--navy); }
+
+  .node p, .node li { margin: 0; font-size: 12.2px; line-height: 1.55; color: #445a7b; overflow-wrap: anywhere; }
+
+  .node code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-size: 10.2px;
+    padding: 0 4px;
+    border-radius: 5px;
+  }
+
+  .node ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+
+  .node li { position: relative; padding-left: 13px; }
+
+  .node li::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: .58em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue-mid);
+  }
+
+  .flow-arrow { display: grid; place-items: center; color: var(--blue); }
+  .flow-arrow svg { width: 26px; height: 22px; display: block; }
+
+  /* gate slots */
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 8px 0 8px; }
+
+  .slot {
+    height: 20px;
+    border-radius: 6px;
+    border: 1.6px solid var(--navy);
+    background: #dcecff;
+    position: relative;
+  }
+
+  .slot.busy { background: var(--blue-mid); }
+  .slot.busy::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 3px;
+    border: 1.4px solid rgba(255, 255, 255, .7);
+  }
+  .slot.hold { background: repeating-linear-gradient(45deg, #ffe9a6, #ffe9a6 3px, #fff6d8 3px, #fff6d8 6px); }
+
+  .slot-legend { display: flex; flex-wrap: wrap; gap: 8px 10px; font-size: 10.8px; color: #5d6d88; margin-top: 4px; }
+  .slot-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1.4px solid var(--navy); vertical-align: -1px; margin-right: 4px; }
+  .slot-legend .busy { background: var(--blue-mid); }
+  .slot-legend .hold { background: #ffe9a6; }
+
+  .reviewers { display: grid; gap: 6px; margin-top: 6px; }
+
+  .rev-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1.6px solid #c9ddf4;
+    background: #f4f9ff;
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 11.3px;
+    color: #2c4a74;
+    line-height: 1.4;
+  }
+
+  .rev-item .dot {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 8px;
+    background: var(--sky);
+    border: 1.5px solid var(--navy);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .rev-item b { color: var(--navy); }
+  .rev-item small { display: block; font-size: 10.3px; color: #6a7c97; }
+
+  .outcomes { display: grid; gap: 6px; margin-top: 2px; }
+
+  .outcome {
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 11.3px;
+    line-height: 1.45;
+    border: 1.5px solid;
+  }
+
+  .outcome b { display: inline-block; font-family: var(--mono); font-size: 10.8px; margin-right: 4px; }
+  .outcome.done { background: var(--green-soft); border-color: #9ad8b8; color: #215c3f; }
+  .outcome.fix { background: var(--yellow-soft); border-color: #e8cb7f; color: #6d5111; }
+  .outcome.fail { background: var(--red-soft); border-color: #efb1a7; color: #8a3327; }
+
+  .loop-foot {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .loop-note {
+    border: 2px dashed #b6cfee;
+    border-radius: 16px;
+    padding: 10px 14px;
+    font-size: 12.6px;
+    line-height: 1.65;
+    color: #3a5173;
+    background: #f8fbff;
+  }
+
+  .loop-note b { color: var(--navy); }
+
+  .loop-return {
+    border: 2px solid #e8cb7f;
+    border-radius: 16px;
+    padding: 10px 14px;
+    background: var(--yellow-soft);
+    font-size: 12.6px;
+    line-height: 1.65;
+    color: #62490d;
+  }
+
+  .loop-return b { color: #4a3505; }
+
+  /* ---------------- roles ---------------- */
+
+  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+
+  .role {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 26px;
+    box-shadow: var(--sticker);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .role-top {
+    padding: 16px 18px 14px;
+    border-bottom: 2.5px solid var(--navy);
+    position: relative;
+  }
+
+  .role-top.lead { background: #dcecff; }
+  .role-top.ctrl { background: #fff1c9; }
+  .role-top.agent { background: #e9e5ff; }
+
+  .role-top .r-kicker {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    color: #41577a;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .role-top h3 { margin: 0; padding-right: 64px; font-size: 17px; font-weight: 900; color: var(--navy); line-height: 1.35; }
+
+  .role-top p { margin: 4px 0 0; padding-right: 64px; font-size: 12.2px; color: #41577a; line-height: 1.5; }
+
+  .role-art {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    width: 58px;
+    height: 58px;
+    opacity: .95;
+  }
+  .role-art svg { width: 100%; height: 100%; display: block; }
+
+  .role-body { padding: 14px 18px 16px; }
+
+  .role-body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+
+  .role-body li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.62;
+    color: #334768;
+  }
+
+  .role-body li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: .62em;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    background: var(--yellow);
+    border: 1.6px solid var(--navy);
+  }
+
+  .role-body .foot-tag {
+    margin-top: 11px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: #5c6f8c;
+    background: #f5f9fe;
+    border: 1.5px dashed #c8dbf2;
+    border-radius: 9px;
+    padding: 5px 9px;
+    line-height: 1.5;
+  }
+
+  /* ---------------- isolation strip ---------------- */
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .split-card {
+    border: 2.5px solid var(--navy);
+    border-radius: 24px;
+    padding: 18px 20px;
+    background: #ffffff;
+    box-shadow: 0 6px 0 -2px #d5e5f8;
+  }
+
+  .split-card.shared { background: #f7fbff; }
+
+  .split-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+
+  .split-card h3 .pill {
+    font-size: 10px;
+    letter-spacing: .12em;
+    border-radius: 999px;
+    padding: 2px 9px;
+    border: 1.6px solid var(--navy);
+    background: var(--yellow);
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .split-card.shared h3 .pill { background: #bcdcfb; }
+
+  .split-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+
+  .split-card li {
+    font-size: 13.2px;
+    line-height: 1.6;
+    color: #334768;
+    padding-left: 18px;
+    position: relative;
+  }
+
+  .split-card li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: .58em;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    background: var(--blue-mid);
+    border: 1.5px solid var(--navy);
+  }
+
+  .callout {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--yellow);
+    border: 2.5px solid var(--navy);
+    border-radius: 20px;
+    padding: 12px 20px;
+    box-shadow: 0 5px 0 rgba(31, 45, 74, .16);
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.5;
+  }
+
+  .callout .spark { flex: 0 0 auto; }
+  .callout span.txt { flex: 1; }
+  .callout b { background: #ffffff; border-radius: 7px; padding: 1px 7px; border: 1.8px solid var(--navy); font-family: var(--mono); font-size: .92em; }
+
+  footer {
+    margin-top: 34px;
+    text-align: center;
+    font-size: 12px;
+    color: #6b7f9c;
+    line-height: 1.8;
+  }
+
+  footer .line { display: inline-block; padding: 6px 16px; background: rgba(255, 255, 255, .7); border-radius: 999px; border: 1.5px solid #d6e4f5; }
+
+  /* ---------------- responsive ---------------- */
+
+  @media (max-width: 900px) {
+    .roles { grid-template-columns: 1fr; }
+    .loop-flow {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .flow-arrow { transform: rotate(90deg); padding: 2px 0; }
+    .loop-foot { grid-template-columns: 1fr; }
+    .split { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    .page { padding: 22px 12px 34px; }
+    h1 { font-size: clamp(24px, 7.4vw, 30px); letter-spacing: .02em; }
+    .title-row { gap: 8px; flex-wrap: nowrap; }
+    .title-row .spark { width: 26px; height: 26px; }
+    .title-row .spark.small { display: none; }
+    .hero-board { overflow-x: auto; overflow-y: hidden; padding: 6px 10px 2px; }
+    .hero-board svg { min-width: 700px; }
+    .scroll-hint { display: block; }
+    .card code, .split-card code, .callout code { white-space: normal; overflow-wrap: anywhere; }
+    .card p, .card li { overflow-wrap: anywhere; }
+    .board, .loop-board { padding: 20px 12px 22px; border-radius: 26px; }
+    .step { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+    .timeline::before { left: 22px; }
+    .step-num { width: 38px; height: 38px; font-size: 17px; }
+    .rail { padding-top: 12px; }
+    .card { padding: 14px 14px 13px; border-radius: 18px; }
+    .card-head { flex-direction: column-reverse; gap: 6px; }
+    .card h3 { font-size: 16.5px; }
+    .ill { width: 64px; height: 64px; border-radius: 18px; }
+    .ill svg { width: 44px; height: 44px; }
+    .subtitle { font-size: 12.5px; padding: 7px 14px; border-radius: 20px; }
+    .callout { flex-wrap: wrap; font-size: 13px; }
+    .loop-title h3 { font-size: 16px; }
+  }
+
+  @media print {
+    body { background: #ffffff; }
+    body::before { display: none; }
+    .board, .loop-board, .card, .role, .hero-board, .split-card { box-shadow: none; }
+  }
+
+  /* ---------------- collaboration page additions ---------------- */
+
+  .seq-board { padding: 18px 16px 12px; }
+  .seq-board svg { display: block; width: 100%; height: auto; }
+
+  .table-wrap {
+    overflow-x: auto;
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 28px;
+    padding: 14px 18px;
+    box-shadow: var(--sticker);
+  }
+
+  .io-table {
+    width: 100%;
+    min-width: 800px;
+    border-collapse: separate;
+    border-spacing: 0 7px;
+    font-size: 13px;
+  }
+
+  .io-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: #5d6d88;
+    padding: 2px 12px 6px;
+  }
+
+  .io-table td {
+    padding: 9px 12px;
+    vertical-align: top;
+    line-height: 1.6;
+    color: #334768;
+    background: #f8fbff;
+    border-top: 1.5px solid #dbe8f7;
+    border-bottom: 1.5px solid #dbe8f7;
+  }
+
+  .io-table td:first-child {
+    border-left: 1.5px solid #dbe8f7;
+    border-radius: 12px 0 0 12px;
+    color: var(--navy);
+    white-space: nowrap;
+  }
+
+  .io-table td:last-child { border-right: 1.5px solid #dbe8f7; border-radius: 0 12px 12px 0; }
+  .io-table code { font-size: 11.4px; white-space: normal; overflow-wrap: anywhere; }
+
+  .gate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+  .gate-card {
+    background: #ffffff;
+    border: 2.5px solid var(--navy);
+    border-radius: 24px;
+    padding: 17px 18px 15px;
+    box-shadow: var(--sticker);
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .gate-card > * { min-width: 0; }
+
+  .gate-num {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    border: 2.4px solid var(--navy);
+    background: var(--yellow);
+    box-shadow: 0 3px 0 rgba(31, 45, 74, .18);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--navy);
+  }
+
+  .gate-card:nth-child(3n+2) .gate-num { background: #bcdcfb; }
+  .gate-card:nth-child(3n+3) .gate-num { background: #e4defc; }
+
+  .gate-card h3 { margin: 2px 0 3px; font-size: 16.5px; font-weight: 900; color: var(--navy); line-height: 1.35; }
+
+  .gate-card .one-liner { margin: 0 0 7px; font-size: 12.4px; color: #5d6d88; line-height: 1.55; }
+
+  .gate-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+
+  .gate-card li {
+    position: relative;
+    padding-left: 17px;
+    font-size: 12.8px;
+    line-height: 1.62;
+    color: #334768;
+    overflow-wrap: anywhere;
+  }
+
+  .gate-card li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: .62em;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--yellow);
+    border: 1.6px solid var(--navy);
+  }
+
+  .gate-card code { font-size: 11px; white-space: normal; overflow-wrap: anywhere; padding: 0 4px; }
+
+  .semantic-band {
+    margin-top: 20px;
+    background: #f7fbff;
+    border: 2.5px dashed #9fbfe6;
+    border-radius: 26px;
+    padding: 20px 24px 18px;
+  }
+
+  .semantic-band .tag {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    color: #ffffff;
+    background: var(--navy);
+    border-radius: 999px;
+    padding: 2px 11px;
+  }
+
+  .semantic-band h3 { margin: 6px 0 3px; font-size: 18px; font-weight: 900; color: var(--navy); }
+  .semantic-band .band-title p { margin: 0; font-size: 12.8px; color: #4a6183; line-height: 1.6; }
+
+  .band-items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+
+  .band-item {
+    background: #ffffff;
+    border: 1.8px solid #c9ddf4;
+    border-radius: 14px;
+    padding: 9px 11px;
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .band-item code { font-size: 10.4px; white-space: normal; overflow-wrap: anywhere; justify-self: start; }
+  .band-item span { font-size: 11.6px; color: #5d6d88; line-height: 1.45; }
+
+  .band-foot { margin: 13px 0 0; font-size: 12.4px; color: #3a5173; line-height: 1.6; }
+
+  .split-card code { font-size: 11.2px; white-space: normal; overflow-wrap: anywhere; }
+
+  @media (max-width: 900px) {
+    .gate-grid { grid-template-columns: 1fr; }
+    .band-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 640px) {
+    .hero h1 { font-size: 22px; letter-spacing: 0; }
+    .seq-board, .state-board { overflow-x: auto; }
+    .seq-board svg { min-width: 760px; }
+    .state-board svg { min-width: 680px; }
+    .seq-board { padding: 10px 8px 8px !important; }
+    .table-wrap { padding: 10px 10px; border-radius: 22px; }
+    .gate-card { grid-template-columns: 38px minmax(0, 1fr); gap: 9px; padding: 13px 13px 12px; border-radius: 20px; }
+    .gate-num { width: 34px; height: 34px; font-size: 14px; border-radius: 11px; }
+    .gate-card h3 { font-size: 15.5px; }
+    .band-items { grid-template-columns: 1fr; }
+    .semantic-band { padding: 15px 14px 14px; border-radius: 20px; }
+    .band-item span { font-size: 11.2px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <div class="kicker">COLLABORATION · CONTRACT · GATES</div>
+
+    <div class="title-row">
+      <svg class="spark" width="42" height="42" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#f8c645" stroke="#1f2d4a" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <h1>Agent 如何协作，靠什么保证？</h1>
+      <svg class="spark small" width="30" height="30" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#f8c645" stroke="#1f2d4a" stroke-width="3.4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="subtitle">
+      <span>文件交接</span><span class="arrow">→</span>
+      <span>状态机</span><span class="arrow">→</span>
+      <span>权限隔离</span><span class="arrow">→</span>
+      <span>证据校验</span>
+    </div>
+
+    <div class="hero-board">
+      <svg viewBox="0 0 1020 345" role="img" aria-label="lead 通过 reviewctl 控制面交接文件给隔离的 reviewer 子 Agent，并发由 review-governor 闸门限制">
+        <defs>
+          <g id="bot">
+            <line x1="100" y1="14" x2="100" y2="38" stroke="#1f2d4a" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="100" cy="10" r="8" fill="#f8c645" stroke="#1f2d4a" stroke-width="3.5"/>
+            <rect x="16" y="54" width="18" height="36" rx="9" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="4"/>
+            <rect x="166" y="54" width="18" height="36" rx="9" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="4"/>
+            <rect x="32" y="34" width="136" height="96" rx="36" fill="#ffffff" stroke="#1f2d4a" stroke-width="4.5"/>
+            <rect x="48" y="50" width="104" height="64" rx="22" fill="#1c2b4a"/>
+            <rect x="64" y="66" width="16" height="24" rx="8" fill="#9fe4ff"/>
+            <rect x="120" y="66" width="16" height="24" rx="8" fill="#9fe4ff"/>
+            <path d="M84 90 Q100 101 116 90" fill="none" stroke="#7fd6ff" stroke-width="4.5" stroke-linecap="round"/>
+            <rect x="88" y="128" width="24" height="12" rx="4" fill="#cfe3f9" stroke="#1f2d4a" stroke-width="3"/>
+            <rect x="48" y="138" width="104" height="72" rx="26" fill="#ffffff" stroke="#1f2d4a" stroke-width="4.5"/>
+            <rect x="72" y="158" width="56" height="24" rx="9" fill="#d6eaff" stroke="#1f2d4a" stroke-width="3"/>
+            <circle cx="86" cy="170" r="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+            <circle cx="100" cy="170" r="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+            <circle cx="114" cy="170" r="4" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+            <path d="M52 152 Q24 166 22 192" fill="none" stroke="#1f2d4a" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="21" cy="198" r="11" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <path d="M148 152 Q182 134 180 100" fill="none" stroke="#1f2d4a" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="180" cy="92" r="12" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <rect x="60" y="208" width="80" height="26" rx="13" fill="#94c5f3" stroke="#1f2d4a" stroke-width="4.5"/>
+            <circle cx="74" cy="238" r="10" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <circle cx="126" cy="238" r="10" fill="#ffffff" stroke="#1f2d4a" stroke-width="4"/>
+            <ellipse cx="100" cy="254" rx="86" ry="9" fill="#1f2d4a" opacity="0.09"/>
+          </g>
+          <path id="spark4" d="M0 -15 Q3.2 -3.2 15 0 Q3.2 3.2 0 15 Q-3.2 3.2 -15 0 Q-3.2 -3.2 0 -15Z"/>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#3d7fd1"/>
+          </marker>
+          <marker id="arrN" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#1f2d4a"/>
+          </marker>
+        </defs>
+
+        <ellipse cx="150" cy="170" rx="190" ry="125" fill="#e2f0ff" opacity="0.8"/>
+        <ellipse cx="530" cy="170" rx="225" ry="130" fill="#eef6ff" opacity="0.9"/>
+        <ellipse cx="880" cy="175" rx="150" ry="125" fill="#e6f2ff" opacity="0.85"/>
+
+        <use href="#spark4" transform="translate(322,44) scale(0.9)" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.6"/>
+        <use href="#spark4" transform="translate(716,52) scale(0.55)" fill="#8dc1f2" stroke="#1f2d4a" stroke-width="3"/>
+        <use href="#spark4" transform="translate(1010,120) scale(0.8)" fill="#f8c645" stroke="#1f2d4a" stroke-width="2.8"/>
+        <circle cx="268" cy="34" r="4" fill="#8dc1f2"/>
+        <circle cx="730" cy="300" r="4" fill="#f8c645"/>
+
+        <!-- lead robot -->
+        <use href="#bot" transform="translate(24,52) scale(0.8)"/>
+        <rect x="18" y="286" width="212" height="34" rx="17" fill="#ffffff" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="124" y="309" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1f2d4a">security-review-lead</text>
+        <text x="124" y="336" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5d6d88">主控 · 唯一调度者</text>
+
+        <!-- arrow lead -> terminal -->
+        <path d="M 226 176 C 262 176 286 164 336 164" fill="none" stroke="#3d7fd1" stroke-width="4.5" stroke-dasharray="10 8" stroke-linecap="round" marker-end="url(#arr)"/>
+        <rect x="240" y="128" width="84" height="26" rx="13" fill="#eaf4ff" stroke="#1f2d4a" stroke-width="2.2"/>
+        <text x="282" y="146" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1f2d4a">CLI 命令</text>
+
+        <!-- control plane -->
+        <g transform="translate(350,58)">
+          <rect x="0" y="8" width="352" height="246" rx="24" fill="#cfe6ff" stroke="#1f2d4a" stroke-width="4.5"/>
+          <circle cx="24" cy="0" r="4" fill="#3d7fd1"/>
+          <circle cx="38" cy="0" r="4" fill="#f8c645"/>
+          <circle cx="52" cy="0" r="4" fill="#8dc1f2"/>
+          <text x="176" y="32" text-anchor="middle" font-size="14.5" font-weight="900" fill="#1f2d4a">reviewctl · 控制面</text>
+          <rect x="14" y="44" width="324" height="190" rx="14" fill="#f8fbff" stroke="#1f2d4a" stroke-width="3"/>
+
+          <rect x="26" y="54" width="300" height="36" rx="10" fill="#ffffff" stroke="#c3d9f2" stroke-width="2"/>
+          <rect x="26" y="54" width="7" height="36" rx="3" fill="#8dc1f2"/>
+          <text x="44" y="70" font-size="11.5" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#223453">plan.json</text>
+          <text x="44" y="84" font-size="10.5" fill="#5d6d88">任务分片 · 每个 task 的端点与仓库</text>
+
+          <rect x="26" y="96" width="300" height="36" rx="10" fill="#fffaf0" stroke="#e6c66f" stroke-width="2"/>
+          <rect x="26" y="96" width="7" height="36" rx="3" fill="#f8c645"/>
+          <text x="44" y="112" font-size="11.5" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#223453">tasks/T-001.md</text>
+          <text x="44" y="126" font-size="10.5" fill="#6f5312">自包含任务合约：边界 · 路径 · 校验命令</text>
+
+          <rect x="26" y="138" width="300" height="36" rx="10" fill="#ffffff" stroke="#c3d9f2" stroke-width="2"/>
+          <rect x="26" y="138" width="7" height="36" rx="3" fill="#3d7fd1"/>
+          <text x="44" y="154" font-size="11.5" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#223453">results/T-001.json</text>
+          <text x="44" y="168" font-size="10.5" fill="#5d6d88">子 Agent 唯一可写的产物</text>
+
+          <rect x="26" y="180" width="300" height="42" rx="10" fill="#eef7f1" stroke="#9ad8b8" stroke-width="2"/>
+          <rect x="26" y="180" width="7" height="42" rx="3" fill="#3fae70"/>
+          <text x="44" y="197" font-size="11.5" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#215c3f">state.json</text>
+          <text x="44" y="212" font-size="10.5" fill="#2f6b4c">唯一状态 · 只能由 reviewctl 改</text>
+
+          <circle cx="322" cy="30" r="18" fill="#3fae70" stroke="#1f2d4a" stroke-width="3.5"/>
+          <path d="M314 30 l 6 6 l 11 -12" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+
+        <!-- task arrow to reviewer -->
+        <path d="M 702 156 C 740 156 760 146 800 146" fill="none" stroke="#3d7fd1" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arr)"/>
+        <text x="750" y="136" text-anchor="middle" font-size="11" font-weight="800" fill="#2c4a74">task.md</text>
+
+        <!-- result arrow back -->
+        <path d="M 800 244 C 762 244 742 248 702 248" fill="none" stroke="#8a6a1c" stroke-width="4.5" stroke-dasharray="9 7" stroke-linecap="round" marker-end="url(#arrN)"/>
+        <text x="751" y="268" text-anchor="middle" font-size="11" font-weight="800" fill="#6f5312">result.json</text>
+
+        <!-- gate badge -->
+        <rect x="700" y="14" width="304" height="44" rx="22" fill="#fff3cc" stroke="#1f2d4a" stroke-width="2.8"/>
+        <circle cx="722" cy="36" r="7" fill="#d65745" stroke="#1f2d4a" stroke-width="2"/>
+        <circle cx="742" cy="36" r="7" fill="#f8c645" stroke="#1f2d4a" stroke-width="2"/>
+        <circle cx="762" cy="36" r="7" fill="#3fae70" stroke="#1f2d4a" stroke-width="2"/>
+        <text x="778" y="41" font-size="11.2" font-weight="800" fill="#1f2d4a">review-governor · 并发 ≤ 10，满槽排队</text>
+
+        <!-- reviewer with ghost sessions -->
+        <g transform="translate(812,92)">
+          <rect x="-10" y="6" width="180" height="196" rx="30" fill="#eef6ff" stroke="#a9c8ec" stroke-width="2.5" transform="rotate(-5 80 100)"/>
+          <rect x="4" y="0" width="180" height="196" rx="30" fill="#f7fbff" stroke="#a9c8ec" stroke-width="2.5" transform="rotate(4 80 100)"/>
+          <g transform="translate(0,0) scale(0.7)">
+            <use href="#bot"/>
+          </g>
+        </g>
+        <rect x="790" y="70" width="112" height="24" rx="12" fill="#e9e5ff" stroke="#1f2d4a" stroke-width="2"/>
+        <text x="846" y="86" text-anchor="middle" font-size="10.5" font-weight="800" fill="#4f3fa6">独立 session · context</text>
+        <text x="896" y="316" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5d6d88">endpoint-reviewer × N（互不可见）</text>
+      </svg>
+      <p class="scroll-hint">← 左右滑动查看完整协作场景 →</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>1</b>个主控，唯一调度者</div>
+      <div class="stat"><b>2</b>类子 Agent：scope / reviewer</div>
+      <div class="stat"><b>0</b>条 Agent 之间的私聊</div>
+      <div class="stat"><b>6</b>道协作闸门</div>
+    </div>
+  </header>
+
+  <!-- ================= SEQUENCE ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">HOW THEY WORK TOGETHER</span>
+      <h2>协作的真相：文件往返，不是互相聊天</h2>
+      <svg class="squiggle" width="180" height="12" viewBox="0 0 180 12" aria-hidden="true">
+        <path d="M3 7 Q 18 1 33 7 T 63 7 T 93 7 T 123 7 T 153 7 T 177 7" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <p>lead 不把任务「说」给 reviewer，而是先把任务写成文件；reviewer 也不「汇报」结论，而是把结果写成 JSON，再由控制面校验。</p>
+    </div>
+
+    <div class="board seq-board">
+      <svg viewBox="0 0 1000 610" role="img" aria-label="lead、reviewctl 控制面与子 Agent 之间的文件往返时序">
+        <defs>
+          <marker id="mBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#3d7fd1"/>
+          </marker>
+          <marker id="mAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#b8952e"/>
+          </marker>
+        </defs>
+
+        <!-- lifelines -->
+        <line x1="155" y1="74" x2="155" y2="512" stroke="#a9c8ec" stroke-width="2.5" stroke-dasharray="7 8"/>
+        <line x1="510" y1="74" x2="510" y2="512" stroke="#a9c8ec" stroke-width="2.5" stroke-dasharray="7 8"/>
+        <line x1="845" y1="74" x2="845" y2="512" stroke="#a9c8ec" stroke-width="2.5" stroke-dasharray="7 8"/>
+
+        <!-- lane headers -->
+        <rect x="26" y="14" width="258" height="56" rx="18" fill="#dcecff" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="155" y="38" text-anchor="middle" font-size="14" font-weight="900" fill="#1f2d4a">security-review-lead</text>
+        <text x="155" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="#41577a">主控 · 唯一调度者</text>
+
+        <rect x="356" y="14" width="308" height="56" rx="18" fill="#fff3cc" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="510" y="38" text-anchor="middle" font-size="14" font-weight="900" fill="#1f2d4a">reviewctl + 磁盘文件</text>
+        <text x="510" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="#6f5312">控制面 · 状态的唯一写入口</text>
+
+        <rect x="696" y="14" width="294" height="56" rx="18" fill="#e9e5ff" stroke="#1f2d4a" stroke-width="3"/>
+        <text x="843" y="38" text-anchor="middle" font-size="14" font-weight="900" fill="#1f2d4a">子 Agent sessions</text>
+        <text x="843" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="#4f3fa6">scope ×1 · reviewer ×N · 上下文隔离</text>
+
+        <!-- 1 -->
+        <text x="330" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#2c4a74">① prepare / plan / claim（只走白名单里的 CLI）</text>
+        <line x1="158" y1="108" x2="496" y2="108" stroke="#3d7fd1" stroke-width="4" marker-end="url(#mBlue)"/>
+
+        <!-- 2 -->
+        <rect x="360" y="118" width="300" height="52" rx="14" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.4"/>
+        <text x="510" y="139" text-anchor="middle" font-size="12" font-weight="800" fill="#1f2d4a">② 写文件：plan + 任务合约</text>
+        <text x="510" y="157" text-anchor="middle" font-size="11" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5d6d88">plan.json · work/tasks/T-001.md</text>
+
+        <!-- 3 -->
+        <text x="330" y="190" text-anchor="middle" font-size="12" font-weight="700" fill="#2c4a74">③ 返回 task_id、repo、端点、result 路径</text>
+        <line x1="496" y1="202" x2="168" y2="202" stroke="#3d7fd1" stroke-width="4" marker-end="url(#mBlue)"/>
+
+        <!-- 4 gate -->
+        <rect x="26" y="216" width="286" height="54" rx="14" fill="#fffaf0" stroke="#1f2d4a" stroke-width="2.4"/>
+        <rect x="26" y="216" width="9" height="54" rx="4" fill="#f8c645"/>
+        <text x="56" y="238" font-size="12" font-weight="800" fill="#1f2d4a">④ 启动前过闸门</text>
+        <text x="56" y="257" font-size="10.5" fill="#6f5312">review-governor acquire()：满槽就排队</text>
+
+        <!-- 5 -->
+        <text x="500" y="290" text-anchor="middle" font-size="12" font-weight="700" fill="#2c4a74">⑤ subagent 任务提示：task_id · repo · endpoints · result 路径</text>
+        <line x1="160" y1="302" x2="832" y2="302" stroke="#3d7fd1" stroke-width="4.5" stroke-dasharray="10 7" marker-end="url(#mBlue)"/>
+
+        <!-- 6 -->
+        <rect x="660" y="316" width="326" height="82" rx="16" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.4"/>
+        <text x="678" y="338" font-size="12" font-weight="800" fill="#1f2d4a">⑥ 独立 session 内完成</text>
+        <text x="678" y="358" font-size="11" fill="#445a7b">读 task.md · vocabulary · OWASP catalog · 授权说明</text>
+        <text x="678" y="376" font-size="11" fill="#445a7b">审代码 → 写 results/T-001.json → 跑 validate</text>
+
+        <!-- 7 -->
+        <text x="676" y="424" text-anchor="middle" font-size="12" font-weight="700" fill="#2c4a74">⑦ 结果文件落盘（reviewer 唯一可写处）</text>
+        <line x1="832" y1="436" x2="536" y2="436" stroke="#b8952e" stroke-width="4" stroke-dasharray="9 6" marker-end="url(#mAmber)"/>
+
+        <!-- 8 -->
+        <rect x="356" y="450" width="308" height="54" rx="14" fill="#ffffff" stroke="#1f2d4a" stroke-width="2.4"/>
+        <text x="510" y="471" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1f2d4a">⑧ sync：Schema + 覆盖 + 证据 quote 校验</text>
+        <text x="510" y="490" text-anchor="middle" font-size="11" fill="#5d6d88">→ done / needs_fix / failed</text>
+
+        <!-- 9 -->
+        <text x="330" y="528" text-anchor="middle" font-size="12" font-weight="700" fill="#2c4a74">⑨ 回写状态，下一轮 claim 读到最新结果</text>
+        <line x1="510" y1="540" x2="336" y2="540" stroke="#3d7fd1" stroke-width="4" marker-end="url(#mBlue)"/>
+
+        <!-- bottom banner -->
+        <rect x="24" y="556" width="956" height="46" rx="14" fill="#f2f7fe" stroke="#a9c8ec" stroke-width="2" stroke-dasharray="7 6"/>
+        <text x="502" y="575" text-anchor="middle" font-size="11" font-weight="700" fill="#3a5173">循环 claim → 过闸门 → 子 Agent → sync，直到没有可 claim 的任务且 dispatched = 0；随后 finalize 汇总</text>
+        <text x="502" y="593" text-anchor="middle" font-size="11" font-weight="700" fill="#6f5312">子 Agent 之间没有连线：不共享上下文、不互相调用、不直接改状态文件</text>
+      </svg>
+      <p class="scroll-hint">← 左右滑动查看完整时序 →</p>
+    </div>
+  </section>
+
+  <!-- ================= INTERFACES ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">INTERFACES</span>
+      <h2>谁，在什么通道上，交接什么？</h2>
+      <svg class="squiggle" width="180" height="12" viewBox="0 0 180 12" aria-hidden="true">
+        <path d="M3 7 Q 18 1 33 7 T 63 7 T 93 7 T 123 7 T 153 7 T 177 7" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="table-wrap">
+      <table class="io-table">
+        <thead>
+          <tr><th>通道</th><th>载体</th><th>方向</th><th>保证什么</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>任务下发</b></td>
+            <td><code>.security-review/work/tasks/T-001.md</code></td>
+            <td>控制面 → 子 Agent</td>
+            <td>自包含：任务边界、端点、仓库、结果路径、validate 命令、上次错误都在文件里，不依赖会话记忆</td>
+          </tr>
+          <tr>
+            <td><b>结果回传</b></td>
+            <td><code>.security-review/work/results/T-001.json</code></td>
+            <td>子 Agent → 控制面</td>
+            <td>reviewer 只能写这里；<code>task_id</code> / <code>run_id</code> 必须匹配；只能评估本任务端点</td>
+          </tr>
+          <tr>
+            <td><b>调度与状态</b></td>
+            <td><code>state.json</code>、<code>plan.json</code></td>
+            <td>控制面 ↔ 文件</td>
+            <td>单一写入口；原子 claim、owner、attempts、重试上限、超时回收，状态不会被手改</td>
+          </tr>
+          <tr>
+            <td><b>权威规则</b></td>
+            <td><code>ontology/</code>、<code>schemas/</code>、授权说明</td>
+            <td>磁盘 → 所有 Agent</td>
+            <td>同一套字段、枚举、审查问题与不变量；每次从磁盘读最新版本</td>
+          </tr>
+          <tr>
+            <td><b>并发许可</b></td>
+            <td>插件内存许可 + <code>config.yaml</code></td>
+            <td>review-governor ↔ lead</td>
+            <td>全局最多 N 个 reviewer 在跑；满了排队、结束释放，上限只有一个来源</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="scroll-hint">← 左右滑动查看完整表格 →</p>
+  </section>
+
+  <!-- ================= GATES ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">WHAT GUARANTEES IT</span>
+      <h2>靠什么保证？六道闸门</h2>
+      <svg class="squiggle" width="180" height="12" viewBox="0 0 180 12" aria-hidden="true">
+        <path d="M3 7 Q 18 1 33 7 T 63 7 T 93 7 T 123 7 T 153 7 T 177 7" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <p>不是写在提示词里的「请遵守」，而是权限、控制面、插件和校验脚本在每一步执行时强制检查。</p>
+    </div>
+
+    <div class="gate-grid">
+      <article class="gate-card">
+        <div class="gate-num">1</div>
+        <div>
+          <h3>权限即边界</h3>
+          <p class="one-liner">每个 Agent 能做什么，写在 frontmatter 里，由运行时拒绝越权。</p>
+          <ul>
+            <li>lead 的 <code>subagent</code> 只放行 <code>api-scope-analyst</code> 与 <code>endpoint-reviewer</code>；子 Agent 的 <code>subagent</code> 全禁。</li>
+            <li>reviewer 只能写 <code>work/results/**</code>；scope 只能写 <code>scope/**</code>；lead 只能写 <code>.security-review/**</code>。</li>
+            <li>所有 Agent 禁读 <code>.env*</code>（<code>.env.example</code> 除外）、<code>*.pem</code>、<code>*.key</code>；禁 webfetch / websearch。</li>
+            <li>shell 只放行命令白名单，不能手改状态、不能跑任意命令。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="gate-card">
+        <div class="gate-num">2</div>
+        <div>
+          <h3>状态只走控制面</h3>
+          <p class="one-liner">任务状态只有一个写入口，转换路径固定。</p>
+          <ul>
+            <li><code>state.json</code>、<code>plan.json</code> 只由 <code>reviewctl.py</code> 写；Agent 只能手改自己的结果文件。</li>
+            <li><code>claim</code> 原子完成 <code>pending → dispatched</code>，记录 owner 与 <code>attempts</code>，同一任务不会发给两个 reviewer。</li>
+            <li>启动失败用 <code>release</code> 退回；超过 <code>stale_task_minutes</code> 用 <code>claim --reclaim-stale</code> 回收。</li>
+            <li>不能跳步，也不能口头宣布「已经完成」——没有文件与校验就没有状态。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="gate-card">
+        <div class="gate-num">3</div>
+        <div>
+          <h3>并发靠许可，不靠自觉</h3>
+          <p class="one-liner">插件在调用发生时拦住超额并发。</p>
+          <ul>
+            <li><code>review-governor</code> 在 <code>execute.before</code> 拦住 lead 的 <code>subagent</code> 调用，先 <code>acquire()</code> 许可，满槽就排队。</li>
+            <li>子 session 创建时把 pending 许可转给子 session，<code>execution.*</code> 结束才释放，覆盖「调用已返回但子 Agent 还在跑」的空窗。</li>
+            <li><code>claim</code> 与插件读同一个 <code>review.max_concurrent_reviewers</code>，不存在第二份上限。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="gate-card">
+        <div class="gate-num">4</div>
+        <div>
+          <h3>任务合约自包含</h3>
+          <p class="one-liner">子 Agent 拿不到别人的上下文，所以任务文件必须说清一切。</p>
+          <ul>
+            <li>task 文件写死 <code>task_id</code>、<code>run_id</code>、仓库名、端点表、结果路径、validate 命令和重试错误。</li>
+            <li>结果里出现越界端点、重复评估、<code>task_id</code> / <code>run_id</code> 不符，直接拒绝。</li>
+            <li>每个 task 独立 session；重试时只看结果文件和错误清单，不靠上一轮的记忆。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="gate-card">
+        <div class="gate-num">5</div>
+        <div>
+          <h3>证据必须可复核</h3>
+          <p class="one-liner">结论不是「我觉得」，而是能被脚本重新验证的引用。</p>
+          <ul>
+            <li>每条证据要 <code>repo</code>、<code>file</code>、<code>line_start</code>、<code>line_end</code>、<code>quote</code>。</li>
+            <li><code>quote</code> 必须逐字出现在所引行；文件必须存在、行号不能越界、<code>repo</code> 必须是任务指定的仓库。</li>
+            <li>授权维度标 <code>pass</code> 也必须带代码证据；授权说明没填时，不允许假设仓外有防护。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="gate-card">
+        <div class="gate-num">6</div>
+        <div>
+          <h3>汇总只在通过后发生</h3>
+          <p class="one-liner">报告是校验结果的投影，不是模型写的故事。</p>
+          <ul>
+            <li><code>validate-scope</code> 核对端点总数、仓库清单与 <code>current-api-list.yaml</code> 一致；用户给的清单不许增删。</li>
+            <li><code>sync</code> 逐个任务校验：通过才转 <code>done</code>，不通过转 <code>needs_fix</code> 并写回错误清单。</li>
+            <li><code>finalize</code> 只聚合 valid 结果；<code>failed</code>、未覆盖端点、未填授权说明都在报告中显式标为 <code>incomplete</code>。</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+
+    <div class="semantic-band">
+      <div class="band-title">
+        <span class="tag">SHARED SEMANTICS</span>
+        <h3>所有人读同一套语义</h3>
+        <p>没有共同定义，文件交接就会各说各话。字段、枚举与不变量集中在 <code>ontology/</code>，由 <code>doctor</code> 检查是否同步。</p>
+      </div>
+      <div class="band-items">
+        <div class="band-item"><code>schemas/*.schema.json</code><span>结果与报告的字段契约</span></div>
+        <div class="band-item"><code>review-ontology.ttl</code><code>review-shapes.ttl</code><span>概念、关系与 SHACL 约束</span></div>
+        <div class="band-item"><code>owasp-catalog.yaml</code><span>20 类审查问题与 <code>not_applicable</code> 条件</span></div>
+        <div class="band-item"><code>vocabulary.md</code><span>受控状态与不变量</span></div>
+      </div>
+      <p class="band-foot">校验是确定性的：JSON Schema + Python 脚本逐条检查，不依赖模型自由发挥；没有 OWL reasoner，也不靠「本体推理」兜底。</p>
+    </div>
+  </section>
+
+  <!-- ================= ISOLATION ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">ISOLATED VS SHARED</span>
+      <h2>什么留在 session 里，什么跨 session 共享？</h2>
+      <svg class="squiggle" width="180" height="12" viewBox="0 0 180 12" aria-hidden="true">
+        <path d="M3 7 Q 18 1 33 7 T 63 7 T 93 7 T 123 7 T 153 7 T 177 7" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="split">
+      <div class="split-card">
+        <h3>每个子 session 私有 <span class="pill">ISOLATED</span></h3>
+        <ul>
+          <li>对话历史、临时推理与草稿</li>
+          <li>读过的文件内容缓存与自己的中间判断</li>
+          <li>其他 task 的上下文、其他 reviewer 的结论</li>
+          <li>lead 自己的会话记忆——不传给子 Agent</li>
+          <li>会话结束即散去，没有跨轮次记忆；留下的只有写进文件的东西</li>
+        </ul>
+      </div>
+      <div class="split-card shared">
+        <h3>跨 session 共享 <span class="pill">FILES</span></h3>
+        <ul>
+          <li><code>config.yaml</code>、<code>repo-list.yaml</code>、<code>plan.json</code></li>
+          <li><code>work/tasks/*.md</code> 与 <code>work/results/*.json</code></li>
+          <li><code>state.json</code>（由 <code>reviewctl</code> 读写的唯一真相）</li>
+          <li><code>ontology/</code>、schema、OWASP catalog</li>
+          <li><code>endpoint-reviewer.md</code> 里的授权说明（每次重新从磁盘读）</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout">
+      <svg class="spark" width="34" height="34" viewBox="-20 -20 40 40" aria-hidden="true">
+        <path d="M0 -16 Q3.5 -3.5 16 0 Q3.5 3.5 0 16 Q-3.5 3.5 -16 0 Q-3.5 -3.5 0 -16Z" fill="#ffffff" stroke="#1f2d4a" stroke-width="3.2" stroke-linejoin="round"/>
+      </svg>
+      <span class="txt">协作不靠默契：<b>没有文件就没有交接</b>，<b>没有校验就没有状态</b>，<b>没有证据就没有结论</b>。</span>
+    </div>
+  </section>
+
+  <!-- ================= FAILURE ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="tag">WHEN THINGS GO WRONG</span>
+      <h2>失败怎么收敛？</h2>
+      <svg class="squiggle" width="180" height="12" viewBox="0 0 180 12" aria-hidden="true">
+        <path d="M3 7 Q 18 1 33 7 T 63 7 T 93 7 T 123 7 T 153 7 T 177 7" fill="none" stroke="#f8c645" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <p>失败不会被吞掉：每个状态都有 owner 和 attempts，失败要么带错误清单重试，要么显式变成 <code>failed</code> 并写进报告。</p>
+    </div>
+
+    <div class="board state-board">
+      <svg viewBox="0 0 1000 220" role="img" aria-label="任务状态机：pending、dispatched、done、needs_fix、failed">
+        <defs>
+          <marker id="sBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#3d7fd1"/>
+          </marker>
+          <marker id="sAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#b8952e"/>
+          </marker>
+          <marker id="sRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#d65745"/>
+          </marker>
+        </defs>
+
+        <!-- pending -->
+        <rect x="40" y="42" width="170" height="50" rx="15" fill="#dcecff" stroke="#1f2d4a" stroke-width="2.6"/>
+        <text x="125" y="72" text-anchor="middle" font-size="14" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#1f2d4a">pending</text>
+
+        <!-- dispatched -->
+        <rect x="280" y="42" width="180" height="50" rx="15" fill="#eaf4ff" stroke="#1f2d4a" stroke-width="2.6"/>
+        <text x="370" y="72" text-anchor="middle" font-size="14" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#1f2d4a">dispatched</text>
+        <text x="370" y="30" text-anchor="middle" font-size="10.5" fill="#6a7c96">超 stale 分钟数 → claim --reclaim-stale</text>
+
+        <!-- done -->
+        <rect x="720" y="42" width="170" height="50" rx="15" fill="#e4f7ec" stroke="#1f2d4a" stroke-width="2.6"/>
+        <text x="805" y="72" text-anchor="middle" font-size="14" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#215c3f">done</text>
+
+        <!-- needs_fix -->
+        <rect x="280" y="148" width="180" height="50" rx="15" fill="#fff3cc" stroke="#1f2d4a" stroke-width="2.6"/>
+        <text x="370" y="178" text-anchor="middle" font-size="14" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#6f5312">needs_fix</text>
+
+        <!-- failed -->
+        <rect x="720" y="148" width="170" height="50" rx="15" fill="#fdebe7" stroke="#1f2d4a" stroke-width="2.6"/>
+        <text x="805" y="178" text-anchor="middle" font-size="14" font-family="ui-monospace, Menlo, Consolas, monospace" font-weight="700" fill="#8a3327">failed</text>
+
+        <!-- pending -> dispatched -->
+        <line x1="212" y1="67" x2="266" y2="67" stroke="#3d7fd1" stroke-width="3.6" marker-end="url(#sBlue)"/>
+        <text x="234" y="52" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2c4a74">claim</text>
+
+        <!-- dispatched -> done -->
+        <line x1="462" y1="67" x2="706" y2="67" stroke="#3d7fd1" stroke-width="3.6" marker-end="url(#sBlue)"/>
+        <text x="584" y="56" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2c4a74">sync：校验通过</text>
+
+        <!-- dispatched -> needs_fix -->
+        <line x1="370" y1="96" x2="370" y2="134" stroke="#b8952e" stroke-width="3.6" stroke-dasharray="8 6" marker-end="url(#sAmber)"/>
+        <text x="382" y="122" font-size="11.5" font-weight="700" fill="#6f5312">sync 失败</text>
+
+        <!-- needs_fix -> dispatched loop -->
+        <path d="M 278 173 H 244 Q 230 173 230 159 V 80 Q 230 67 244 67 H 278" fill="none" stroke="#b8952e" stroke-width="3.6" stroke-dasharray="8 6" marker-end="url(#sAmber)"/>
+        <text x="40" y="110" font-size="11.5" font-weight="700" fill="#6f5312">重新 claim（attempt + 1）</text>
+        <text x="40" y="130" font-size="10.8" fill="#6a7c96">启动失败 → release 退回</text>
+
+        <!-- dispatched -> failed -->
+        <path d="M 452 78 Q 486 78 486 106 V 155 Q 486 173 504 173 H 706" fill="none" stroke="#d65745" stroke-width="3.6" marker-end="url(#sRed)"/>
+        <text x="512" y="164" font-size="11.5" font-weight="700" fill="#8a3327">重试耗尽（attempts 达上限）</text>
+
+        <!-- finalize note -->
+        <rect x="40" y="196" width="920" height="2" fill="#dbe8f7"/>
+        <text x="500" y="214" text-anchor="middle" font-size="11" fill="#5d6d88">needs_fix / failed 都带错误清单；failed 不再重试，finalize 只汇总 done，其余在报告里标为 incomplete</text>
+      </svg>
+      <p class="scroll-hint">← 左右滑动查看完整状态机 →</p>
+    </div>
+  </section>
+
+  <footer>
+    <span class="line">依据 <code>.opencode/agents/*</code> · <code>scripts/reviewctl.py</code> · <code>plugins/review-governor</code> · <code>ontology/</code> · <code>security-review/config.yaml</code> 绘制</span><br>
+    只读复核与独立修复（<code>fix-reviewer</code> / <code>issue-fixer</code>）不在此协作流内，单独运行。
+  </footer>
+
+</div>
+</body>
+</html>
